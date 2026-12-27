@@ -1,0 +1,211 @@
+/* ---------- MCP servers: one card per CLI, the agent's own first, the others drawn back ---------- */
+.mcp {
+  min-width: 0;
+  scroll-margin-top: var(--sp-4); /* the cascade's trail jumps here */
+}
+.mcp .section-title {
+  margin-bottom: var(--sp-2);
+}
+.mcp__lead {
+  max-width: 76ch;
+  font-size: var(--fs-small);
+}
+.mcp__quiet {
+  margin: var(--sp-1) 0 var(--sp-3);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.mcp__none {
+  padding: var(--sp-4);
+  border: 1px dashed var(--line-bright);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.mcp__others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.mcpg--own + .mcp__others {
+  margin-top: var(--sp-3);
+}
+
+/* ---- one CLI ---- */
+.mcpg {
+  --level-c: var(--agent, var(--steel));
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--level-c);
+  background: var(--bg-2);
+}
+/* a CLI this agent is not started with: there, but stepped back (as the cascade's other global levels are) */
+.mcpg.is-muted {
+  --level-c: var(--line-bright);
+}
+.mcpg.is-muted .mcpg__head,
+.mcpg.is-muted .mcpg__list,
+.mcpg.is-muted .mcpg__none {
+  opacity: 0.62;
+}
+.mcpg__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.mcpg__cli {
+  color: var(--agent, var(--text));
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mcpg__remark {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.mcpg__count {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.mcpg__none {
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-small);
+}
+.mcpg__list {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-4);
+  list-style: none;
+}
+@media (max-width: 479px) {
+  .mcpg__head,
+  .mcpg__none {
+    padding-inline: var(--sp-3);
+  }
+  .mcpg__list {
+    padding-inline: var(--sp-3);
+  }
+}
+
+/* ---- one server ---- */
+.mcps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+}
+.mcps:first-child {
+  border-top: 0;
+}
+.mcps__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.mcps__name {
+  min-width: 0;
+  color: var(--text-bright);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.mcps__transport {
+  --accent: var(--steel);
+}
+/* "DISABLED", "OVERRIDDEN": the CLI will not use this one */
+.mcps__mark {
+  padding: 1px 7px;
+  background: var(--line-bright);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mcps.is-off .mcps__name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.mcps.is-off :is(.mcps__summary, .mcps__given, .mcps__transport) {
+  opacity: 0.6;
+}
+/* the command line or the address, as the configuration has it (secrets already taken out by the server) */
+.mcps__summary {
+  max-width: 100%;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mcps__given {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 6px;
+  max-width: 100%;
+}
+.mcps__given-label {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.mcps__chip {
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+.mcps__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-2);
+  max-width: 100%;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+/* where it is defined: the folder chain (project), the CLI's own global file (user), or its private per-folder notes (local) */
+.mcps__scope {
+  font-family: var(--font-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mcps__scope--project {
+  color: var(--rose);
+}
+.mcps__scope--user {
+  color: var(--steel);
+}
+.mcps__scope--local {
+  color: var(--text-dim);
+}
+.mcps__file {
+  min-width: 0;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+.mcps__reason {
+  color: var(--amber);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}

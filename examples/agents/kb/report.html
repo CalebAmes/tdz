@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Weekly report</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#fbf7ee;color:#1b1715;margin:2rem;max-width:60ch}h1{color:#a31f2c}td,th{border:1px solid #ccc;padding:4px 10px}#out{font-family:monospace;color:#0a6}</style></head>
+<body><h1>Weekly report</h1>
+<p>An HTML page an agent wrote. It can run its own script: <span id="out">(script has not run)</span></p>
+<table><tr><th>Agent</th><th>Sessions</th></tr><tr><td>neon</td><td>14</td></tr><tr><td>ramen</td><td>3</td></tr></table>
+<p><img src="img/diagram.png" alt="diagram" width="240"></p>
+<p><a href="https://example.com/">an outside link</a></p>
+<script>document.getElementById('out').textContent = 'script ran at ' + new Date().toISOString().slice(11,19);</script>
+</body></html>

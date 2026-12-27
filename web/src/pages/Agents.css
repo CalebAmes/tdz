@@ -1,0 +1,68 @@
+/* ---------- /agents: the roots, each with its tree ---------- */
+.agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.agents__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+/* printed on a strip of ink: the skyline runs behind this line */
+.agents__count {
+  margin-right: auto;
+  padding: 1px var(--sp-2);
+  background: var(--bg-0);
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.agents__stale {
+  color: var(--amber);
+  text-transform: none;
+}
+/* the tree is about to appear */
+.agents__skeleton {
+  height: 280px;
+}
+
+/* nothing registered yet: the empty block, and under it the idea in three lines, drawn like a folder listing */
+.agents__empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.agents__example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 3px solid var(--red);
+  background: var(--bg-0);
+  list-style: none;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.agents__example li {
+  display: grid;
+  grid-template-columns: 19ch minmax(0, 1fr);
+  gap: 0 var(--sp-3);
+}
+.agents__example-path {
+  color: var(--text);
+}
+@media (max-width: 599px) {
+  .agents__example {
+    padding: var(--sp-3);
+  }
+  .agents__example li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

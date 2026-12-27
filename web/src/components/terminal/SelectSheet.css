@@ -1,0 +1,77 @@
+/* "Select text": the terminal's text laid over the terminal as plain, selectable page text. */
+.selsheet {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+}
+.selsheet__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: calc(var(--thead-h) + var(--safe-t));
+  padding: var(--safe-t) calc(var(--sp-2) + var(--safe-r)) 0 calc(var(--sp-3) + var(--safe-l));
+  border-bottom: 1px solid var(--line-bright);
+  background: var(--bg-1);
+}
+.selsheet__title {
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.selsheet__hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 479px) {
+  .selsheet__hint {
+    visibility: hidden; /* the title says it; the buttons need the room */
+  }
+}
+.selsheet__btn {
+  flex: none;
+  min-height: 34px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.selsheet__btn--done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.selsheet__text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--sp-2) calc(var(--sp-2) + var(--safe-r)) calc(var(--sp-2) + var(--safe-b)) calc(var(--sp-2) + var(--safe-l));
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--term-font-size);
+  line-height: 1.35;
+  white-space: pre;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: pan-x pan-y;
+}

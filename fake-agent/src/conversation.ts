@@ -1,0 +1,110 @@
+// One running conversation: the session being recorded plus everything a turn needs.
+// Shared by the interactive flavours and the one-shot mode.
+
+import type { Flavor, Pace, TurnResult, TurnView, Usage } from './engine.ts';
+import { planTurn, runTurn } from './engine.ts';
+import type { History, Session } from './history.ts';
+import { sessionTitle } from './history.ts';
+import type { Hooks } from './hooks.ts';
+import { HookRunner, NO_HOOKS } from './hooks.ts';
+import { blocksToMarkdown } from './render.ts';
+import type { Rng } from './ipsum.ts';
+
+export interface ConversationSetup {
+  flavor: Flavor;
+  cwd: string;
+  model: string;
+  /** Permission questions are possible at all (false for one-shot runs). */
+  canAsk: boolean;
+  /** The user said never to ask (--dangerously-skip-permissions, --full-auto). */
+  autoApprove: boolean;
+  history: History;
+  rng: Rng;
+  pace: Pace;
+  /** Commands to run when the agent asks, finishes a turn, or is given a prompt (see hooks.ts). */
+  hooks?: Hooks;
+  /** Further folders the agent was told to work in (claude --add-dir). Only shown. */
+  addDirs?: string[];
+}
+
+export class Conversation {
+  readonly flavor: Flavor;
+  readonly cwd: string;
+  readonly addDirs: readonly string[];
+  readonly history: History;
+  readonly pace: Pace;
+  readonly rng: Rng;
+  model: string;
+  session: Session;
+  readonly totals: Usage = { inputTokens: 0, outputTokens: 0, seconds: 0 };
+  private readonly canAsk: boolean;
+  private autoApprove: boolean;
+  private readonly hooks: HookRunner;
+
+  constructor(setup: ConversationSetup) {
+    this.flavor = setup.flavor;
+    this.cwd = setup.cwd;
+    this.addDirs = setup.addDirs ?? [];
+    this.model = setup.model;
+    this.history = setup.history;
+    this.pace = setup.pace;
+    this.rng = setup.rng;
+    this.canAsk = setup.canAsk;
+    this.autoApprove = setup.autoApprove;
+    this.session = this.history.create(this.flavor, this.cwd, this.model);
+    this.hooks = new HookRunner(setup.hooks ?? NO_HOOKS, { flavor: this.flavor, cwd: this.cwd, sessionId: () => this.session.id });
+  }
+
+  /** Drop the current session and start an empty one. */
+  startNew(): void {
+    this.session = this.history.create(this.flavor, this.cwd, this.model);
+  }
+
+  /** Continue a saved session. */
+  resume(session: Session): void {
+    this.session = session;
+  }
+
+  /** Run one prompt through the view and record the result in the session file. */
+  async ask(prompt: string, view: TurnView, signal: AbortSignal): Promise<TurnResult> {
+    const plan = planTurn(prompt, this.rng, { askPermission: this.canAsk && !this.autoApprove });
+    this.hooks.promptSubmitted(prompt);
+    const result = await runTurn(plan, view, { pace: this.pace, signal, prompt, cwd: this.cwd, rng: this.rng, onAsk: (call) => this.hooks.permissionAsked(call) });
+    if (result.always) this.autoApprove = true;
+    this.session.turns.push({ prompt, at: new Date().toISOString(), outcome: result.outcome, steps: result.shown });
+    this.history.save(this.session);
+    this.totals.inputTokens += result.usage.inputTokens;
+    this.totals.outputTokens += result.usage.outputTokens;
+    this.totals.seconds += result.usage.seconds;
+    // As with the real tools: an interrupted turn is not a finished one.
+    if (result.outcome !== 'interrupted') {
+      const said = result.shown.findLast((step) => step.kind === 'text');
+      this.hooks.turnEnded(prompt, said ? blocksToMarkdown(said.blocks) : '');
+    }
+    return result;
+  }
+}
+
+/** "1234" → "1.2k". */
+export function formatTokens(count: number): string {
+  return count < 1000 ? String(count) : (count / 1000).toFixed(1) + 'k';
+}
+
+/** A made-up price, so cost lines have something to show. */
+export function formatCost(usage: Usage): string {
+  return '$' + ((usage.inputTokens * 3 + usage.outputTokens * 15) / 1_000_000).toFixed(4);
+}
+
+export function formatAge(iso: string, now: number = Date.now()): string {
+  const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return minutes + 'm ago';
+  if (minutes < 60 * 24) return Math.round(minutes / 60) + 'h ago';
+  return Math.round(minutes / (60 * 24)) + 'd ago';
+}
+
+/** One line for a list of sessions: first prompt, size, age. */
+export function describeSession(session: Session): string {
+  const count = session.turns.length;
+  return `${sessionTitle(session)} · ${count} ${count === 1 ? 'prompt' : 'prompts'} · ${formatAge(session.updatedAt)}`;
+}

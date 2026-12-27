@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/
+tdz.config.json
+.DS_Store
+*.log
+/zone/

@@ -1,0 +1,20 @@
+.edscreen {
+  height: 100%;
+  min-height: 0;
+}
+/* phone: the editor is the whole screen, ending at the top of the on-screen keyboard (see
+   useVisualViewport.ts; the same pinning as the phone's terminal view) */
+.edscreen--solo {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
+  height: var(--vv-h, 100dvh);
+  z-index: var(--z-bars);
+  padding-top: var(--safe-t);
+  padding-bottom: max(0px, calc(var(--safe-b) - (100dvh - var(--vv-h, 100dvh))));
+  background: var(--bg-0);
+}
+.edscreen--solo .fedit {
+  border: 0;
+}

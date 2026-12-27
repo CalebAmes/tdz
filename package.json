@@ -1,0 +1,29 @@
+{
+  "name": "tdz",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Run and manage agent terminal sessions from the browser, on desktop and phone",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "server",
+    "host",
+    "web",
+    "fake-agent"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "npm run build -w web",
+    "start": "node server/src/main.ts",
+    "test": "npm test -w host && npm test -w server && npm test -w fake-agent && npm test -w web",
+    "typecheck": "npm run typecheck -w host && npm run typecheck -w server && npm run typecheck -w fake-agent && npm run typecheck -w web",
+    "postinstall": "node scripts/postinstall.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "@types/node": "^22.18.0"
+  }
+}

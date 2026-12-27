@@ -1,0 +1,178 @@
+/* The opening title card. Timeline (keep SHOW_MS in TitleCard.tsx in step):
+   0–540 ms   film-leader countdown 3 · 2 · 1, each held 180 ms, a wedge sweeping round
+   540 ms–    the card: catalogue number, wordmark (its red plate lands in register), katakana,
+              and the cast arriving one by one under it (the last has landed by ~1.6 s)
+   then       a stepped wipe to the left uncovers the app */
+.tcard {
+  --count: 180ms;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-boot);
+  display: grid;
+  place-items: center;
+  padding: calc(var(--sp-5) + var(--safe-t)) var(--sp-5) calc(var(--sp-5) + var(--safe-b));
+  background: var(--bg-0);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tcard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--grain);
+  opacity: 0.12;
+  pointer-events: none;
+}
+.tcard--out {
+  animation: tcard-out 320ms steps(5, end) forwards;
+  pointer-events: none;
+}
+@keyframes tcard-out {
+  to { clip-path: inset(0 0 0 100%); }
+}
+
+/* ---- leader: a ring with a crosshair, a wedge sweeping round it, the count in the middle ---- */
+.tcard__leader {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: min(56vw, 240px);
+  aspect-ratio: 1;
+  border: 2px solid var(--text-dim);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--text-dim), var(--text-dim)) center / 100% 1px no-repeat,
+    linear-gradient(var(--text-dim), var(--text-dim)) center / 1px 100% no-repeat;
+  animation: tcard-hide 1ms calc(var(--count) * 3) forwards;
+}
+.tcard__leader::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: conic-gradient(rgb(var(--red-rgb) / 0.55) var(--sweep), transparent 0);
+  animation: tcard-sweep var(--count) steps(6, end) 3;
+}
+@property --sweep {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes tcard-sweep {
+  to { --sweep: 100%; }
+}
+.tcard__count {
+  grid-area: 1 / 1;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: min(30vw, 128px);
+  line-height: 1;
+  opacity: 0;
+  animation: tcard-flash var(--count) steps(1) forwards;
+}
+.tcard__count:nth-child(2) {
+  animation-delay: var(--count);
+}
+.tcard__count:nth-child(3) {
+  animation-delay: calc(var(--count) * 2);
+}
+@keyframes tcard-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes tcard-hide {
+  to { visibility: hidden; }
+}
+
+/* ---- the card ---- */
+.tcard__card {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  animation: tcard-show 1ms calc(var(--count) * 3) forwards;
+}
+@keyframes tcard-show {
+  to { visibility: visible; }
+}
+.tcard__card .misprint::before {
+  animation-delay: calc(var(--count) * 3);
+}
+.tcard__no {
+  margin-bottom: var(--sp-2);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tcard__sep {
+  color: var(--red);
+}
+.tcard__mark {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.tcard__title {
+  --plate-offset: 5px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: min(34vw, 10rem);
+  line-height: 0.86;
+}
+.tcard__kicker {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 0.3em;
+  margin: 0.1em 0 0;
+  color: var(--red);
+  font-family: var(--font-jp-display);
+  font-size: min(3.6vw, 1.05rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+.tcard__kicker span {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+.tcard__sub {
+  margin-top: var(--sp-3);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: clamp(0.8125rem, 3.4vw, 1.125rem);
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+
+/* the cast: each character plays its arrival once, a beat after the one before (the delays
+   are in TitleCard.tsx). The frames have air around the figures, so they may stand a little
+   closer than their boxes. */
+.tcard__cast {
+  display: flex;
+  margin-top: var(--sp-4);
+}
+.tcard__cast .sprite {
+  margin-right: -6px;
+}
+@media (min-width: 900px) {
+  .tcard__cast .sprite {
+    --sprite-scale: 3 !important;
+    margin-right: -9px;
+  }
+}
+
+.tcard__skip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sp-5) + var(--safe-b));
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-align: center;
+  text-transform: uppercase;
+}

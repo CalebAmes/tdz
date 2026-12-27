@@ -1,0 +1,148 @@
+.slist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* one row: ink, hairline, the state colour down the left edge (as on the cards) */
+.slist__item {
+  --c: var(--state-idle);
+  position: relative; /* the ink wipe lies over it */
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+  background: var(--bg-2);
+  color: var(--text);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.slist__item--busy { --c: var(--state-busy); }
+/* detached from tmux: the idle colour, the bar drawn broken (as on the cards) */
+.slist__item--detached { border-left-style: dashed; }
+.slist__item--needs { --c: var(--state-waiting); }
+.slist__item--turn { --c: var(--state-turn); }
+.slist__item--waiting { --c: var(--state-quiet); }
+.slist__item--dead { --c: var(--state-dead); }
+.slist__item--done,
+.slist__item--lost,
+.slist__item--stale { --c: var(--state-offline); }
+.slist__item--stale {
+  opacity: 0.6;
+}
+:is(.slist__item--dead, .slist__item--done, .slist__item--lost) {
+  background: var(--bg-1);
+}
+:is(.slist__item--dead, .slist__item--done, .slist__item--lost) .slist__name {
+  color: var(--text-dim);
+}
+/* it says it needs you: an amber line all round and the state stencilled in reverse, as on the cards */
+.slist__item--needs {
+  border-color: var(--c);
+}
+.slist__item--needs .slist__row > .light {
+  flex: 0 0 auto;
+  margin-right: auto; /* the kind's tag keeps its place at the row's end */
+  padding: 2px 7px 2px 5px;
+  background: var(--c);
+  color: var(--on-accent);
+}
+.slist__item--needs .light__dot {
+  background: var(--on-accent);
+}
+.slist__item--turn {
+  border-color: rgb(var(--state-turn-rgb) / 0.5);
+  border-left-color: var(--c);
+}
+/* what the agent said it needs, under its state: two lines of it (the point is often at the end), then cut */
+.slist__said {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--c);
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+/* the open one: printed in reverse at its edge, a paper border all round */
+.slist__item.is-selected {
+  border-color: var(--text-dim);
+  border-left-color: var(--c);
+  background: var(--bg-3);
+  box-shadow: inset 0 -3px 0 var(--red);
+}
+.slist__item:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .slist__item:not(.is-selected):hover {
+    border-color: var(--line-bright);
+    border-left-color: var(--c);
+  }
+}
+.slist__item:focus-visible {
+  outline-offset: -2px;
+}
+/* who: the session's character, small; what: its name, state and folder */
+.slist__who {
+  margin-block: -2px; /* the sprite's frame has air around the figure; the row need not grow for it */
+}
+.slist__item--stale .slist__who {
+  filter: grayscale(1);
+}
+.slist__what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+/* the narrow list of a small desktop window: the words need the room more */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .slist__who {
+    --sprite-scale: 1 !important;
+  }
+  .slist__item {
+    gap: var(--sp-2);
+  }
+}
+/* a row of facts: read from the left; what does not fit drops to a second line, never off the edge */
+.slist__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.slist__row > .viewers {
+  margin-left: auto;
+}
+/* the state light takes the room that is left, so the kind's tag sits at the row's end when there is room for both */
+.slist__row > .light {
+  flex: 1 0 auto;
+}
+.slist__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slist__path {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

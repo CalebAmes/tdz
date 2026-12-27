@@ -1,0 +1,91 @@
+/* the document tree: rows a finger can hit, the open document marked in red at the left edge */
+.kbtree__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kbtree__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 6px var(--sp-3) 6px calc(var(--sp-3) - 3px + var(--depth, 0) * 16px);
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.kbtree__row .kbicon {
+  flex: none;
+  color: var(--text-faint);
+}
+.kbtree__folder .kbicon {
+  color: var(--rose);
+}
+.kbtree__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kbtree__title {
+  overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kbtree__folder .kbtree__title {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.kbtree__name {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kbtree__count {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.kbtree__file.is-current {
+  border-left-color: var(--red);
+  background: var(--bg-0);
+  color: var(--text);
+}
+.kbtree__file.is-current .kbicon {
+  color: var(--red);
+}
+.kbtree__row:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .kbtree__row:hover {
+    background: rgb(var(--text-rgb) / 0.05);
+    color: var(--text);
+  }
+}
+.kbtree__row:focus-visible {
+  outline-offset: -2px;
+}
+/* with a mouse the rows can be tighter */
+@media (pointer: fine) {
+  .kbtree__row {
+    min-height: 36px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}

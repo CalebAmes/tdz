@@ -1,0 +1,25 @@
+/* the marks of a session side by side: branch, then tmux; what does not fit drops to the next line */
+.smarks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* the project an agent works on: its folder, cut in the middle when long (SessionMarks.tsx) */
+.projmark {
+  min-width: 0;
+  max-width: 100%; /* on a narrow row it is cut once more at the edge rather than widening the page */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.projmark__path {
+  color: var(--text);
+}

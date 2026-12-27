@@ -1,0 +1,171 @@
+/* A dialog is a sheet of paper laid over the page: solid, hairline-edged, with the accent as
+   a bar along its top and registration marks in its corners. */
+.modal {
+  width: min(680px, calc(100vw - 2 * var(--sp-4)));
+  max-width: none;
+  max-height: min(860px, calc(100dvh - 2 * var(--sp-5)));
+  padding: 0;
+  overflow: visible;
+  border: 1px solid var(--line-bright);
+  border-top: 3px solid var(--accent);
+  background: var(--bg-2);
+  color: var(--text);
+  box-shadow: 6px 6px 0 rgb(var(--bg-0-rgb) / 0.9);
+}
+.modal[open] {
+  display: flex;
+}
+.modal::backdrop {
+  background: rgb(var(--bg-0-rgb) / 0.84);
+}
+/* Laid onto the page in a few held steps, each shorter than the last (an ease-out drawn on
+   twos); dismissed, it is lifted off the same way, quicker. Calm mode: it is simply there. */
+[data-fx='full'] .modal[open] {
+  animation: modal-in 220ms both;
+}
+[data-fx='full'] .modal[open]::backdrop {
+  animation: modal-dim 220ms steps(3, end) both;
+}
+@keyframes modal-in {
+  0% { opacity: 0; transform: translateY(28px); animation-timing-function: steps(1, end); }
+  25% { opacity: 0.6; transform: translateY(12px); animation-timing-function: steps(1, end); }
+  50% { opacity: 1; transform: translateY(5px); animation-timing-function: steps(1, end); }
+  75% { transform: translateY(1px); animation-timing-function: steps(1, end); }
+  100% { transform: none; }
+}
+@keyframes modal-dim {
+  from { opacity: 0; }
+}
+[data-fx='full'] .modal.is-closing[open] {
+  animation: modal-out 140ms steps(3, end) both;
+}
+[data-fx='full'] .modal.is-closing[open]::backdrop {
+  animation: modal-dim 140ms steps(3, end) reverse both;
+}
+@keyframes modal-out {
+  to { opacity: 0; transform: translateY(16px); }
+}
+.modal--alert {
+  width: min(440px, calc(100vw - 2 * var(--sp-4)));
+}
+
+.modal__frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.modal__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: 0 var(--sp-1) 0 var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+/* The title may carry a name the person chose ("Start <folder>"): it is cut, never pushing
+   the close button off the sheet; the kana give way first. */
+.modal__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 1.375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal__jp {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.modal__close {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.modal__close:active {
+  color: var(--text);
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .modal__close:hover {
+    color: var(--text);
+  }
+}
+.modal__body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--sp-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere; /* a name or path with nowhere to break must still fit the sheet */
+}
+/* a dialog that says two things: a little air between the paragraphs */
+.modal__body > p + p {
+  margin-top: var(--sp-2);
+}
+.modal__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + var(--safe-b));
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+}
+
+/* phone: a sheet takes the whole screen, so the keyboard and long lists have room; it is fed
+   up from the bottom edge like a sheet of paper */
+@media (max-width: 699px) {
+  [data-fx='full'] .modal--sheet[open] {
+    animation-name: sheet-in;
+    animation-duration: 260ms;
+  }
+  [data-fx='full'] .modal--sheet.is-closing[open] {
+    animation-name: sheet-out;
+  }
+  .modal--sheet {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .modal--sheet .modal__head {
+    min-height: calc(var(--topbar-h) + var(--safe-t));
+    padding-top: var(--safe-t);
+    border-top: 3px solid var(--accent);
+  }
+  .modal--sheet .modal__body {
+    padding: var(--sp-3) calc(var(--sp-3) + var(--safe-r)) var(--sp-4) calc(var(--sp-3) + var(--safe-l));
+  }
+}
+@keyframes sheet-in {
+  0% { transform: translateY(100%); animation-timing-function: steps(1, end); }
+  20% { transform: translateY(52%); animation-timing-function: steps(1, end); }
+  40% { transform: translateY(24%); animation-timing-function: steps(1, end); }
+  60% { transform: translateY(9%); animation-timing-function: steps(1, end); }
+  80% { transform: translateY(2%); animation-timing-function: steps(1, end); }
+  100% { transform: none; }
+}
+@keyframes sheet-out {
+  to { transform: translateY(100%); }
+}

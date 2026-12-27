@@ -1,0 +1,50 @@
+/*
+ * A small stencilled name with a square of the agent's colour in front.
+ * It may shrink (min-width: 0) and its text is cut with an ellipsis: a folder name can be a
+ * hundred characters long and must never push a card, a header or the page wider.
+ */
+.agent-name {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--agent-color, var(--text-faint));
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.agent-name::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+.agent-name--unknown::before {
+  background: none;
+  border: 1px solid currentColor;
+}
+.agent-name__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A small word, but a link: under a finger its box is a full target tall. The padding is taken
+   back by the margin, so the row it sits in keeps its height and nothing looks different. */
+@media (pointer: coarse), (max-width: 899px) {
+  a.agent-name {
+    max-width: calc(100% + 16px);
+    margin: -14px -8px;
+    padding: 14px 8px;
+  }
+}
+a.agent-name:hover .agent-name__text {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}

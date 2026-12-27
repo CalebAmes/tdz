@@ -1,0 +1,144 @@
+/* ---------- desktop: list | terminal, filling the window below the status strip ---------- */
+.spage--panes {
+  display: grid;
+  grid-template-columns: var(--slist-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); /* the panes scroll inside; a long list must not stretch the page */
+  gap: var(--sp-4);
+  height: 100%;
+  min-height: 0;
+}
+.spage__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+/* the heading stays put; the rows scroll under it */
+.spage__list > * {
+  flex: none;
+}
+.spage__list > .spage__rows {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px; /* room for the selected row's border */
+  scrollbar-width: thin;
+}
+/* TDZ's sessions, then the tmux sessions under them */
+.spage__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.spage__main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line-bright);
+  background: var(--term-bg);
+}
+
+.spage__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.spage__title {
+  font-size: 1.75rem;
+}
+.spage__head .page-head__jp {
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .spage__head .page-head__jp {
+    display: none;
+  }
+}
+.spage__head .btn {
+  margin-left: auto;
+}
+
+.spage__nosignal {
+  padding: var(--sp-4) var(--sp-3);
+  border: 1px dashed var(--line-bright);
+  text-align: center;
+}
+/* the rows that are still being read, as blocks of screentone (effects.css, .skeleton) */
+.spage__skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.spage__skeletons .skeleton {
+  height: 76px;
+  border-left: 4px solid var(--line-bright);
+}
+
+/* nothing chosen yet: the empty state fills the terminal's pane */
+.spage__hint {
+  justify-content: center;
+  height: 100%;
+  border: 0;
+  background: var(--term-bg);
+}
+.spage__hint .empty__action {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.spage__hint-link {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+}
+
+/* the terminal's code is still on its way */
+.spage__loading {
+  height: 100%;
+  min-height: 120px;
+  padding: var(--sp-4);
+  border: 0;
+  background: var(--term-bg);
+}
+.spage__loading > span {
+  position: relative; /* above the screentone */
+}
+
+/* ---------- phone: the list is a normal scrolling page ---------- */
+.spage--list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.spage--list .slist__item {
+  padding: var(--sp-3);
+}
+
+/* ---------- phone: one session takes the whole screen ---------- */
+/* Pinned to the visual viewport (see useVisualViewport.ts), so it ends at the top edge of the
+   on-screen keyboard instead of sliding under it. */
+.spage--solo {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
+  height: var(--vv-h, 100dvh);
+  z-index: var(--z-bars);
+  /* keep clear of the home indicator, but not while the keyboard covers it anyway
+     (then the visual viewport is shorter than the screen) */
+  padding-bottom: max(0px, calc(var(--safe-b) - (100dvh - var(--vv-h, 100dvh))));
+  background: var(--term-bg);
+  /* nothing here moves the page: no pinch-zoom, no double-tap zoom, no drag. Scrolling boxes
+     inside (key bar, compose box, lists) scroll by their own touch-action. */
+  touch-action: none;
+}
+/* While it is open the page behind it stays put: no rubber-banding, no scrolling (see
+   useLockedPage in useVisualViewport.ts). */
+html.page-locked,
+html.page-locked body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

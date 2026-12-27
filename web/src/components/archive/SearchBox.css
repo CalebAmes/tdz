@@ -1,0 +1,86 @@
+/* the search field: drawn like the app's text fields (hairline box, a red mark at the left once focused), one size up on the Archive's front page */
+.kbsearch {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--tap);
+  border: 1px solid var(--line-bright);
+  border-left: 3px solid var(--line-bright);
+  background: var(--bg-1);
+  transition: border-color var(--t-fast);
+}
+.kbsearch:focus-within {
+  border-color: var(--text-dim);
+  border-left-color: var(--red);
+}
+.kbsearch__icon {
+  flex: none;
+  margin-left: var(--sp-3);
+  color: var(--text-faint);
+}
+.kbsearch:focus-within .kbsearch__icon {
+  color: var(--red);
+}
+.kbsearch__input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 var(--sp-3);
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  caret-color: var(--red);
+  font-family: var(--font-mono);
+  font-size: 1rem; /* 16px or more, so iOS does not zoom the page on focus */
+  appearance: none;
+  -webkit-appearance: none;
+}
+.kbsearch__input::placeholder {
+  color: var(--text-faint);
+}
+/* the browser's own clear button: ours is the one in the app's look */
+.kbsearch__input::-webkit-search-cancel-button {
+  display: none;
+}
+.kbsearch__status {
+  flex: none;
+  padding-right: var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.kbsearch__clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  align-self: stretch;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.kbsearch__clear:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .kbsearch__clear:hover {
+    color: var(--text);
+  }
+}
+.kbsearch--lg {
+  min-height: 56px;
+}
+.kbsearch--lg .kbsearch__input {
+  font-size: 1.125rem;
+}
+@media (max-width: 419px) {
+  .kbsearch__status {
+    display: none;
+  }
+}

@@ -1,0 +1,30 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+
+// Fonts are bundled from npm packages; nothing is loaded from the network at runtime.
+// Display, labels and UI text: Latin only. The heavy Japanese face is declared in fonts.css (kana only).
+import '@fontsource/anton/latin-400.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-400.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+import './styles/fonts.css'; // JetBrains Mono complete, symbol fallbacks, the Japanese display face
+
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/effects.css';
+
+import { App } from './App.tsx';
+import { applyFxMode, readFxMode } from './hooks/useFx.tsx';
+
+// Set the effects switch before the first paint.
+applyFxMode(readFxMode());
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <StrictMode>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </StrictMode>,
+);

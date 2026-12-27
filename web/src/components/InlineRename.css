@@ -1,0 +1,38 @@
+.rename {
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.rename--idle {
+  display: flex;
+  align-items: center;
+  cursor: text;
+}
+.rename__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .rename--idle:hover {
+    border-color: var(--line-bright);
+    border-style: dashed;
+  }
+}
+.rename--editing {
+  flex: 1;
+  width: 100%;
+  max-width: 36ch;
+  outline: none;
+  border-color: var(--text-dim);
+  border-left: 3px solid var(--red);
+  background: var(--bg-1);
+  caret-color: var(--red);
+  font-size: 1rem; /* 16px, so iOS does not zoom the page on focus */
+}

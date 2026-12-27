@@ -1,0 +1,9 @@
+/* the draft, rendered, beside (or in place of) the editor: the same page as the reading view, a little closer in */
+.kbpreview {
+  padding: var(--sp-4) var(--sp-5) var(--sp-6);
+}
+@media (max-width: 899px) {
+  .kbpreview {
+    padding: var(--sp-4);
+  }
+}

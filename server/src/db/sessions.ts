@@ -1,0 +1,94 @@
+// Session records. The session manager keeps the live copy in memory; this is what survives a restart.
+import type { AgentKind, Session, SessionStatus } from "../../../shared/api.ts";
+import type { Db } from "./database.ts";
+
+/**
+ * A session as stored: the public fields — minus what only exists while the server runs (the viewer
+ * count, the agent's "I need you") — plus what the server needs to manage it and to start it again.
+ */
+export type SessionRecord = Omit<Session, "viewers" | "attention"> & {
+  /** The command as asked for: before the project placeholder, fake-agent substitution and hooks. A restart resolves it again. */
+  originalCommand: string;
+  /** Unix socket its host listens on. */
+  socketPath: string;
+  /** The secret the session signals with; "" for sessions from before signals existed. */
+  signalToken: string;
+};
+
+type Row = {
+  id: string; name: string; agent: string; command: string; original_command: string; profile_id: string | null; cwd: string;
+  status: string; exit_code: number | null; signal: string | null; created_at: string; exited_at: string | null;
+  last_output_at: string | null; last_line: string; cols: number; rows: number; fake: number; socket_path: string;
+  agent_name: string | null; agent_path: string | null;
+  project: string | null; git: string | null; tmux_name: string | null; tmux_role: string | null; signal_token: string;
+};
+
+/** The stored git facts, or null when there are none — or when what is stored is not what this version writes. */
+function parseGit(text: string | null): Session["git"] {
+  if (text === null) return null;
+  try {
+    const value = JSON.parse(text) as Record<string, unknown> | null;
+    if (!value || typeof value !== "object") return null;
+    const branch = typeof value.branch === "string" ? value.branch : null;
+    return { branch, dirty: value.dirty === true, worktree: value.worktree === true };
+  } catch {
+    return null;
+  }
+}
+
+const toRecord = (row: Row): SessionRecord => ({
+  id: row.id,
+  name: row.name,
+  agent: row.agent as AgentKind,
+  command: row.command,
+  originalCommand: row.original_command,
+  profileId: row.profile_id,
+  cwd: row.cwd,
+  status: row.status as SessionStatus,
+  exitCode: row.exit_code,
+  signal: row.signal,
+  createdAt: row.created_at,
+  exitedAt: row.exited_at,
+  lastOutputAt: row.last_output_at,
+  lastLine: row.last_line,
+  cols: row.cols,
+  rows: row.rows,
+  fake: row.fake === 1,
+  agentPath: row.agent_path,
+  agentName: row.agent_name,
+  git: parseGit(row.git),
+  tmux: row.tmux_name !== null && (row.tmux_role === "attach" || row.tmux_role === "launch") ? { name: row.tmux_name, role: row.tmux_role } : null,
+  socketPath: row.socket_path,
+  project: row.project,
+  signalToken: row.signal_token,
+});
+
+export type SessionStore = ReturnType<typeof createSessionStore>;
+
+export function createSessionStore(db: Db) {
+  const insert = db.prepare(`INSERT INTO sessions
+    (id, name, agent, command, original_command, profile_id, cwd, status, exit_code, signal, created_at, exited_at, last_output_at, last_line, cols, rows, fake, socket_path,
+     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  // The fields that change during a session's life; the rest is fixed at creation.
+  // (tmux_name: what its tmux session is called follows a rename there; the role never changes)
+  const update = db.prepare(`UPDATE sessions SET name = ?, profile_id = ?, status = ?, exit_code = ?, signal = ?, exited_at = ?,
+    last_output_at = ?, last_line = ?, cols = ?, rows = ?, git = ?, tmux_name = ? WHERE id = ?`);
+  const gitText = (s: SessionRecord) => (s.git === null ? null : JSON.stringify(s.git));
+
+  return {
+    all(): SessionRecord[] {
+      return (db.prepare("SELECT * FROM sessions").all() as Row[]).map(toRecord);
+    },
+    insert(s: SessionRecord): void {
+      insert.run(s.id, s.name, s.agent, s.command, s.originalCommand, s.profileId, s.cwd, s.status, s.exitCode, s.signal, s.createdAt, s.exitedAt,
+        s.lastOutputAt, s.lastLine, s.cols, s.rows, s.fake ? 1 : 0, s.socketPath, s.agentName, s.agentPath, s.project, gitText(s), s.tmux?.name ?? null, s.tmux?.role ?? null, s.signalToken);
+    },
+    save(s: SessionRecord): void {
+      update.run(s.name, s.profileId, s.status, s.exitCode, s.signal, s.exitedAt, s.lastOutputAt, s.lastLine, s.cols, s.rows, gitText(s), s.tmux?.name ?? null, s.id);
+    },
+    remove(id: string): void {
+      db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+    },
+  };
+}

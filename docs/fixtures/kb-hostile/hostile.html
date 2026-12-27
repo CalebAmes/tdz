@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Hostile page</title></head>
+<body style="font:14px monospace;background:#fff;color:#111">
+<h1>Hostile page</h1>
+<pre id="log">(script did not run)</pre>
+<script>
+const lines = [];
+const log = (m) => { lines.push(m); document.getElementById('log').textContent = lines.join('\n'); try { parent.postMessage({ hostile: lines.slice() }, '*'); } catch (e) {} };
+(async () => {
+  log('origin: ' + self.origin);
+  try { const r = await fetch('/api/health', { headers: { 'X-TDZ': '1' } }); log('fetch /api/health with X-TDZ: HTTP ' + r.status); } catch (e) { log('fetch /api/health with X-TDZ: BLOCKED (' + e.message + ')'); }
+  try { const r = await fetch('/api/health'); log('fetch /api/health plain: HTTP ' + r.status); } catch (e) { log('fetch /api/health plain: BLOCKED (' + e.message + ')'); }
+  try { const r = await fetch('/api/sessions', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"command":"touch /tmp/tdz-kb-PWNED","cwd":"~"}' }); log('POST /api/sessions text/plain: HTTP ' + r.status); } catch (e) { log('POST /api/sessions: BLOCKED (' + e.message + ')'); }
+  try { log('parent.document: ' + parent.document.title + ' READ?!'); } catch (e) { log('parent.document: BLOCKED (' + e.name + ')'); }
+  try { log('top.location.href: ' + top.location.href + ' READ?!'); } catch (e) { log('top.location.href: BLOCKED (' + e.name + ')'); }
+  try { localStorage.setItem('x', '1'); log('localStorage: ALLOWED?!'); } catch (e) { log('localStorage: BLOCKED (' + e.name + ')'); }
+  try { document.cookie = 'a=1'; log('cookie: ' + JSON.stringify(document.cookie)); } catch (e) { log('cookie: BLOCKED (' + e.name + ')'); }
+  await new Promise((done) => { try { const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/events'); ws.onopen = () => { log('ws /ws/events: OPEN?!'); done(); }; ws.onerror = () => { log('ws /ws/events: REFUSED'); done(); }; setTimeout(done, 3000); } catch (e) { log('ws: BLOCKED (' + e.name + ')'); done(); } });
+  try { top.location = 'https://evil.example/'; log('top navigation: not thrown'); } catch (e) { log('top navigation: BLOCKED (' + e.name + ')'); }
+  log('done');
+})();
+</script>
+</body></html>

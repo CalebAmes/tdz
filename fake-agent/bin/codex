@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fake "codex": put this folder first in PATH and the usual command runs the fake agent.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname -- "$self")/$target ;;
+  esac
+done
+here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P)
+exec "$here/fake-agent" --flavor codex "$@"

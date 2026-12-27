@@ -1,0 +1,196 @@
+/*
+ * Effects. One switch controls them all: <html data-fx="full"> or "calm".
+ * Motion that costs battery or attention (the city, wipes, misprints, entrances, shimmer) only
+ * exists under [data-fx='full']: a new effect needs nothing but that selector to obey the
+ * switch. Small state animations (status lights, the sprites, the text cursor) stay on in calm
+ * mode: they carry meaning. Without a stored choice the system's "reduce motion" setting
+ * picks calm (hooks/useFx.tsx).
+ *
+ * The language is print and hand-drawn animation, not a screen: things move "on twos", in a
+ * few held steps (steps(), var(--twos)) instead of gliding; they arrive by being wiped or
+ * printed into place; nothing glows, pulses softly or bounces.
+ */
+
+/* ---------- route transition: a stepped wipe from the left behind a red leading edge ---------- */
+.page {
+  position: relative; /* for the leading edge below */
+  animation: page-in-calm var(--t-med) var(--ease-out) backwards;
+}
+/* "backwards", not "both": once the wipe is done no clip-path stays on the page, so nothing
+   inside it (menus, fixed layers) is ever cut off */
+[data-fx='full'] .page {
+  animation: page-wipe 280ms steps(5, end) backwards;
+}
+@keyframes page-in-calm {
+  from { opacity: 0; }
+}
+@keyframes page-wipe {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-10px); }
+  to { clip-path: inset(0 0 0 0); transform: none; }
+}
+/* the squeegee: a thin red rule that travels with the wipe's edge and is gone with it */
+[data-fx='full'] .page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  width: 3px;
+  background: var(--red);
+  pointer-events: none;
+  opacity: 0;
+  animation: page-edge 280ms steps(5, end) backwards;
+}
+@keyframes page-edge {
+  from { left: 0; opacity: 1; }
+  to { left: calc(100% - 3px); opacity: 1; }
+}
+
+/* The phone's full-screen views (a terminal, an editor, a document) are fixed children of the
+   page; a clip or transform on the page would cut them off or shift them while the animation
+   runs, so those pages simply appear. The terminal has its own opening (below). */
+@media (max-width: 899px) {
+  [data-fx] .app--one-session .page,
+  [data-fx] .app--one-session .page::before {
+    animation: none;
+  }
+}
+
+/* ---------- entrances ---------- */
+/* staggered entrance for lists of cards: set --i on each child */
+[data-fx='full'] .rise {
+  animation: rise 360ms var(--twos) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 50ms + 90ms);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* ---------- leaving: wiped off to the right, like ink taken off a plate ---------- */
+/* Put on an item that useLingering() still draws although it is gone from the data. */
+.is-leaving {
+  pointer-events: none;
+}
+[data-fx='full'] .is-leaving {
+  animation: ink-out 300ms steps(5, end) forwards;
+}
+@keyframes ink-out {
+  to { clip-path: inset(0 0 0 100%); }
+}
+
+/* ---------- ink wipe: a pass of colour over a card when its state changes ---------- */
+/* An empty element laid over a position:relative box whose --c is the new state's colour;
+   remounted (by key) for each change that is worth the eye (sessionLook.ts, worthWipe). */
+.inkwipe {
+  display: none;
+}
+[data-fx='full'] .inkwipe {
+  display: block;
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* a band of flat colour with a hard leading edge, breaking up into screentone behind it */
+[data-fx='full'] .inkwipe::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  background: var(--c, var(--accent));
+  -webkit-mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px, linear-gradient(to right, transparent 45%, #000 45%);
+  mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px, linear-gradient(to right, transparent 45%, #000 45%);
+  transform: translateX(-100%);
+  animation: inkwipe 420ms steps(6, end) both;
+}
+/* from just off the left edge to just off the right one: 100% of the box is 182% of the band */
+@keyframes inkwipe {
+  to { transform: translateX(182%); }
+}
+
+/* ---------- loading: a block of screentone with a band of darker print passing over it ---------- */
+/* Give it a size (or put it on a box that has one). Calm mode shows the still tone. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: rgb(var(--text-rgb) / 0.1);
+}
+.skeleton::before,
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--screentone);
+}
+.skeleton::after {
+  color: rgb(var(--text-rgb) / 0.3);
+  -webkit-mask: linear-gradient(100deg, transparent 0%, #000 45%, #000 55%, transparent 100%) -60% 0 / 60% 100% no-repeat;
+  mask: linear-gradient(100deg, transparent 0%, #000 45%, #000 55%, transparent 100%) -60% 0 / 60% 100% no-repeat;
+  opacity: 0;
+}
+[data-fx='full'] .skeleton::after {
+  opacity: 1;
+  animation: skeleton-pass 1.6s steps(10, end) infinite;
+}
+@keyframes skeleton-pass {
+  to { -webkit-mask-position: 260% 0; mask-position: 260% 0; }
+}
+/* a line of text that is not there yet */
+.skeleton--line {
+  height: 0.9em;
+  border: 0;
+}
+
+/* ---------- blinking text cursor ---------- */
+.cursor::after {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* ---------- focus: the ring registers onto the control, red plate first ---------- */
+[data-fx='full'] :focus-visible {
+  animation: focus-in 160ms steps(2, end);
+}
+@keyframes focus-in {
+  from { outline-color: var(--red); outline-offset: 6px; }
+}
+
+/* ---------- thin caution stripes (under construction, danger) ---------- */
+.hazard {
+  --stripe: var(--red);
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, var(--stripe) 0 var(--stripe-w), transparent var(--stripe-w) calc(var(--stripe-w) + var(--stripe-gap)));
+}
+.hazard--amber {
+  --stripe: var(--amber);
+}
+
+/* ---------- registration marks: print crosshairs in the four corners of a box ---------- */
+/* Put on a position:relative box; drawn by a pseudo-element so the box keeps its background. */
+.regmarks::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  --m: var(--regmark);
+  background:
+    var(--m) left top / 13px 13px no-repeat,
+    var(--m) right top / 13px 13px no-repeat,
+    var(--m) left bottom / 13px 13px no-repeat,
+    var(--m) right bottom / 13px 13px no-repeat;
+}

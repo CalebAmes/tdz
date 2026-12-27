@@ -1,0 +1,1046 @@
+// The session manager: creates sessions, follows the running ones through their hosts, and settles
+// the record when one ends. It owns no terminals — each session lives in its own host process, so
+// this module (and the whole server) can stop and start again without disturbing them.
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { LAST_LINE_MAX } from "../../../shared/api.ts";
+import type { Attention, Session, Worktree } from "../../../shared/api.ts";
+import { repoRoot } from "../config.ts";
+import { isDir } from "../disk.ts";
+import type { LocationStore } from "../db/locations.ts";
+import type { ProfileStore } from "../db/profiles.ts";
+import type { SessionRecord, SessionStore } from "../db/sessions.ts";
+import type { SettingsStore } from "../db/settings.ts";
+import type { AgentLaunch } from "../context/agents.ts";
+import { ApiFailure, badInput, notFound, wrongState } from "../errors.ts";
+import { ID_PATTERN, randomId } from "../ids.ts";
+import { cleanName } from "../names.ts";
+import type { Chrome } from "../tmux/chrome.ts";
+import { DETACHED_PREFIX, detachedLine, readFinalScreen, rememberTmux, rememberedTmux, tmuxNameFor } from "../tmux/launch.ts";
+import type { KnownTmux, TmuxClient } from "../tmux/launch.ts";
+import { tmuxEnding } from "../tmux/outcome.ts";
+import type { ClientEnd } from "../tmux/outcome.ts";
+import { resolveCwd } from "./cwd.ts";
+import { createGitFacts, sameGitFacts } from "./git-facts.ts";
+import type { HostApi, HostLink, HostMeta, HostState, Snapshot } from "./host.ts";
+import { attachShown, plainHookLaunch, planClient, planLaunch } from "./pipeline.ts";
+import type { HookLaunch, Launch } from "./pipeline.ts";
+import { NAME_MAX, clampCols, clampRows, parseName, planFromInput } from "./request.ts";
+import type { Plan } from "./request.ts";
+import { removeTempSocket } from "./socket-file.ts";
+
+export { DEFAULT_COLS, DEFAULT_ROWS, clampCols, clampRows, clampSize } from "./request.ts";
+
+/** "Still printing" updates (lastOutputAt / lastLine) reach subscribers at most this often. */
+const ACTIVITY_INTERVAL_MS = 1000;
+/** A host that does not answer is tried again this often, this many times, before the session counts as lost. */
+const RECONNECT_DELAY_MS = 250;
+const RECONNECT_ATTEMPTS = 8;
+/** A live session's git facts (branch, uncommitted changes) are looked at again this often. */
+const GIT_REFRESH_MS = 20_000;
+/** A host that reported its command's end gets this long to leave before another takes its place in the session's folder. */
+const HOST_EXIT_WAIT_MS = 8000;
+/** How long, after TDZ stopped a session inside tmux and tmux does not say it is gone, its processes are watched: the two steps of a polite stop and a little more. */
+const STOP_CONFIRM_MS = 8000;
+/** After a session is started inside tmux, tmux is asked for its id (to know it by, whatever it is renamed to) this often, this many times. */
+const IDENTIFY_DELAY_MS = 150;
+const IDENTIFY_ATTEMPTS = 20;
+/** A tmux client that ends is replaced at once — but not more often than this many times within this long (a client that cannot stay is not retried forever). */
+const REATTACH_MAX = 4;
+const REATTACH_WINDOW_MS = 20_000;
+
+/**
+ * Why a session ended, for those who tell the person about it: "stopped" — they asked for it
+ * through TDZ; "detached" — its terminal was a tmux client that went away while tmux still has the
+ * session; "ended" — everything else (it exited by itself, or was lost).
+ */
+export type EndReason = "ended" | "stopped" | "detached";
+
+/** What the manager needs from git (server/src/git): facts for the cards, and a worktree to start a session in. */
+export type GitPort = {
+  facts(dir: string): Promise<Session["git"]>;
+  rootOf(dir: string): Promise<string>;
+  create(dir: string, branch: string, base: string | null): Promise<Worktree>;
+};
+
+/** What the manager needs from tmux (server/src/tmux). */
+export type TmuxPort = {
+  /** The tmux to start clients with, once the look for it at startup is over; null when there is none. */
+  client(): Promise<TmuxClient | null>;
+  /**
+   * tmux's own id for a session ("$12") — what a client is attached to — or null when there is no
+   * such session. `known`: what TDZ noted of the session when it started it; the session is then
+   * found whatever it is called by now. Rejects when tmux cannot say.
+   */
+  find(name: string, known?: KnownTmux | null): Promise<string | null>;
+  /** Does this tmux session exist? null: tmux could not say. */
+  has(name: string, known?: KnownTmux | null): Promise<boolean | null>;
+  /** What to note of a session TDZ has just started (its id, the processes in its panes); null while tmux does not have it. */
+  identify(name: string): Promise<KnownTmux | null>;
+  /** The rows of a client's screen that are tmux's own (its status line). `id` null: for a session about to be made. */
+  chrome(id: string | null): Promise<Chrome>;
+  /**
+   * Ends the tmux session and what runs in it: hang-up → terminate → kill for "polite", kill at once for "now".
+   * What it is showing at that moment is first saved into `screenDir` as the session's last screen.
+   */
+  end(name: string, known: KnownTmux | null, mode: "polite" | "now", screenDir: string): Promise<void>;
+};
+
+export type SessionManagerDeps = {
+  store: SessionStore;
+  profiles: ProfileStore;
+  locations: LocationStore;
+  settings: SettingsStore;
+  host: HostApi;
+  /** <dataDir>/sessions — one directory per session, named by its id. */
+  sessionsDir: string;
+  fakeAgentBin: string;
+  /** How many sessions may be starting or running at once. */
+  maxSessions: number;
+  /** The environment sessions inherit. */
+  env?: NodeJS.ProcessEnv;
+  /** Turns an agent folder's path into where a session from it starts and what TDZ remembers about launching it. Absent: no agents. */
+  agents?: { launch(path: unknown): AgentLaunch };
+  /** Step 4 of the launch pipeline (signals/inject.ts). Absent: no hooks, only the environment for signalling. */
+  hookLaunch?: HookLaunch;
+  /** This server's address as a program on this machine reaches it ("http://127.0.0.1:3333"); asked at each launch. */
+  serverUrl?: () => string;
+  /** Absent: no git facts, no worktrees. */
+  git?: GitPort;
+  /** Absent: no tmux. */
+  tmux?: TmuxPort;
+  gitRefreshMs?: number;
+  /** After a STOP that tmux does not confirm: how long the session's own processes are watched before saying "could not confirm". */
+  stopConfirmMs?: number;
+  log?: (message: string) => void;
+};
+
+type Entry = {
+  record: SessionRecord;
+  viewers: number;
+  /** Set while the agent says it is waiting for the person (see "Signals" in shared/api.ts). Lives only as long as the session has a voice (see hasVoice) and this server runs. */
+  attention: Attention | null;
+  /** The manager's own connection to the host while the session runs. */
+  link: HostLink | null;
+  /** Pending launch; never rejects. */
+  ready: Promise<void> | null;
+  /** Pending "is it still there?" check; never rejects. */
+  settling: Promise<void> | null;
+  /** Pending "how did it end — did it end at all?" of a tmux session (tmux has to be asked, a new client attached); never rejects. */
+  ending: Promise<void> | null;
+  /** How TDZ was asked to stop it, once it was. */
+  stopped: "polite" | "now" | null;
+  /** When new tmux clients were attached to it lately (see REATTACH_MAX). */
+  reattached: number[];
+};
+
+const isLive = (entry: Entry) => entry.record.status === "starting" || entry.record.status === "running";
+
+/** A session TDZ started inside tmux that is not running here and left no word of how it ended: it may still be in tmux. */
+const maybeInTmux = (entry: Entry) => entry.record.tmux?.role === "launch" && !isLive(entry) && entry.record.exitCode === null && entry.record.signal === null;
+
+/**
+ * The "detached" fallback: a session TDZ started inside tmux that it has no client on (a new one
+ * could not be attached, or tmux did not answer) while nothing says that what runs there has ended.
+ * For TDZ's bookkeeping it is over — no host, no terminal; the agent in it is not.
+ */
+const isDetached = (entry: Entry) => maybeInTmux(entry) && entry.record.lastLine.startsWith(DETACHED_PREFIX);
+
+/** Can what runs in the session still say "I need you"? While it runs — and while it is merely detached. */
+const hasVoice = (entry: Entry) => isLive(entry) || isDetached(entry);
+
+/** How a session reads whose tmux session turned out to be gone while TDZ was detached from it, when its pane left no last screen. */
+const GONE_LINE = "its tmux session is gone — it ended while TDZ was not attached to it";
+
+function toSession(entry: Entry): Session {
+  const { originalCommand: _original, socketPath: _socket, signalToken: _token, ...shared } = entry.record;
+  return { ...shared, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null };
+}
+
+/** Compares two secrets without telling, through timing, how much of a guess was right. */
+function sameSecret(a: string, b: string): boolean {
+  const digest = (text: string) => createHash("sha256").update(text).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
+
+/** `rel` inside `root`, as far down as folders exist there (a folder git does not track is not in a fresh checkout). */
+function matchingFolder(root: string, rel: string): string {
+  let dir = root;
+  for (const segment of rel.split(sep).filter(Boolean)) {
+    const next = join(dir, segment);
+    if (!isDir(next)) break;
+    dir = next;
+  }
+  return dir;
+}
+
+export type SessionManager = ReturnType<typeof createSessionManager>;
+
+export function createSessionManager(deps: SessionManagerDeps) {
+  const { store, profiles, locations, settings, host, sessionsDir, fakeAgentBin } = deps;
+  const env = deps.env ?? process.env;
+  const log = deps.log ?? (() => {});
+  const hookLaunch = deps.hookLaunch ?? plainHookLaunch(join(repoRoot, "bin", "tdz-signal"));
+  const entries = new Map<string, Entry>();
+  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [] });
+  for (const record of store.all()) entries.set(record.id, newEntry(record));
+  let closed = false;
+
+  // ---- change notification ---------------------------------------------------------------------
+  const listeners = new Set<() => void>();
+  const stateListeners = new Set<(session: Session, state: HostState) => void>();
+  const endedListeners = new Set<(session: Session, why: EndReason) => void>();
+  let pendingNow: NodeJS.Immediate | null = null;
+  let pendingActivity: NodeJS.Timeout | null = null;
+  let lastEmit = 0;
+
+  /** Calls every listener; one that throws is reported and does not stop the others (or the session's bookkeeping). */
+  function tell<A extends unknown[]>(all: Set<(...args: A) => void>, ...args: A) {
+    for (const listener of all) {
+      try {
+        listener(...args);
+      } catch (err) {
+        log(`a session listener failed: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  function emit() {
+    if (pendingNow) clearImmediate(pendingNow);
+    if (pendingActivity) clearTimeout(pendingActivity);
+    pendingNow = pendingActivity = null;
+    lastEmit = Date.now();
+    tell(listeners);
+  }
+  /** Something people act on changed (status, name, viewers, size, attention): tell subscribers right away — once per burst. */
+  function changed() {
+    if (!closed && !pendingNow) pendingNow = setImmediate(emit);
+  }
+  /** A session printed something: worth showing, but a chatty one must not flood the subscribers. */
+  function active() {
+    if (closed || pendingNow || pendingActivity) return;
+    pendingActivity = setTimeout(emit, Math.max(0, lastEmit + ACTIVITY_INTERVAL_MS - Date.now()));
+  }
+  const subscribe = <T>(all: Set<T>, listener: T) => {
+    all.add(listener);
+    return () => {
+      all.delete(listener);
+    };
+  };
+
+  // ---- git facts -------------------------------------------------------------------------------
+  /** Where a session works: the project it was given, else its own folder. */
+  const workDir = (record: SessionRecord) => record.project ?? record.cwd;
+  const gitFacts = deps.git
+    ? createGitFacts({
+        facts: deps.git.facts,
+        intervalMs: deps.gitRefreshMs ?? GIT_REFRESH_MS,
+        live: () => [...entries.values()].filter(isLive).map((entry) => ({ id: entry.record.id, dir: workDir(entry.record) })),
+        found(id, facts) {
+          const entry = entries.get(id);
+          if (closed || !entry || !isLive(entry) || sameGitFacts(entry.record.git, facts)) return;
+          entry.record.git = facts;
+          store.save(entry.record);
+          changed();
+        },
+      })
+    : null;
+
+  // ---- following a running session -------------------------------------------------------------
+  const dirOf = (id: string) => join(sessionsDir, id);
+
+  function must(id: string): Entry {
+    const entry = entries.get(id);
+    if (!entry) throw notFound("session");
+    return entry;
+  }
+
+  /** Forgets a session: its record, its directory (log, final screen) and a socket it may have left in the temp folder. */
+  function forget(entry: Entry) {
+    const { id, socketPath } = entry.record;
+    removeDir(id);
+    removeTempSocket(socketPath);
+    store.remove(id);
+    entries.delete(id);
+    changed();
+  }
+  // A session that was only a window onto somebody's tmux session is not kept once the window is
+  // closed (see finish); one left over from before that rule goes now.
+  for (const entry of [...entries.values()]) {
+    if (entry.record.tmux?.role === "attach" && !isLive(entry)) forget(entry);
+  }
+
+  /** The session is over. `state` is the host's last word, if it left one; `ending` what is known beyond it. */
+  function finish(entry: Entry, state: HostState | null, ending: ClientEnd & { lastLine?: string | null }, why: EndReason) {
+    const record = entry.record;
+    record.status = ending.status;
+    record.exitCode = ending.status === "exited" ? ending.exitCode : null;
+    record.signal = ending.status === "exited" ? ending.signal : null;
+    record.exitedAt = (ending.status === "exited" && state?.exitedAt) || new Date().toISOString();
+    if (state) {
+      record.lastOutputAt = state.lastOutputAt;
+      // A command that could not even start printed nothing; the reason is the most useful line to show.
+      record.lastLine = (state.error ?? state.lastLine).slice(0, LAST_LINE_MAX);
+      record.cols = state.cols;
+      record.rows = state.rows;
+    }
+    if (ending.lastLine) record.lastLine = ending.lastLine.slice(0, LAST_LINE_MAX);
+    // (a session that is only detached keeps what its agent said: the agent is still there, and still waiting)
+    if (!isDetached(entry)) entry.attention = null;
+    store.save(record);
+    const link = entry.link;
+    entry.link = null;
+    link?.close();
+    changed();
+    tell(endedListeners, toSession(entry), why);
+    // The tmux session, if it is still there, is in the tmux list to attach to again.
+    if (record.tmux?.role === "attach") forget(entry);
+  }
+
+  // ---- sessions that live in tmux ----------------------------------------------------------------
+  const knownTmux = (entry: Entry) => rememberedTmux(dirOf(entry.record.id));
+
+  /** Notes tmux's id for a session just started inside it, and the processes in its panes (see KnownTmux). Tried for a few seconds, in the background. */
+  async function learnTmux(entry: Entry) {
+    const tmux = entry.record.tmux;
+    for (let attempt = 0; tmux && deps.tmux && attempt < IDENTIFY_ATTEMPTS; attempt++) {
+      if (closed || !entries.has(entry.record.id) || !isLive(entry)) return;
+      const known = await deps.tmux.identify(tmux.name);
+      if (known) return rememberTmux(dirOf(entry.record.id), known);
+      await delay(IDENTIFY_DELAY_MS);
+    }
+  }
+
+  /**
+   * Is the session's tmux session still there? null: nothing could say. After a STOP by TDZ
+   * "tmux did not answer" is not left at that: the processes the session was started with are
+   * watched for a while — when they are all gone, so is the session, whatever tmux says or does not.
+   */
+  async function stillInTmux(entry: Entry, asked: TmuxPort, name: string): Promise<boolean | null> {
+    const known = knownTmux(entry);
+    const deadline = Date.now() + (deps.stopConfirmMs ?? STOP_CONFIRM_MS);
+    for (;;) {
+      const alive = await asked.has(name, known);
+      if (alive !== null || entry.stopped === null) return alive;
+      if (known && !known.panes.some((pid) => host.isAlive(pid))) return false;
+      if (closed || Date.now() > deadline) return null;
+      await delay(250);
+    }
+  }
+
+  /**
+   * A new tmux client, in a new host, for a session whose tmux session lives on without one: the
+   * same session — same id, folder, log, name, attention. Resolves with null when it is attached,
+   * else with why not. `previousHost`: the host that just reported its client's end, if any.
+   */
+  async function reattach(entry: Entry, previousHost: number | null): Promise<string | null> {
+    const { record } = entry;
+    const tmux = record.tmux;
+    if (!tmux || !deps.tmux) return "tmux is not available";
+    const now = Date.now();
+    entry.reattached = entry.reattached.filter((at) => now - at < REATTACH_WINDOW_MS);
+    if (entry.reattached.length >= REATTACH_MAX) return "its tmux client keeps ending";
+    entry.reattached.push(now);
+    const client = await deps.tmux.client();
+    if (client === null) return "tmux is not available";
+    // The host on its way out removes the socket file as it leaves: the next one must not be listening there yet.
+    for (const deadline = now + HOST_EXIT_WAIT_MS; previousHost !== null && host.isAlive(previousHost); ) {
+      if (Date.now() > deadline) return "the host of its previous client did not leave";
+      await delay(25);
+    }
+    const dir = dirOf(record.id);
+    try {
+      const target = await deps.tmux.find(tmux.name, knownTmux(entry));
+      if (target === null) return "the tmux session is gone";
+      const chrome = await deps.tmux.chrome(target);
+      if (closed || !entries.has(record.id) || !isLive(entry)) return "the session is gone";
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      // Started where the first client was — the session's folder — and never in the session's own
+      // directory: should a tmux take a later client's folder for new windows, it is still the right one.
+      const made = planClient(client, target, record, isDir(record.cwd) ? record.cwd : dir, env);
+      const state = await host.launch(dir, { id: record.id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: record.cols, rows: record.rows, chrome, socketPath: record.socketPath });
+      if (state.status === "exited") return "its tmux client ended at once";
+      const stale = entry.link;
+      entry.link = null;
+      stale?.close();
+      let link: HostLink;
+      try {
+        link = await host.connect(record.socketPath);
+      } catch {
+        return "its tmux client ended at once"; // (the host that answered a moment ago is gone again: said as what it means, not as a socket error)
+      }
+      follow(entry, link);
+      if (!knownTmux(entry)) void learnTmux(entry);
+      return null;
+    } catch (err) {
+      return (err as Error).message;
+    }
+  }
+
+  /**
+   * The host reported the command's end (`state` says "exited"), or the host is gone ("lost").
+   * For most sessions that is the whole story. A session whose terminal was a tmux client first
+   * asks tmux, because the client ending does not mean that what runs in tmux has ended — and a
+   * session TDZ started inside tmux IS its tmux session: while that exists the session is running,
+   * and all that happens here is that it gets a new client.
+   */
+  function conclude(entry: Entry, status: "exited" | "lost", state: HostState | null): Promise<void> | void {
+    const client: ClientEnd = { status, exitCode: status === "exited" ? (state?.exitCode ?? null) : null, signal: status === "exited" ? (state?.signal ?? null) : null };
+    const why = (): EndReason => (entry.stopped === null ? "ended" : "stopped");
+    const { id, tmux } = entry.record;
+    if (!tmux || !deps.tmux || state?.error) return finish(entry, state, client, why());
+    const asked = deps.tmux;
+    const gone = () => closed || !entries.has(id) || !isLive(entry);
+    entry.ending ??= (async () => {
+      const alive = await stillInTmux(entry, asked, tmux.name);
+      if (gone()) return;
+      if (tmux.role === "launch" && alive === true && entry.stopped === null) {
+        const problem = await reattach(entry, state?.hostPid ?? null);
+        if (problem === null || gone()) return;
+        // Still running in tmux, but out of TDZ's reach for now: said as it is, to be picked up again later.
+        return finish(entry, state, { status: "exited", exitCode: null, signal: null, lastLine: detachedLine(tmux.name, problem) }, "detached");
+      }
+      const ending = tmuxEnding({ name: tmux.name, role: tmux.role, alive, sessionDir: dirOf(id), stopped: entry.stopped }, client);
+      finish(entry, state, ending, ending.detached ? "detached" : why());
+    })()
+      .catch((err: unknown) => {
+        log(`session ${id}: could not work out how it ended: ${(err as Error).message}`);
+        if (!gone()) finish(entry, state, client, why());
+      })
+      .finally(() => {
+        entry.ending = null;
+      });
+    return entry.ending;
+  }
+
+  /**
+   * A detached session whose tmux session is gone has ended after all — while TDZ was not
+   * looking. Its record says so from now on (it must not go on reading "still running in tmux"):
+   * with the exit status and the last screen its run script left, if it got to leave them.
+   */
+  function settleGone(entry: Entry) {
+    const { id, tmux } = entry.record;
+    if (!tmux) return;
+    const ending = tmuxEnding({ name: tmux.name, role: tmux.role, alive: false, sessionDir: dirOf(id), stopped: null }, { status: "exited", exitCode: null, signal: null });
+    finish(entry, null, { ...ending, lastLine: ending.lastLine ?? GONE_LINE }, "ended");
+  }
+
+  /**
+   * Looks again at an ended session that may still be in tmux (TDZ lost its client and could not
+   * attach a new one then, or was not running). `bringBack`: when its tmux session is still
+   * there, attach to it — the same session again, running. Either way a detached session whose
+   * tmux session is gone is settled as ended. True when the session is running.
+   */
+  async function lookAgain(entry: Entry, bringBack: boolean): Promise<boolean> {
+    const { record } = entry;
+    while (entry.ending) await entry.ending; // (another look, or a verdict, is under way: decide on what it leaves)
+    if (!maybeInTmux(entry) || !record.tmux || !deps.tmux || closed || !entries.has(record.id)) return isLive(entry);
+    const { name } = record.tmux;
+    const asked = deps.tmux;
+    entry.ending = (async () => {
+      const alive = await asked.has(name, knownTmux(entry));
+      if (closed || !entries.has(record.id) || isLive(entry)) return;
+      if (alive === false && isDetached(entry)) return settleGone(entry);
+      if (alive !== true || !bringBack) return;
+      if ([...entries.values()].filter(isLive).length >= deps.maxSessions) return;
+      record.status = "running";
+      record.exitedAt = null;
+      entry.stopped = null;
+      entry.reattached = [];
+      store.save(record);
+      changed();
+      const problem = await reattach(entry, null);
+      if (problem !== null && entries.has(record.id) && isLive(entry)) {
+        finish(entry, null, { status: "exited", exitCode: null, signal: null, lastLine: detachedLine(name, problem) }, "detached");
+      }
+    })()
+      .catch((err: unknown) => log(`session ${record.id}: could not attach to ${name} again: ${(err as Error).message}`))
+      .finally(() => {
+        entry.ending = null;
+      });
+    await entry.ending;
+    return isLive(entry);
+  }
+  const revive = (entry: Entry) => lookAgain(entry, true);
+
+  // ---- following a running session -------------------------------------------------------------
+  function applyState(entry: Entry, state: HostState) {
+    if (state.status === "exited") return void conclude(entry, "exited", state);
+    const record = entry.record;
+    const important = record.status !== "running" || record.cols !== state.cols || record.rows !== state.rows;
+    const printed = record.lastOutputAt !== state.lastOutputAt || record.lastLine !== state.lastLine;
+    record.status = "running";
+    record.cols = state.cols;
+    record.rows = state.rows;
+    record.lastOutputAt = state.lastOutputAt;
+    record.lastLine = state.lastLine.slice(0, LAST_LINE_MAX);
+    // Activity is kept in memory only while the session runs: the host knows it, and it is stored when the session ends.
+    if (important) {
+      store.save(record);
+      changed();
+    } else if (printed) {
+      active();
+    }
+    tell(stateListeners, toSession(entry), state);
+  }
+
+  function follow(entry: Entry, link: HostLink) {
+    if (closed || !entries.has(entry.record.id) || !isLive(entry)) return link.close();
+    entry.link = link;
+    link.onState((state) => {
+      if (entry.link === link) applyState(entry, state);
+    });
+    link.onClose(() => {
+      if (entry.link !== link) return;
+      entry.link = null;
+      void settle(entry); // no exit was reported on this connection: find out what happened
+    });
+    applyState(entry, link.state);
+  }
+
+  /**
+   * Brings a live session without a host connection back to a known state: connected again, or
+   * exited (the host left an exit record), or lost (no record and no host).
+   */
+  function settle(entry: Entry): Promise<void> {
+    entry.settling ??= settleOnce(entry)
+      .catch((err: unknown) => log(`session ${entry.record.id}: could not settle: ${(err as Error).message}`))
+      .finally(() => {
+        entry.settling = null;
+      });
+    return entry.settling;
+  }
+
+  async function settleOnce(entry: Entry) {
+    const { id, socketPath } = entry.record;
+    const dir = dirOf(id);
+    for (let attempt = 1; ; attempt++) {
+      await entry.ending; // a verdict on its tmux session (and maybe a new client) is on its way
+      if (closed || !entries.has(id) || !isLive(entry) || entry.link) return;
+      const state = existsSync(dir) ? host.readState(dir) : null;
+      if (state?.status === "exited") return conclude(entry, "exited", state);
+      try {
+        return follow(entry, await host.connect(socketPath));
+      } catch {
+        // Not answering. A host that is alive may be just starting or just finishing, so it gets
+        // more chances; one whose process is gone will never answer.
+      }
+      const hostGone = !existsSync(dir) || (state !== null && !host.isAlive(state.hostPid));
+      if (hostGone || attempt >= RECONNECT_ATTEMPTS) {
+        if (closed || !entries.has(id) || !isLive(entry)) return;
+        // It may have exited properly between our look at state.json and the failed connect.
+        const last = existsSync(dir) ? host.readState(dir) : null;
+        return conclude(entry, last?.status === "exited" ? "exited" : "lost", last);
+      }
+      await delay(RECONNECT_DELAY_MS);
+    }
+  }
+
+  // ---- creating --------------------------------------------------------------------------------
+  function newId(): string {
+    for (;;) {
+      const id = randomId();
+      if (!entries.has(id) && !existsSync(dirOf(id))) return id;
+    }
+  }
+
+  /** Removes a session's directory — and only that: the path must be a direct child of the sessions folder. */
+  function removeDir(id: string) {
+    if (!ID_PATTERN.test(id) || !existsSync(sessionsDir)) return;
+    const root = realpathSync(sessionsDir);
+    const dir = resolve(root, id);
+    if (dirname(dir) !== root || basename(dir) !== id) throw new Error(`refusing to remove ${dir}: not a session directory`);
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  /**
+   * Step 2 of the pipeline, the part that touches the person's repository: makes the worktree a
+   * new session asked for and says where the session is to be and to work. Nothing has been
+   * started when this refuses. `made`: the worktree this call created, if it did.
+   */
+  async function placeFor(plan: Plan): Promise<{ cwd: string; project: string | null; made: string | null }> {
+    if (!plan.worktree) return { cwd: plan.cwd, project: plan.project, made: null };
+    if (!deps.git) throw badInput("worktrees are not available");
+    // The repository is the one around the project (an agent session) or around the folder itself (a plain one).
+    // Either way the session works in the same place inside the new checkout as the one it named inside the old.
+    const from = plan.project ?? plan.cwd;
+    const inside = relative(await deps.git.rootOf(from), from);
+    const made = await deps.git.create(from, plan.worktree.branch, plan.worktree.base);
+    const there = matchingFolder(made.path, inside);
+    return plan.project === null ? { cwd: there, project: null, made: made.path } : { cwd: plan.cwd, project: there, made: made.path };
+  }
+
+  let toldTmuxMissing = false;
+  /** Step 6's question: through which tmux does this session run, if any? */
+  async function tmuxFor(plan: Plan): Promise<TmuxClient | null> {
+    if (!plan.tmux && !settings.get().tmux) return null; // tmux is not even asked about
+    const client = (await deps.tmux?.client()) ?? null;
+    if (plan.tmux) {
+      if (client === null) throw wrongState("tmux is not available on this machine (any more)");
+      return client;
+    }
+    if (client === null && !toldTmuxMissing) {
+      toldTmuxMissing = true;
+      log("the tmux setting is on, but tmux is not available: sessions start without it");
+    }
+    return client;
+  }
+
+  /** Starts a session: the worktree it asked for, the pipeline, the host. */
+  async function launch(plan: Plan): Promise<Session> {
+    const live = [...entries.values()].filter(isLive).length;
+    if (live >= deps.maxSessions) throw wrongState(`${live} sessions are running, which is the limit (maxSessions); stop one first`);
+    const tmuxClient = await tmuxFor(plan);
+    const place = await placeFor(plan);
+    try {
+      return await start(plan, place, tmuxClient);
+    } catch (err) {
+      // The worktree is the person's now, whatever became of the session: it stays, and they are told where it is.
+      if (place.made === null || !(err instanceof ApiFailure)) throw err;
+      throw new ApiFailure(err.status, err.message, `${err.reason ?? err.message} — the worktree ${place.made} was made and is still there`);
+    }
+  }
+
+  async function start(plan: Plan, place: { cwd: string; project: string | null }, tmuxClient: TmuxClient | null): Promise<Session> {
+    // Known at once for all but the slowest repositories; for those the card fills in a moment later.
+    const git = await gitFacts?.soon(place.project ?? place.cwd);
+
+    const id = newId();
+    const dir = dirOf(id);
+    mkdirSync(dir, { recursive: true, mode: 0o700 }); // terminal logs are private
+    const token = randomBytes(24).toString("base64url");
+    let tmux: Session["tmux"] = plan.tmux;
+    let chrome: Chrome | undefined;
+    let made: Launch;
+    try {
+      if (plan.tmux && tmuxClient !== null && deps.tmux) {
+        // A window onto a tmux session that exists: found by its exact name now, attached to by tmux's id for it.
+        const target = await deps.tmux.find(plan.tmux.name);
+        if (target === null) throw notFound("tmux session");
+        chrome = await deps.tmux.chrome(target);
+        made = planClient(tmuxClient, target, attachShown(plan.tmux.name), place.cwd, env);
+      } else {
+        tmux = tmuxClient === null ? null : { name: tmuxNameFor(id), role: "launch" };
+        if (tmux) chrome = await deps.tmux?.chrome(null);
+        made = planLaunch(
+          { id, sessionDir: dir, token, command: plan.originalCommand, cwd: place.cwd, project: place.project, tmux: tmuxClient !== null && tmux ? { client: tmuxClient, name: tmux.name } : null },
+          { env, settings: settings.get(), fakeAgentBin, hookLaunch, serverUrl: deps.serverUrl?.() ?? "" },
+        );
+      }
+    } catch (err) {
+      removeDir(id);
+      throw err instanceof ApiFailure ? err : new ApiFailure(500, "could not start the session", (err as Error).message);
+    }
+    const record: SessionRecord = {
+      id,
+      // Named after its command and folder unless the person gave a name (folder names can hold anything).
+      name: plan.name ?? (cleanName(`${plan.label} · ${basename(place.cwd) || place.cwd}`).slice(0, NAME_MAX) || id),
+      agent: plan.agent,
+      command: made.command,
+      originalCommand: plan.originalCommand,
+      profileId: plan.profileId,
+      cwd: place.cwd,
+      status: "starting",
+      exitCode: null,
+      signal: null,
+      createdAt: new Date().toISOString(),
+      exitedAt: null,
+      lastOutputAt: null,
+      lastLine: "",
+      cols: plan.cols,
+      rows: plan.rows,
+      fake: made.fake,
+      agentPath: plan.agentPath,
+      agentName: plan.agentName,
+      git: git ?? null,
+      project: place.project,
+      tmux,
+      socketPath: host.socketPath(dir, id),
+      signalToken: token,
+    };
+    const meta: HostMeta = { id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: plan.cols, rows: plan.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
+
+    store.insert(record);
+    // The folders the person chose are remembered; where a tmux session happens to be is not one of them.
+    if (tmux?.role !== "attach") for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
+    const entry = newEntry(record);
+    entries.set(id, entry);
+    changed();
+    if (git === undefined) void gitFacts?.refresh();
+
+    const starting = (async () => {
+      const state = await host.launch(dir, meta);
+      if (state.status === "exited") return conclude(entry, "exited", state); // over before we could look
+      try {
+        follow(entry, await host.connect(record.socketPath));
+      } catch {
+        await settle(entry);
+      }
+    })();
+    entry.ready = starting.then(
+      () => {},
+      () => {},
+    ).finally(() => {
+      entry.ready = null;
+    });
+
+    try {
+      await starting;
+    } catch (err) {
+      // The host itself could not start. Nothing ran, so nothing is worth keeping.
+      log(`session ${id}: launch failed: ${(err as Error).message}`);
+      entries.delete(id);
+      store.remove(id);
+      removeDir(id);
+      changed();
+      throw new ApiFailure(500, "could not start the session", (err as Error).message);
+    }
+    if (tmux?.role === "launch") void learnTmux(entry);
+    // (a window onto a tmux session that was gone again by the time the client got there has left the list already)
+    if (!entries.has(id)) throw notFound("tmux session");
+    return toSession(entry);
+  }
+
+  /** What an ended session was made from, for making another like it. The folders must still be there. */
+  function planFromRecord(record: SessionRecord): Plan {
+    const still = (path: string, what: string) => {
+      try {
+        return resolveCwd(path);
+      } catch {
+        throw wrongState(`its ${what} no longer exists: ${path}`);
+      }
+    };
+    return {
+      name: record.name,
+      label: "",
+      agent: record.agent,
+      originalCommand: record.originalCommand,
+      profileId: record.profileId && profiles.find(record.profileId) ? record.profileId : null,
+      cwd: still(record.cwd, "folder"),
+      cols: record.cols,
+      rows: record.rows,
+      agentPath: record.agentPath,
+      agentName: record.agentName,
+      project: record.project === null ? null : still(record.project, "project folder"),
+      worktree: null,
+      tmux: null,
+    };
+  }
+
+  /** Attach requests in flight, by tmux session name: two at the same moment must end in one session, not two. */
+  const attaching = new Map<string, Promise<Session>>();
+
+  // ---- the public face -------------------------------------------------------------------------
+  return {
+    /** Newest first. */
+    list(): Session[] {
+      return [...entries.values()]
+        .sort((a, b) => (a.record.createdAt < b.record.createdAt ? 1 : a.record.createdAt > b.record.createdAt ? -1 : a.record.id < b.record.id ? -1 : 1))
+        .map(toSession);
+    },
+    find(id: string): Session | null {
+      const entry = entries.get(id);
+      return entry ? toSession(entry) : null;
+    },
+    get(id: string): Session {
+      return toSession(must(id));
+    },
+
+    /** Called when anything in list() changed. Returns the unsubscribe function. */
+    onChange: (listener: () => void): (() => void) => subscribe(listeners, listener),
+    /** Called with every state a running session's host reports (also the first one after connecting to it, or to a new host of it). */
+    onHostState: (listener: (session: Session, state: HostState) => void): (() => void) => subscribe(stateListeners, listener),
+    /**
+     * Called when a session has ended (exited or lost), with its settled record and why (see
+     * EndReason). A session that was only a window onto a tmux session leaves the list right after.
+     * One TDZ started inside tmux may end as "detached" — it still has its voice then, see
+     * hasVoice — and later either come back (the same session, running) or end for good ("ended").
+     */
+    onEnded: (listener: (session: Session, why: EndReason) => void): (() => void) => subscribe(endedListeners, listener),
+
+    /**
+     * After a server start: reconnect to the sessions that were running, settle the ones that are
+     * gone — and bring back those that ended here while their tmux session lived on (a detached
+     * one whose tmux session is gone by now is settled as ended).
+     */
+    async reconcile(): Promise<void> {
+      await Promise.all([...entries.values()].filter(isLive).map(settle));
+      await Promise.all([...entries.values()].filter(maybeInTmux).map(revive));
+      void gitFacts?.refresh(); // what changed in their folders while the server was away
+    },
+
+    async create(body: unknown): Promise<Session> {
+      return launch(planFromInput(body, { profiles, agents: deps.agents }));
+    },
+
+    /**
+     * The session whose terminal is on the tmux session `name`: the one TDZ started there (running,
+     * or brought back), the one already attached to it, or a new window onto it (`created`).
+     * `cwd`: an existing folder to start a new client in. `tmuxId`: tmux's id for the session, when
+     * the caller has it: the session TDZ started there is known by it whatever it is called by now
+     * (after a rename, its new name must not get a second TDZ session).
+     */
+    async attachTmux(name: string, cwd: string, size: { cols?: unknown; rows?: unknown }, tmuxId?: string): Promise<{ session: Session; created: boolean }> {
+      const cols = clampCols(size.cols);
+      const rows = clampRows(size.rows);
+      for (;;) {
+        const pending = attaching.get(name);
+        if (pending) {
+          const session = await pending.catch(() => null);
+          if (session && entries.has(session.id)) return { session: toSession(must(session.id)), created: false };
+          continue; // that one failed or is gone again: look afresh
+        }
+        const isOn = ({ record }: Entry) => record.tmux?.name === name || (tmuxId !== undefined && record.tmux?.role === "launch" && rememberedTmux(dirOf(record.id))?.id === tmuxId);
+        const ours = [...entries.values()].find((entry) => isOn(entry) && (isLive(entry) || maybeInTmux(entry)));
+        if (ours && (isLive(ours) || (await revive(ours)))) return { session: toSession(ours), created: false };
+        if (attaching.has(name)) continue; // someone got in while we asked tmux
+        const plan: Plan = {
+          name: cleanName(`tmux · ${name}`).slice(0, NAME_MAX) || null, label: "tmux", agent: "custom", originalCommand: "", profileId: null,
+          cwd, cols, rows, agentPath: null, agentName: null, project: null, worktree: null, tmux: { name, role: "attach" },
+        };
+        const work = launch(plan).finally(() => attaching.delete(name));
+        attaching.set(name, work);
+        return { session: await work, created: true };
+      }
+    },
+
+    /**
+     * A session like this ended one. Normally a NEW session (`created`): the pipeline runs again
+     * from what was asked then, with today's settings (fake agents, hooks, tmux); the worktree it
+     * worked in is simply its folder, so it is reused. A session TDZ started inside tmux whose tmux
+     * session is still there is not started again: the same session comes back, with a new client.
+     */
+    async restart(id: string): Promise<{ session: Session; created: boolean }> {
+      const entry = must(id);
+      if (isLive(entry)) throw wrongState("the session is still running; stop it first");
+      const { record } = entry;
+      if (record.tmux?.role === "launch" && deps.tmux) {
+        const alive = await deps.tmux.has(record.tmux.name, knownTmux(entry));
+        // Starting over while the first run may still be going in tmux would make two of it.
+        if (alive === null) throw wrongState(`tmux did not say whether ${record.tmux.name} still exists; try again`);
+        if (alive) {
+          if (await revive(entry)) return { session: toSession(entry), created: false };
+          throw wrongState(`${record.tmux.name} is still running in tmux, but TDZ could not attach to it: ${record.lastLine}`);
+        }
+        // Gone: the record it leaves behind must not go on saying "still running in tmux".
+        if (isDetached(entry)) settleGone(entry);
+      }
+      return { session: await launch(planFromRecord(record)), created: true };
+    },
+
+    /**
+     * Asks for the session to end: "polite" escalates hang-up → terminate → kill, "now" kills. The exit arrives as a change.
+     * For a session TDZ started inside tmux that means ending the tmux session — that is where the command
+     * runs; for one merely attached to a tmux session it means letting go of it (the client ends, tmux carries on).
+     */
+    async stop(id: string, mode: "polite" | "now"): Promise<Session> {
+      const entry = must(id);
+      await entry.ready;
+      await entry.ending;
+      if (isLive(entry) && !entry.link) await settle(entry);
+      if (!isLive(entry)) throw wrongState("the session is not running");
+      entry.stopped ??= mode;
+      const { tmux } = entry.record;
+      if (tmux?.role === "launch" && deps.tmux) {
+        // Before the client is told to go: a client that ends while its tmux session exists means "attach a new one".
+        await deps.tmux.end(tmux.name, knownTmux(entry), mode, dirOf(id)).catch((err: unknown) => log(`session ${id}: could not end the tmux session ${tmux.name}: ${(err as Error).message}`));
+      }
+      entry.link?.stop(mode);
+      return toSession(entry);
+    },
+
+    rename(id: string, body: unknown): Session {
+      const entry = must(id);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
+      const name = parseName((body as Record<string, unknown>).name);
+      if (!name) throw badInput("name must not be empty");
+      entry.record.name = name;
+      store.save(entry.record);
+      changed();
+      return toSession(entry);
+    },
+
+    /** Forgets an ended session and removes its directory (log, final screen). */
+    remove(id: string): void {
+      const entry = must(id);
+      if (isLive(entry)) throw wrongState("the session is still running; stop it first");
+      forget(entry);
+    },
+
+    /** The database already unlinked the sessions of a deleted profile; this updates the live copies. */
+    profileRemoved(profileId: string): void {
+      for (const entry of entries.values()) {
+        if (entry.record.profileId !== profileId) continue;
+        entry.record.profileId = null;
+        changed();
+      }
+    },
+
+    // -- for signals --
+
+    /** Sets or clears "the agent is waiting for you" of a session that has a voice (it runs, or is merely detached from). Subscribers hear at once. */
+    setAttention(id: string, attention: Attention | null): void {
+      const entry = entries.get(id);
+      if (!entry || !hasVoice(entry)) return;
+      const now = entry.attention;
+      if (now === attention || (now && attention && now.kind === attention.kind && now.source === attention.source && now.at === attention.at && now.message === attention.message)) return;
+      entry.attention = attention;
+      changed();
+    },
+
+    /**
+     * The session that (id, token) may speak for, else null: a live one — a session TDZ started
+     * inside tmux stays live while its tmux session exists, also in the moments it has no client —
+     * or one TDZ is merely detached from (the agent in it is still running, and still signalling).
+     */
+    signalSession(id: unknown, token: unknown): Session | null {
+      if (typeof id !== "string" || typeof token !== "string" || token === "") return null;
+      const entry = entries.get(id);
+      if (!entry || !hasVoice(entry) || entry.record.signalToken === "" || !sameSecret(entry.record.signalToken, token)) return null;
+      return toSession(entry);
+    },
+
+    // -- for git --
+
+    /** For each live session the folders it works in: its own, and its project's if it has one. */
+    liveFolders(): string[][] {
+      return [...entries.values()].filter(isLive).map(({ record }) => (record.project === null ? [record.cwd] : [record.cwd, record.project]));
+    },
+
+    // -- for the terminal sockets --
+
+    setViewers(id: string, viewers: number): void {
+      const entry = entries.get(id);
+      if (!entry || entry.viewers === viewers) return;
+      entry.viewers = viewers;
+      changed();
+    },
+
+    /**
+     * A connection of the caller's own to a session's host, or null when the session is not
+     * running (then finalSnapshot() has its last screen). A host that does not answer is looked
+     * into first, so a session that died unnoticed is settled here rather than reported as running
+     * — and one whose tmux session lives on gets its new client here, if it has none.
+     * `again`: the caller had a connection and lost it. It is told what became of the session, but
+     * does not bring back one that was just given up on as "detached" (that is for someone opening it).
+     * A connection handed out never starts with "the command has ended" for a session that lives in
+     * tmux (see livesInTmux): that case is worked out here first.
+     */
+    async attach(id: string, again = false): Promise<HostLink | null> {
+      const entry = must(id);
+      await entry.ready;
+      if (!again && maybeInTmux(entry)) await revive(entry);
+      for (let failures = 0; ; ) {
+        await entry.ending;
+        if (!isLive(entry)) return null;
+        let link: HostLink;
+        try {
+          link = await host.connect(entry.record.socketPath);
+        } catch (err) {
+          if (++failures > 2) throw err;
+          // Our own connection is no proof of life either; drop it and check from scratch.
+          const own = entry.link;
+          entry.link = null;
+          own?.close();
+          await settle(entry);
+          continue;
+        }
+        if (link.state.status !== "exited" || entry.record.tmux?.role !== "launch") return link;
+        // A host on its way out still answers, with its command's end — here the end of a tmux
+        // client. What that means for the session (a new client, or how it really ended) is
+        // worked out once, for everyone, before anybody is told.
+        link.close();
+        await conclude(entry, "exited", link.state);
+      }
+    },
+
+    /**
+     * True for a session TDZ started inside tmux. The host of such a session reporting "the
+     * command ended" only says that a tmux client ended — with the client's exit code, and
+     * "[exited]" as its last screen. Whether the session goes on (with a new client) or how it
+     * really ended is the manager's to say: a viewer asks attach() again instead of taking the
+     * host's word, and gets the new host — or null, when the record and finalSnapshot() are settled.
+     */
+    livesInTmux(id: string): boolean {
+      return entries.get(id)?.record.tmux?.role === "launch";
+    },
+
+    /**
+     * For each live session TDZ started inside tmux: tmux's id for its tmux session (as noted when it
+     * started) → the session's id. `alsoDetached`: and for those TDZ is merely detached from.
+     */
+    tmuxIds(alsoDetached = false): Map<string, string> {
+      const ids = new Map<string, string>();
+      for (const entry of entries.values()) {
+        const known = entry.record.tmux?.role === "launch" && (isLive(entry) || (alsoDetached && isDetached(entry))) ? knownTmux(entry) : null;
+        if (known) ids.set(known.id, entry.record.id);
+      }
+      return ids;
+    },
+
+    /**
+     * Told what tmux has right now (the list the app asks for every few seconds anyway), for the
+     * two things only tmux knows about a session TDZ started there:
+     *  - what it is called by now. Somebody may have renamed it (prefix-$, or the agent itself);
+     *    Session.tmux.name follows, so "tmux attach -t <name>" copied from the app stays right.
+     *  - that it is gone. A session TDZ is detached from reads "still running in tmux" on no
+     *    more evidence than that nothing said otherwise; when tmux no longer lists it, tmux is
+     *    asked about it in particular, and the session is settled as ended.
+     * Never rejects; resolves when the records are in line with the list.
+     */
+    async noteTmuxList(listed: readonly { id: string; name: string }[]): Promise<void> {
+      const asked = deps.tmux;
+      if (!asked) return;
+      const work: Promise<unknown>[] = [];
+      for (const entry of entries.values()) {
+        const { record } = entry;
+        if (record.tmux?.role !== "launch" || !hasVoice(entry)) continue;
+        const { name } = record.tmux;
+        const known = knownTmux(entry);
+        const byId = known ? listed.find((session) => session.id === known.id) : undefined;
+        if (known && byId && byId.name !== name) {
+          // The list says the session with the id TDZ noted has another name. Ids start over with
+          // the tmux server, so tmux is asked whether it is still the same session (find() looks
+          // for the processes it was started with) before the record follows.
+          work.push(asked.find(name, known).then((id) => {
+            if (id !== byId.id || !entries.has(record.id) || record.tmux?.name !== name) return;
+            record.tmux = { ...record.tmux, name: byId.name };
+            if (isDetached(entry)) record.lastLine = record.lastLine.replace(` as ${name}`, ` as ${byId.name}`).slice(0, LAST_LINE_MAX);
+            store.save(record);
+            changed();
+          }));
+        } else if (!byId && isDetached(entry) && !listed.some((session) => session.name === name)) {
+          work.push(lookAgain(entry, false));
+        }
+      }
+      await Promise.all(work.map((done) => done.catch((err: unknown) => log(`could not bring a session in line with the tmux list: ${(err as Error).message}`))));
+    },
+
+    /** The last screen of a session that is over: what its pane in tmux showed when it ended, if that was saved; else what the host's terminal showed. */
+    finalSnapshot(id: string): Snapshot | null {
+      const entry = entries.get(id);
+      const dir = dirOf(id);
+      if (!entry || !existsSync(dir)) return null;
+      const inTmux = entry.record.tmux?.role === "launch" ? readFinalScreen(dir) : null;
+      return inTmux ? { cols: entry.record.cols, rows: entry.record.rows, data: inTmux.data } : host.readFinalSnapshot(dir);
+    },
+
+    /** Lets go of the hosts (they keep running) and stops notifying. */
+    close(): void {
+      closed = true;
+      if (pendingNow) clearImmediate(pendingNow);
+      if (pendingActivity) clearTimeout(pendingActivity);
+      gitFacts?.close();
+      listeners.clear();
+      stateListeners.clear();
+      endedListeners.clear();
+      for (const entry of entries.values()) {
+        const link = entry.link;
+        entry.link = null;
+        link?.close();
+      }
+    },
+  };
+}

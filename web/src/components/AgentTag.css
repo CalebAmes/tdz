@@ -1,0 +1,29 @@
+/* agent-* classes point --agent at one agent kind's colour for the element and its subtree */
+.agent-claude { --agent: var(--agent-claude); --agent-rgb: var(--agent-claude-rgb); }
+.agent-codex { --agent: var(--agent-codex); --agent-rgb: var(--agent-codex-rgb); }
+.agent-opencode { --agent: var(--agent-opencode); --agent-rgb: var(--agent-opencode-rgb); }
+.agent-shell { --agent: var(--agent-shell); --agent-rgb: var(--agent-shell-rgb); }
+.agent-custom { --agent: var(--agent-custom); --agent-rgb: var(--agent-custom-rgb); }
+
+/* a printed label in the agent's colour */
+.agent-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 1px solid rgb(var(--agent-rgb) / 0.7);
+  color: var(--agent);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.agent-tag__fake {
+  padding-left: 6px;
+  border-left: 1px solid rgb(var(--agent-rgb) / 0.7);
+  color: var(--text-dim);
+}

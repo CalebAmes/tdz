@@ -1,0 +1,27 @@
+.misprint {
+  position: relative;
+  display: inline-block;
+  isolation: isolate; /* keeps the red plate behind this text, not behind the page */
+}
+.misprint::before {
+  content: attr(data-text);
+  content: attr(data-text) / ''; /* empty alt text: read once, not twice (where supported) */
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: var(--plate, var(--red));
+  transform: translate(var(--plate-offset), calc(var(--plate-offset) * 0.5));
+  pointer-events: none;
+}
+[data-fx='full'] .misprint::before {
+  animation: misprint-in 480ms var(--twos) backwards;
+  transition: transform 200ms steps(2, end);
+}
+@keyframes misprint-in {
+  from { transform: translate(calc(var(--plate-offset) * 5), calc(var(--plate-offset) * -1.5)); }
+}
+@media (hover: hover) {
+  [data-fx='full'] .misprint:hover::before {
+    transform: translate(calc(var(--plate-offset) * -2), calc(var(--plate-offset) * 1.5));
+  }
+}

@@ -1,0 +1,640 @@
+/*
+ * A markdown document, set for reading: a printed manual at night (docs/design-direction.md).
+ * Bone text on ink in the condensed reading face at a comfortable measure, titles in the poster
+ * face with the red plate a little off register, red for links and marks, code in JetBrains Mono,
+ * rules and squares instead of glows. Everything hangs off .kbdoc, because the HTML inside comes
+ * from the document (sanitised in markdown.ts) and carries no classes of its own except ours.
+ */
+.kbmd {
+  --kb-measure: 40rem; /* about 75 characters of the condensed face */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  min-width: 0;
+}
+.kbmd__main {
+  min-width: 0;
+  max-width: var(--kb-measure);
+}
+.kbmd__blank {
+  padding: var(--sp-5) 0;
+}
+
+/* ---------- front matter: a small header, not text ---------- */
+.kbmeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-5);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line-bright);
+}
+.kbmeta__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 6vw, 2.5rem);
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-shadow: var(--plate-offset) calc(var(--plate-offset) * 0.5) 0 var(--crimson);
+  overflow-wrap: anywhere;
+}
+.kbmeta__kicker {
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.kbmeta__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kbmeta__tags li {
+  padding: 1px 8px;
+  border: 1px solid var(--rose);
+  color: var(--rose);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.kbmeta__tags li::before {
+  content: '#';
+  opacity: 0.6;
+}
+.kbmeta__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-4);
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+}
+.kbmeta__facts div {
+  display: flex;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.kbmeta__facts dt {
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+.kbmeta__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the text ---------- */
+.kbdoc {
+  color: var(--text);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+/* no widows at the end of a paragraph, headings broken into even lines (where the browser can) */
+.kbdoc :is(p, li, dd, blockquote, figcaption) {
+  text-wrap: pretty;
+}
+.kbdoc :is(h1, h2, h3, h4, h5, h6),
+.kbmeta__title {
+  text-wrap: balance;
+}
+.kbdoc > :first-child {
+  margin-top: 0;
+}
+.kbdoc > :last-child {
+  margin-bottom: 0;
+}
+.kbdoc p,
+.kbdoc ul,
+.kbdoc ol,
+.kbdoc dl,
+.kbdoc pre,
+.kbdoc blockquote,
+.kbdoc figure,
+.kbdoc details,
+.kbdoc .kbdoc__scroll {
+  margin: 0 0 1.1em;
+}
+.kbdoc strong,
+.kbdoc b {
+  font-weight: 600;
+  color: var(--text-bright); /* a touch whiter than bone: bold reads as bold even in a condensed face */
+}
+.kbdoc em,
+.kbdoc i,
+.kbdoc cite,
+.kbdoc dfn,
+.kbdoc var {
+  font-style: italic;
+}
+.kbdoc del,
+.kbdoc s {
+  color: var(--text-faint);
+}
+.kbdoc small {
+  font-size: 0.875em;
+}
+
+/* headings: under a sticky bar (phone) or the window's edge they stop a little lower */
+.kbdoc h1,
+.kbdoc h2,
+.kbdoc h3,
+.kbdoc h4,
+.kbdoc h5,
+.kbdoc h6 {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.kbdoc :is(h1, h2, h3, h4, h5, h6),
+.kbdoc__fnref,
+.kbdoc__notes li {
+  scroll-margin-top: calc(var(--kb-sticky, 0px) + var(--sp-4));
+}
+/* the document's title: the poster face, the red plate off register */
+.kbdoc h1 {
+  margin: 1.4em 0 0.55em;
+  font-size: clamp(1.875rem, 6vw, 2.5rem);
+  line-height: 1.05;
+  text-shadow: var(--plate-offset) calc(var(--plate-offset) * 0.5) 0 var(--crimson);
+}
+/* a chapter: a rule across the column, a red block, the word */
+.kbdoc h2 {
+  margin: 2em 0 0.7em;
+  padding-top: 0.75em;
+  border-top: 1px solid var(--line-bright);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+.kbdoc h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.5em;
+  background: var(--red);
+  vertical-align: 0.08em;
+}
+.kbdoc h3 {
+  margin: 1.7em 0 0.5em;
+  font-family: var(--font-label);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+.kbdoc h4,
+.kbdoc h5,
+.kbdoc h6 {
+  margin: 1.5em 0 0.4em;
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+/* the "#" that links to a section: there for a pointer, out of the way otherwise */
+.kbdoc__anchor {
+  margin-left: 0.4em;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.7em;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-shadow: none;
+  opacity: 0;
+  user-select: none; /* copying a heading must not bring the "#" along */
+  -webkit-user-select: none;
+}
+.kbdoc__anchor:focus-visible {
+  opacity: 1;
+}
+/* without a pointer there is nothing to hover: an invisible 9px link would only catch stray taps */
+@media (hover: none) {
+  .kbdoc__anchor {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .kbdoc :is(h1, h2, h3, h4, h5, h6):hover .kbdoc__anchor {
+    opacity: 1;
+  }
+  .kbdoc__anchor:hover {
+    color: var(--red);
+  }
+}
+
+/* links: red, like a correction in the margin */
+.kbdoc a {
+  color: var(--red);
+  text-decoration-color: rgb(var(--red-rgb) / 0.55);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .kbdoc a:hover {
+    color: var(--red-lit);
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+}
+.kbdoc a[data-kb-link='external']::after {
+  content: '↗';
+  display: inline-block; /* keeps the underline off the arrow */
+  margin-left: 0.15em;
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  vertical-align: 0.2em;
+}
+/* a link that is not followed, or an image that is not loaded: struck out of the print */
+.kbdoc__dead {
+  color: var(--text-dim);
+  text-decoration: underline dotted var(--text-faint);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.kbdoc__offsite {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+}
+
+/* footnotes: a small red number in the text, the notes set small under a rule at the end */
+.kbdoc__fnref {
+  font-size: 0.7em;
+  line-height: 0;
+}
+.kbdoc__fnref a {
+  padding: 0 0.15em;
+  font-family: var(--font-mono);
+  text-decoration: none;
+}
+.kbdoc__notes {
+  margin-top: 2.2em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line-bright);
+  color: var(--text-dim);
+  font-size: 0.875em;
+}
+.kbdoc a.kbdoc__fnback {
+  font-family: var(--font-mono);
+  text-decoration: none;
+}
+
+/* a word the reader searched for */
+.kbdoc mark {
+  padding: 0 2px;
+  background: rgb(var(--red-rgb) / 0.3);
+  color: inherit;
+  box-shadow: inset 0 -2px 0 var(--red);
+}
+
+/* in a heading the mark is an underline: a filled block would bury the title */
+.kbdoc :is(h1, h2, h3) mark {
+  padding: 0;
+  background: none;
+  box-shadow: inset 0 -0.14em 0 var(--red);
+}
+
+/* lists: red squares and mono numerals, like the app's own */
+.kbdoc ul,
+.kbdoc ol {
+  padding-left: 1.5em;
+}
+.kbdoc li {
+  margin: 0.25em 0;
+}
+.kbdoc li > ul,
+.kbdoc li > ol {
+  margin: 0.25em 0 0;
+}
+.kbdoc ul > li {
+  list-style: none;
+  position: relative;
+}
+.kbdoc ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.15em;
+  top: 0.62em;
+  width: 0.38em;
+  height: 0.38em;
+  background: var(--red);
+}
+.kbdoc ul ul > li::before {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--rose);
+}
+.kbdoc ol > li::marker {
+  color: var(--rose);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+}
+/* task lists: a drawn box instead of a form control (which could be clicked and would change nothing) */
+.kbdoc ul > li.kbdoc__task::before {
+  content: none;
+}
+.kbdoc__check {
+  position: absolute;
+  left: -1.4em;
+  top: 0.36em;
+  width: 0.9em;
+  height: 0.9em;
+  border: 1px solid var(--text-dim);
+}
+/* done: a tick cut out of a red box (a cross would read as "failed") */
+.kbdoc__check.is-checked {
+  border-color: var(--red);
+  background: var(--red);
+}
+.kbdoc__check.is-checked::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  top: 6%;
+  width: 32%;
+  height: 62%;
+  border: solid var(--bg-0);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.kbdoc dt {
+  font-weight: 600;
+}
+.kbdoc dd {
+  margin: 0 0 0.5em 1.5em;
+  color: var(--text-dim);
+}
+
+/* code: the terminal's face, on a darker well */
+.kbdoc code,
+.kbdoc kbd,
+.kbdoc samp {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-variant-ligatures: none;
+}
+.kbdoc :not(pre) > code,
+.kbdoc kbd {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--line);
+  background: var(--bg-0);
+  color: var(--text-warm); /* bone, warmed: set apart from the text without shouting */
+  overflow-wrap: anywhere;
+}
+.kbdoc kbd {
+  border-color: var(--line-bright);
+  border-bottom-width: 2px;
+}
+.kbdoc pre {
+  position: relative;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--crimson);
+  background: var(--bg-0);
+  overflow-x: auto;
+  line-height: 1.55;
+  tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.kbdoc pre code {
+  font-size: 0.8125rem;
+  white-space: pre;
+}
+/* the language, stencilled in the corner */
+.kbdoc pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 8px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+/* a quotation: set in, with a strip of screentone down its edge */
+.kbdoc blockquote {
+  position: relative;
+  padding: 0.1em 0 0.1em 1.4em;
+  color: var(--text-dim);
+}
+.kbdoc blockquote::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  color: var(--rose);
+  background: var(--screentone);
+}
+.kbdoc blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* tables: ruled like a printed form; wide ones scroll inside their frame, never the page */
+.kbdoc__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  -webkit-overflow-scrolling: touch;
+}
+.kbdoc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.kbdoc th,
+.kbdoc td {
+  padding: 0.5em 0.8em;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.kbdoc th:last-child,
+.kbdoc td:last-child {
+  border-right: 0;
+}
+.kbdoc tbody tr:last-child td {
+  border-bottom: 0;
+}
+.kbdoc th {
+  border-bottom: 1px solid var(--line-bright);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.kbdoc :is(th, td)[align='center'] {
+  text-align: center;
+}
+.kbdoc :is(th, td)[align='right'] {
+  text-align: right;
+}
+/* phones: the table may grow wider than the screen (up to a readable width) and scroll sideways,
+   instead of crushing its columns to a few letters each */
+@media (max-width: 699px) {
+  .kbdoc table {
+    width: max-content;
+    min-width: 100%;
+    max-width: 34rem;
+  }
+}
+
+/* pictures: framed, captioned like a figure in a manual */
+.kbdoc img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.kbdoc__fig {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.kbdoc__fig img {
+  border: 1px solid var(--line-bright);
+  background: var(--bg-0);
+}
+.kbdoc__fig figcaption {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+.kbdoc__fig figcaption span {
+  margin-right: 0.5em;
+  color: var(--red);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* a break in the text: a rule with a registration mark on it */
+.kbdoc hr {
+  height: 13px;
+  margin: 2em 0;
+  border: 0;
+  background:
+    var(--regmark) center / 13px 13px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) left center / calc(50% - 16px) 1px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) right center / calc(50% - 16px) 1px no-repeat;
+}
+
+.kbdoc details {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+}
+.kbdoc summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.kbdoc details[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+/* phones: the same page, one size down */
+@media (max-width: 699px) {
+  .kbdoc {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  .kbdoc h2 {
+    font-size: 1.375rem;
+  }
+  .kbdoc pre {
+    margin-left: calc(-1 * var(--kb-bleed, 0px));
+    margin-right: calc(-1 * var(--kb-bleed, 0px));
+    padding-left: calc(var(--kb-bleed, 0px) + var(--sp-2));
+    padding-right: var(--sp-3);
+    border-right: 0;
+  }
+  .kbdoc ul,
+  .kbdoc ol {
+    padding-left: 1.3em;
+  }
+}
+
+/* ---------- the outline: beside the text when the window has the room ---------- */
+.kboutline {
+  display: none;
+}
+/* (from 1600px: on a narrower window the list of documents already takes the room, and the
+   outline would squeeze the text well under its measure) */
+@media (min-width: 1600px) {
+  .kbmd--outlined {
+    grid-template-columns: minmax(0, var(--kb-measure)) minmax(160px, 240px);
+    justify-content: space-between;
+  }
+  .kboutline {
+    display: block;
+    position: sticky;
+    top: calc(var(--kb-sticky, 0px) + var(--sp-4)); /* below the bars that stay in view */
+    align-self: start;
+    max-height: calc(100dvh - var(--kb-sticky, 0px) - 2 * var(--sp-5));
+    overflow-y: auto;
+    padding-left: var(--sp-3);
+    border-left: 1px solid var(--line);
+  }
+}
+.kboutline__title {
+  margin-bottom: var(--sp-2);
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.kboutline ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kboutline__item a {
+  display: block;
+  padding: 3px 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.kboutline__item--1 a {
+  color: var(--text);
+  font-weight: 600;
+}
+.kboutline__item--3 a {
+  padding-left: var(--sp-3);
+  font-size: 0.8125rem;
+}
+@media (hover: hover) {
+  .kboutline__item a:hover {
+    color: var(--red);
+  }
+}

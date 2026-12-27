@@ -1,0 +1,27 @@
+/* a notice with a caution edge: amber while linking, red with no signal */
+.link-notice {
+  --c: var(--amber);
+  --c-rgb: var(--amber-rgb);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid rgb(var(--c-rgb) / 0.6);
+  border-left: 6px solid transparent; /* the stripes below are printed into this edge */
+  background:
+    repeating-linear-gradient(-45deg, var(--c) 0 2px, transparent 2px 5px) left / 6px 100% no-repeat border-box,
+    var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.link-notice strong {
+  color: var(--c);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+}
+.link-notice--offline {
+  --c: var(--red);
+  --c-rgb: var(--red-rgb);
+}

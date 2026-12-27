@@ -1,0 +1,64 @@
+/* accent-* classes can be used on any element to re-point --accent for its subtree */
+.accent-red { --accent: var(--red); --accent-rgb: var(--red-rgb); }
+.accent-pink { --accent: var(--pink); --accent-rgb: var(--pink-rgb); }
+.accent-amber { --accent: var(--amber); --accent-rgb: var(--amber-rgb); }
+.accent-steel { --accent: var(--steel); --accent-rgb: var(--steel-rgb); }
+.accent-jade { --accent: var(--jade); --accent-rgb: var(--jade-rgb); }
+.accent-bone { --accent: var(--text); --accent-rgb: var(--text-rgb); }
+
+.panel {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+}
+/* a tab of colour on the top edge, like the colour bar on a printed form */
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 56px;
+  height: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+.panel__title {
+  white-space: nowrap;
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.2;
+}
+.panel__jp {
+  color: var(--accent);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+/* narrow phones: title + actions need the room */
+@media (max-width: 419px) {
+  .panel__jp:has(+ .panel__actions) {
+    display: none;
+  }
+}
+.panel__actions {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.panel__body {
+  padding: var(--sp-4);
+}

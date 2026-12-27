@@ -1,0 +1,252 @@
+/* the header of an agent's page: its colour as a bar on the left, like its row in the tree, grown up */
+.ahead {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--line);
+  /* the bar is a shadow, not a border: a thick border would meet the hairlines in a slant */
+  box-shadow: inset 8px 0 0 var(--agent-color);
+  padding-left: 8px;
+  background: var(--bg-2);
+}
+/* the character stands at the right end, on a patch of screentone in the agent's colour */
+.ahead__stage {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-4);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-1) var(--sp-3) 0;
+}
+.ahead__stage::before {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  color: var(--agent-color);
+  background: var(--screentone);
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
+}
+.ahead__stage .sprite {
+  position: relative;
+}
+/* a narrow phone: the title needs the width */
+@media (max-width: 419px) {
+  .ahead__stage {
+    display: none;
+  }
+}
+.ahead__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+@media (max-width: 479px) {
+  .ahead__body {
+    padding: var(--sp-3);
+  }
+}
+.ahead__crumb {
+  display: inline-flex;
+  align-items: center;
+  /* above the title, whose tall first line would otherwise take the lowest few pixels of this target */
+  position: relative;
+  z-index: 1;
+  min-height: var(--tap);
+  margin-bottom: calc(-1 * var(--sp-2));
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.ahead__crumb:hover {
+  color: var(--text);
+}
+.ahead__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  max-width: 100%;
+}
+/* keep clear of the character */
+@media (min-width: 420px) {
+  .ahead__title {
+    padding-right: 120px;
+  }
+}
+.ahead__title h1 {
+  min-width: 0;
+  color: var(--agent-color);
+  font-size: var(--fs-h1);
+  overflow-wrap: anywhere;
+}
+.ahead__path {
+  max-width: 100%;
+}
+/* a path cut in the middle is a button: here it gets a full-height row of its own instead of PathText's
+   overhanging target, which would take taps meant for the note below it */
+.ahead__path.pathtext--cut {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.ahead__path.pathtext--cut::after {
+  content: none;
+}
+
+/* the note: a line of text until touched */
+.anote {
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+  touch-action: manipulation;
+}
+.anote--empty {
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+}
+@media (hover: hover) {
+  .anote:hover {
+    border-bottom-color: var(--line-bright);
+    color: var(--text);
+  }
+}
+.anote--editing {
+  width: min(100%, 560px);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--text-dim);
+  border-left: 3px solid var(--red);
+  outline: none;
+  background: var(--bg-1);
+  color: var(--text);
+  caret-color: var(--red);
+  font-size: 1rem; /* 16px or more, so iOS does not zoom the page on focus */
+}
+
+/* START SESSION, and what it runs */
+.ahead__launch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  max-width: 100%;
+  margin-top: var(--sp-1);
+}
+.ahead__start {
+  min-width: 168px;
+}
+.ahead__with {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ahead__with-label {
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.ahead__with-what {
+  color: var(--text);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ahead__with-what.is-unset {
+  color: var(--amber);
+}
+@media (max-width: 479px) {
+  .ahead__start {
+    width: 100%;
+  }
+  .ahead__with {
+    flex: 1;
+  }
+}
+
+/* the project its runs are about, under the launch */
+.ahead__project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  max-width: 100%;
+}
+.ahead__project-path {
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+.ahead__project-none {
+  color: var(--text-dim);
+}
+
+/* colour and hide: TDZ's own notes about the folder */
+.ahead__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ahead__colour {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-bright);
+  background: rgb(var(--bg-1-rgb) / 0.7);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ahead__colour[aria-expanded='true'] {
+  border-color: var(--text-dim);
+  background: var(--bg-3);
+}
+.ahead__swatch {
+  width: 14px;
+  height: 14px;
+  background: var(--agent-color);
+}
+.ahead__colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+/* square swatches; the chosen one gets a bone frame */
+.ahead__pick {
+  width: var(--tap);
+  height: var(--tap);
+  border: 3px solid transparent;
+  outline: 1px solid var(--line-bright);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ahead__pick.is-selected {
+  border-color: var(--bg-0);
+  outline: 2px solid var(--text);
+}

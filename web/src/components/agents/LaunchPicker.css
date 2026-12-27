@@ -1,0 +1,45 @@
+.launch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.launch__go {
+  min-width: 112px;
+}
+/* the "command of its own" tile: a dashed edge, it is not one of the profiles */
+.profile--own {
+  border-left-style: dashed;
+}
+.launch__error {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--red);
+  border-left-width: 4px;
+  background: var(--bg-1);
+  overflow-wrap: anywhere;
+}
+/* the start dialog of an agent that has a launch: what runs, in one line (as on its page) */
+.launch__with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sp-3);
+  min-width: 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.launch__with .mono {
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+.launch__with-label {
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.launch__with-note {
+  color: var(--amber);
+  font-size: var(--fs-small);
+}

@@ -1,0 +1,163 @@
+/* The compose bar: history, the text box, the autocorrect switch, SEND. */
+.compose {
+  position: relative;
+  padding: var(--key-gap) calc(var(--key-gap) + var(--safe-r)) var(--key-gap) calc(var(--key-gap) + var(--safe-l));
+}
+.compose__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--key-gap);
+}
+
+.compose__text {
+  flex: 1;
+  min-width: 0;
+  /* one line to start, a finger tall (--tap); grows to six lines (ComposeBar.tsx), then scrolls inside */
+  height: var(--tap);
+  max-height: calc(5 * 1.35em + var(--tap));
+  padding: calc((var(--tap) - 1.35em - 2px) / 2) var(--sp-2);
+  border: 1px solid var(--line-bright);
+  border-radius: 0;
+  background: var(--bg-0);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--compose-font-size);
+  line-height: 1.35;
+  resize: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* focused: paper border and the red mark at the left, as the app's text fields */
+.compose__text:focus {
+  outline: none;
+  border-color: var(--text-dim);
+  box-shadow: inset 3px 0 0 var(--red);
+}
+.compose__text::placeholder {
+  color: var(--text-faint);
+}
+
+.compose__tool,
+.compose__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--tap); /* as tall as one line of the box */
+  border: 1px solid var(--line-bright);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.compose__tool {
+  width: var(--key-min-w);
+}
+.compose__prose {
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: line-through;
+}
+.compose__prose--on {
+  color: var(--text);
+  text-decoration: none;
+}
+.compose__tool[data-pressed] {
+  background: var(--text);
+  color: var(--bg-0);
+}
+.compose__tool:disabled {
+  color: var(--text-faint);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.compose__send {
+  min-width: 72px;
+  padding: 0 var(--sp-3);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 2px 2px 0 var(--crimson); /* the primary button's offset plate */
+}
+.compose__send[data-pressed] {
+  background: var(--crimson);
+  border-color: var(--crimson);
+  color: var(--text);
+  box-shadow: none;
+}
+.compose__send:disabled {
+  border-color: var(--line);
+  background: var(--bg-2);
+  color: var(--text-faint);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+/* held long enough: it will insert without Enter */
+.compose__send-held,
+.compose__send[data-held] .compose__send-label {
+  display: none;
+}
+.compose__send[data-held] .compose__send-held {
+  display: inline;
+}
+
+/* sent messages, above the bar and over the terminal */
+.compose__history {
+  position: absolute;
+  left: calc(var(--key-gap) + var(--safe-l));
+  right: calc(var(--key-gap) + var(--safe-r));
+  bottom: 100%;
+  z-index: 8;
+  max-height: 320px; /* and never above the terminal's top edge (ComposeBar.tsx) */
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  box-shadow: inset 0 3px 0 var(--red), 4px 4px 0 rgb(var(--bg-0-rgb) / 0.9); /* as the tray and the menus */
+  list-style: none;
+  touch-action: pan-y;
+}
+.compose__history li + li {
+  border-top: 1px solid var(--line);
+}
+.compose__past {
+  display: -webkit-box;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  text-align: left;
+  white-space: pre-wrap;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.compose__past[data-pressed] {
+  background: var(--bg-3);
+}
+.compose__past-note {
+  margin-right: var(--sp-2);
+  color: var(--amber);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}

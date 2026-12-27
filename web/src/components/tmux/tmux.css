@@ -1,0 +1,254 @@
+/* tmux in the app: the list of tmux sessions (TmuxSessions), the mark on a TDZ session that is
+   a tmux client (TmuxMark), and the setting (TmuxSettings). A tmux session is not one of TDZ's
+   own: no character, no state colour — steel and hairlines, a split-window mark. */
+
+.panes {
+  flex: none;
+  color: var(--steel);
+}
+
+.tmx {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* the heading is the switch that folds the section to this one line */
+.tmx__head {
+  margin: 0;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tmx__title {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .tmx__title {
+    min-height: var(--tap);
+  }
+}
+.tmx__fold {
+  flex: none;
+  order: 1; /* after the rule that runs to the edge */
+  color: var(--text-faint);
+  transition: transform var(--t-fast) var(--twos);
+}
+.tmx__title[aria-expanded='true'] .tmx__fold {
+  transform: rotate(180deg);
+}
+/* the block before the title is steel here, not the app's red: this is the machine's, not TDZ's */
+.tmx__title::before {
+  background: var(--steel);
+}
+.tmx__title .jp {
+  color: var(--steel);
+}
+.tmx__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tmx__item {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line-bright);
+  background: var(--bg-1);
+}
+.tmx__what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tmx__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.tmx__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tmx__facts {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* folder and program on one line: the folder gives way first, the program is kept whole while it can be */
+.tmx__where {
+  display: flex;
+  gap: var(--sp-2);
+  min-width: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.tmx__cwd {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tmx__cmd {
+  flex: 0 2 auto;
+  min-width: 4ch;
+  overflow: hidden;
+  color: var(--steel);
+  text-overflow: ellipsis;
+}
+.tmx__more {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-align: left;
+  text-decoration: underline dotted var(--line-bright);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .tmx__more {
+    min-height: var(--tap);
+  }
+}
+
+/* ---- rows: beside a terminal, and the phone's list ---- */
+.tmx--rows .tmx__open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tmx--rows .tmx__open:active {
+  background: var(--bg-3);
+}
+.tmx--rows .tmx__open:focus-visible,
+.tmx--rows .tmx__end:focus-visible {
+  outline-offset: -3px;
+}
+.tmx--rows .tmx__open[aria-busy] {
+  cursor: progress;
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .tmx--rows .tmx__item:has(.tmx__open:hover) {
+    border-color: var(--line-bright);
+  }
+  .tmx--rows .tmx__end:hover {
+    color: var(--red);
+  }
+}
+.tmx--rows .tmx__end {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  min-height: var(--tap);
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tmx--rows .tmx__end:active {
+  background: var(--bg-3);
+  color: var(--red);
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .tmx--rows .panes {
+    display: none;
+  }
+}
+
+/* ---- cards: the group on the Zone ---- */
+.tmx--cards .tmx__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--sp-3);
+}
+.tmx--cards .tmx__item {
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--bg-2);
+}
+.tmx--cards .tmx__body {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.tmx--cards .tmx__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: auto;
+}
+
+/* ---- the mark on a TDZ session whose terminal is a tmux client ---- */
+.tmuxmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  color: var(--steel);
+  font-family: var(--font-label);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.tmuxmark__name {
+  min-width: 0;
+  max-width: 14ch;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+
+/* ---- the setting (System page) ---- */
+.tmuxline--missing {
+  color: var(--amber);
+}

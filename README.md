@@ -1,0 +1,96 @@
+# TDZ
+
+TDZ (temporal dead zone) runs Claude Code, Codex, and opencode in real terminals on your machine and puts them in the browser. You can start an agent from your desk, walk away, and answer its question from your phone.
+
+It is meant for a Mac or Linux box that only you can reach, like a home server on Tailscale. There is no login, so read [Security](#security) before you put it anywhere else.
+
+![The dashboard with four sessions and what each one is waiting for](docs/images/zone.webp)
+
+## What it does
+
+- **Sessions keep running.** Each one lives in a separate process, so closing the tab or restarting TDZ does not touch it. A reboot does end them.
+- **It tells you when an agent is waiting.** A card says NEEDS YOU when the agent asks something and YOUR TURN when it is done. It can also send a notification to your phone.
+- **It works on a phone.** There is a row of keys for Esc, arrows, Ctrl, and Tab, plus a normal text box for writing prompts. The same session can be open on your phone and your desktop at once.
+- **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
+- **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
+- **Worktrees.** A session can start on a new branch in a new git worktree.
+- **tmux.** You can attach to the tmux sessions you already have, or have TDZ start its sessions in tmux so you can pick them up from any terminal.
+
+| | |
+|---|---|
+| ![A session on the desktop](docs/images/session.webp) | ![An agent, its skills, and the folders it inherits from](docs/images/agent.webp) |
+
+<p>
+  <img src="docs/images/phone-zone.webp" width="280" alt="The dashboard on a phone">
+  <img src="docs/images/phone-session.webp" width="280" alt="A session on a phone, with the key row and the text box">
+</p>
+
+## Run it
+
+You need Node 22.18 or newer. The server is TypeScript that Node runs directly, so only the frontend has a build step.
+
+```sh
+git clone https://github.com/CalebAmes/tdz.git
+cd tdz
+npm install
+npm run build
+npm start        # http://localhost:3333
+```
+
+To try it without real agents, turn on the stand-in agents under System. They look like the real tools and answer with nonsense. There is an example agents folder in [examples](examples/README.md).
+
+## Use it from your phone
+
+TDZ only listens on your machine by default. With Tailscale this gives it an https address on your tailnet:
+
+```sh
+tailscale serve --bg 3333
+```
+
+TDZ asks Tailscale for the names of the machine when it starts and accepts those. Any other name has to be added to `allowedHosts`. For notifications on an iPhone, open the https address and add TDZ to the Home Screen first.
+
+## Security
+
+Anyone who can reach the port can run commands as you. Keep it on your machine or on a private network like Tailscale, and never on the open internet.
+
+TDZ does protect you from other websites in your browser. It refuses requests for a name it does not know, requests that come from another page, and being loaded inside a frame. HTML files from your notes open in a sandbox. It does not protect you from other people or programs on the same machine.
+
+## Settings
+
+Copy `tdz.config.example.json` to `tdz.config.json`, or use environment variables.
+
+| Setting | Environment | Default | What it does |
+|---|---|---|---|
+| `host` | `TDZ_HOST` | `127.0.0.1` | The address to listen on |
+| `port` | `TDZ_PORT` | `3333` | The port |
+| `allowedHosts` | `TDZ_ALLOWED_HOSTS` | none | More names this machine can be reached by |
+| `fakeAgents` | `TDZ_FAKE_AGENTS=1` | `false` | Start with the stand-in agents on |
+| `maxSessions` | `TDZ_MAX_SESSIONS` | `32` | How many sessions can run at once |
+| `dataDir` | `TDZ_DATA_DIR` | `./data` | The database, session logs, and trash |
+| `tmuxPath` | `TDZ_TMUX` | from your shell | Which tmux to use |
+| `allowOutsideHome` | `TDZ_ALLOW_OUTSIDE_HOME=1` | `false` | Allow agent folders outside your home folder |
+| `pushContact` | `TDZ_PUSH_CONTACT` | `mailto:tdz@localhost` | The contact that push services are given |
+| `pushAllowPrivate` | `TDZ_PUSH_ALLOW_PRIVATE=1` | `false` | Allow push services on private addresses |
+
+## Work on it
+
+```sh
+npm run dev         # http://localhost:5173, reloads as you edit
+npm test
+npm run typecheck
+```
+
+| Folder | What is in it |
+|---|---|
+| `server` | The API, the database, and everything that starts a session |
+| `host` | The small process that owns one terminal ([more](host/README.md)) |
+| `web` | The React app ([more](web/README.md)) |
+| `fake-agent` | The stand-in agents ([more](fake-agent/README.md)) |
+| `shared/api.ts` | The types the server and the browser share |
+| `docs` | [How a session is started](docs/launch-pipeline.md), [how agents are found](docs/agents-in-place.md), [the look](docs/design-direction.md), and [known issues](docs/known-issues.md) |
+
+The waiting and done states are tested with the real Claude Code. Codex and opencode are only tested with the stand-ins so far.
+
+## License
+
+[MIT](LICENSE)

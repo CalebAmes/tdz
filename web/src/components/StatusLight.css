@@ -1,0 +1,79 @@
+/* A state is told three ways: colour, shape and word. Running is a solid square, idle a
+   smaller steady one, "needs you" a triangle, "your turn" a pointer, a quiet session (a guess
+   that it may be waiting) the triangle's outline, dead a cross, offline an empty box. They
+   blink in held steps, like a lamp switching, never a soft glow. */
+.light {
+  --c: var(--state-offline);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--c);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.light__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--c);
+}
+.light__jp {
+  color: var(--text-faint);
+  font-family: var(--font-jp);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.05em;
+}
+
+.light--busy { --c: var(--state-busy); }
+.light--idle { --c: var(--state-idle); }
+.light--waiting { --c: var(--state-waiting); }
+.light--turn { --c: var(--state-turn); }
+.light--quiet { --c: var(--state-quiet); }
+.light--dead { --c: var(--state-dead); }
+.light--offline { --c: var(--state-offline); }
+
+.light--busy .light__dot {
+  animation: light-step 0.9s steps(1) infinite;
+}
+.light--idle .light__dot {
+  width: 8px;
+  height: 8px;
+  margin: 1px;
+}
+/* needs you: a slow blink, a lamp left on for you rather than an alarm */
+.light--waiting .light__dot {
+  width: 12px;
+  height: 11px;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  animation: light-blink 1.8s steps(1) infinite;
+}
+/* your turn: a pointer at rest, handing over — steady, nothing to hurry */
+.light--turn .light__dot {
+  width: 10px;
+  height: 12px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+/* quiet: the "needs you" triangle as an outline only, and still — it is a guess */
+.light--quiet .light__dot {
+  width: 12px;
+  height: 11px;
+  clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 38%, 24% 84%, 76% 84%, 50% 38%);
+}
+.light--dead .light__dot {
+  clip-path: polygon(0 18%, 18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%);
+}
+.light--offline .light__dot {
+  background: transparent;
+  border: 2px solid var(--c);
+}
+
+@keyframes light-step {
+  50% { opacity: 0.45; }
+}
+@keyframes light-blink {
+  50% { opacity: 0.35; }
+}

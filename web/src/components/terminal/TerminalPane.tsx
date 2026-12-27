@@ -1,0 +1,89 @@
+import type { ReactNode, RefObject } from 'react';
+import '@xterm/xterm/css/xterm.css';
+import { Misprint } from '../Misprint.tsx';
+import { Sprite } from '../Sprite.tsx';
+import type { SpriteName } from '../Sprite.tsx';
+import type { TermState } from './attach.ts';
+import './Terminal.css';
+
+export type TerminalPaneProps = {
+  mountRef: RefObject<HTMLDivElement | null>;
+  state: TermState | null;
+  onTakeOver: () => void;
+  /** Scrolled up into the scrollback: the way back down to the live screen. */
+  onJumpToBottom: () => void;
+  /** The session is no longer in the server's list (deleted on another device): say so instead of showing its remains. */
+  deleted?: boolean;
+  /** Shown when the server does not know the session (a way back, usually). */
+  missingAction?: ReactNode;
+  /** The session's character, for the veils; the house cat while the session is unknown. */
+  character?: SpriteName;
+};
+
+/** The terminal's screen area: the xterm mount plus everything that can lie over it. */
+export function TerminalPane({ mountRef, state, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
+  const link = deleted ? 'unknown-session' : (state?.link ?? 'connecting');
+  const gone = link === 'unknown-session' || link === 'refused';
+  const following = state !== null && state.following && !gone;
+
+  return (
+    <>
+      {/* A bar of its own rather than an overlay: wherever it lay on the screen it would hide something. */}
+      {following && (
+        <button type="button" className="term__chip" onClick={onTakeOver} title="Resize this session's terminal to fit this screen" aria-label={'Sized by another device, ' + state.cols + ' by ' + state.rows + '. Take over: resize the terminal to fit this screen'}>
+          <span className="term__chip-what">
+            Sized by another device
+            <span className="term__chip-dims mono">
+              {state.cols}×{state.rows}
+            </span>
+          </span>
+          <span className="term__chip-act">Take over</span>
+        </button>
+      )}
+      <div className="term">
+        <div className="term__mount" ref={mountRef} />
+
+        {state?.scrolledUp && !gone && (
+          <button type="button" className="term__jump" onClick={onJumpToBottom} onMouseDown={(event) => event.preventDefault()} tabIndex={-1} aria-label="Jump to the latest output">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+              <path d="M12 5v13M6 12l6 6 6-6" />
+            </svg>
+            <span>Latest</span>
+          </button>
+        )}
+
+        {state?.error && !gone && (
+          <p className="term__error mono" role="alert">
+            {state.error}
+          </p>
+        )}
+
+        {!gone && link === 'reconnecting' && (
+          <div className="term__veil term__veil--lost" role="status">
+            <Sprite character={character} state="waiting" scale={3} />
+            <strong className="term__veil-title">
+              <Misprint text="RECONNECTING" />
+            </strong>
+            <span className="jp">再接続中</span>
+            <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
+          </div>
+        )}
+        {!gone && link !== 'reconnecting' && !state?.synced && (
+          <div className="term__veil" role="status">
+            <span className="term__veil-title cursor">ATTACHING</span>
+          </div>
+        )}
+        {gone && (
+          <div className="term__veil term__veil--gone" role="alert">
+            <Sprite character={character} state="dead" scale={3} />
+            <strong className="term__veil-title">{link === 'refused' ? 'ATTACH REFUSED' : 'NO SUCH SESSION'}</strong>
+            <span className="term__veil-note">
+              {link === 'refused' ? 'The server did not accept this terminal connection.' : 'It may have been deleted on another device.'}
+            </span>
+            {missingAction}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

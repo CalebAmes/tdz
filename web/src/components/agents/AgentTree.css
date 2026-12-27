@@ -1,0 +1,273 @@
+/* ---------- one agent root: a header for the folder, then its tree of agents ---------- */
+.atree {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.atree__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'id actions' 'path actions';
+  align-items: center;
+  gap: 2px var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.atree__id {
+  grid-area: id;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+/* "ROOT" stencilled in red before the folder's name */
+.atree__stencil {
+  padding: 1px 7px;
+  background: var(--red);
+  color: var(--on-accent);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.atree__label {
+  min-width: 0;
+  font-size: var(--fs-h2);
+  overflow-wrap: anywhere;
+}
+.atree__path {
+  grid-area: path;
+  justify-self: start;
+  max-width: 100%;
+}
+.atree__actions {
+  grid-area: actions;
+  display: flex;
+  gap: var(--sp-2);
+}
+/* a phone: the two buttons go under the name, side by side */
+@media (max-width: 599px) {
+  .atree__head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'id' 'path' 'actions';
+    padding: var(--sp-3);
+  }
+  .atree__actions {
+    margin-top: var(--sp-2);
+  }
+  .atree__actions .btn {
+    flex: 1;
+  }
+}
+.atree__none {
+  padding: var(--sp-4);
+  font-size: var(--fs-small);
+}
+
+.atree__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* under the rows: how deep the search went */
+.atree__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.atree__foot span::after {
+  content: ' ·';
+}
+.atree__change {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .atree__change:hover {
+    color: var(--text);
+  }
+}
+@media (max-width: 599px) {
+  .atree__foot {
+    padding: 0 var(--sp-3);
+  }
+}
+
+/* ---------- one agent: indent | colour bar | what it is | START ---------- */
+.arow {
+  --step: 22px; /* one level of the tree */
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 0 var(--sp-3) 0 calc(var(--sp-3) + var(--indent) * var(--step));
+  border-top: 1px solid var(--line);
+  transition: background-color var(--t-fast);
+}
+.arow:first-child {
+  border-top: 0;
+}
+@media (max-width: 479px) {
+  .arow {
+    --step: 12px;
+    gap: var(--sp-2);
+    padding-right: var(--sp-2);
+  }
+}
+/* the branch: an elbow from the level above to this row's bar, drawn in the hairline colour */
+.arow--child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--sp-3) + (var(--indent) - 1) * var(--step) + 3px);
+  width: calc(var(--step) - 6px);
+  height: 50%;
+  border-left: 1px solid var(--line-bright);
+  border-bottom: 1px solid var(--line-bright);
+  pointer-events: none;
+}
+.arow__bar {
+  flex: none;
+  width: 6px;
+  margin: var(--sp-2) 0;
+  background: var(--agent-color);
+}
+.arow__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--sp-2) 0;
+}
+.arow__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.arow__name {
+  min-width: 0;
+  color: var(--agent-color);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  text-decoration: none;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+/* a very long folder name stops after three lines (the path below has all of it) */
+.arow__name-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+/* Where fingers are used the name itself is a full-height target, like every other link — drawn
+   exactly as before: the padding that makes it taller is taken back by the margin, so nothing
+   around it moves. (The whole row opens the agent anyway; this is the link's own box.) */
+@media (pointer: coarse), (max-width: 899px) {
+  .arow__name {
+    --grow: max(0px, (var(--tap) - 1.1em) / 2);
+    padding-block: var(--grow);
+    margin-block: calc(-1 * var(--grow));
+  }
+}
+/* the whole row is the link's target (its box is the row, not the clamped name, so it is not cut) */
+.arow__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.arow__name:focus-visible {
+  outline: none;
+}
+.arow:has(.arow__name:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.arow__root {
+  --accent: var(--red);
+}
+.arow__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  min-width: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+/* the folder below the root; cut in the middle when long (a tap shows all of it: PathText sits above the row's link) */
+.arow__rel {
+  color: var(--text-dim);
+}
+.arow__badge::before {
+  content: '· ';
+  color: var(--line-bright);
+}
+.arow__facts > .arow__badge:first-child::before {
+  content: none;
+}
+.arow__badge--none {
+  font-style: italic;
+}
+/* the project it is usually started on: a folder name of any length, cut on its one line */
+.arow__badge--project {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--steel);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* not context the folder holds, but what its CLI would plug in: set a little apart, in steel */
+.arow__badge--mcp {
+  color: var(--steel);
+}
+.arow__note {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.arow__start {
+  position: relative; /* above the row's link */
+  flex: none;
+  align-self: center;
+}
+.arow.is-hidden .arow__body,
+.arow.is-hidden .arow__bar {
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .arow:hover {
+    background: rgb(var(--text-rgb) / 0.03);
+  }
+}
+.arow:has(.arow__name:active) {
+  background: var(--bg-3);
+}

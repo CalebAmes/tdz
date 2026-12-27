@@ -1,0 +1,69 @@
+/* ---------- /archive: the search, then every knowledge base, grouped by whose it is ---------- */
+.archive__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.archive__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.archive__bar .section-title {
+  flex: 1;
+  margin-bottom: 0;
+}
+.archive__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--sp-3);
+}
+.archive__hint {
+  font-size: var(--fs-small);
+}
+.archive__foot {
+  max-width: 70ch;
+  padding-top: var(--sp-3);
+  border-top: var(--hairline);
+  font-size: var(--fs-small);
+}
+.archive__note {
+  padding: var(--sp-4);
+  border: 1px dashed var(--line-bright);
+  background: var(--bg-2);
+  overflow-wrap: anywhere;
+}
+.archive__search,
+.archive__results {
+  max-width: 880px;
+}
+
+.archive__blank {
+  max-width: 880px;
+}
+/* a card that is not there yet */
+.archive__ghost {
+  height: 124px;
+}
+.archive__foot code,
+.archive__blank code {
+  padding: 0 5px;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  color: var(--text);
+}
+
+/* forms inside the Archive's dialogs */
+.kbform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.kbform > p {
+  font-size: var(--fs-small);
+}
+.kbform__error {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}

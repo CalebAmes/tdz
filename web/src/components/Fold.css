@@ -1,0 +1,94 @@
+/* A row that opens (Fold.tsx): a hairline box in the sheet's ink, its one line set small in mono. */
+.fold {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-bright);
+  background: var(--bg-1);
+}
+.fold.is-open {
+  border-color: var(--line-bright);
+}
+.fold__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .fold__row {
+    min-height: var(--tap);
+  }
+}
+.fold__row:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .fold__row:hover {
+    color: var(--text);
+  }
+}
+.fold__row:focus-visible {
+  outline-offset: -3px;
+}
+/* The summary and the word beside it share a line while both fit; on a narrow sheet the word
+   drops under the summary. Each is cut, never wrapped: the row is one or two lines tall,
+   whatever the names are. */
+.fold__text {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--sp-3);
+  min-width: 0;
+}
+.fold__summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold__aside {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fold__arrow {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform var(--t-fast) var(--twos);
+}
+/* (its own row's arrow only: a fold may hold another) */
+.fold.is-open > .fold__row .fold__arrow {
+  transform: rotate(180deg);
+}
+.fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border-top: 1px solid var(--line);
+}

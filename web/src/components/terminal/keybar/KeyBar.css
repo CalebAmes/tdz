@@ -1,0 +1,166 @@
+/* The terminal key bar: one row of keys; the middle scrolls sideways, the ends stay. */
+.keybar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--key-gap);
+  height: var(--keybar-h); /* keys = this minus 2 x --key-pad-y: at least 44px, a finger */
+  padding: var(--key-pad-y) calc(var(--key-gap) + var(--safe-r)) var(--key-pad-y) calc(var(--key-gap) + var(--safe-l));
+  touch-action: pan-x; /* the row scrolls sideways; nothing zooms, the page never moves */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.keybar__scroll {
+  flex: 1;
+  display: flex;
+  gap: var(--key-gap);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* a fade at the right edge says "there is more this way" */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+}
+.keybar__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.kkey {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: var(--key-min-w);
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: pan-x;
+  -webkit-tap-highlight-color: transparent;
+}
+.kkey[data-pressed] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-0);
+}
+.kkey:disabled {
+  color: var(--text-faint);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .kkey:not(:disabled):hover {
+    border-color: var(--text-dim);
+  }
+}
+
+/* sticky Ctrl: armed for one key, or locked */
+.kkey--armed {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.kkey--locked {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--bg-0);
+}
+
+/* keyboard toggle and "more": the fixed ends of the row */
+.kkey--typing,
+.kkey--more {
+  color: var(--text-dim);
+}
+.kkey--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* the tray of rarer keys, above the row and over the terminal */
+.keybar__tray {
+  position: absolute;
+  right: calc(var(--key-gap) + var(--safe-r));
+  bottom: 100%;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(var(--key-min-w), 1fr));
+  grid-auto-rows: calc(var(--keybar-h) - 2 * var(--key-pad-y));
+  gap: var(--key-gap);
+  width: min(280px, calc(100vw - 2 * var(--sp-2)));
+  padding: var(--key-gap);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  /* as the app's menus: a red rule along the top (inset, so the size does not change) and an
+     ink shadow printed off to the side, which lifts it off the terminal text under it */
+  box-shadow: inset 0 3px 0 var(--red), 4px 4px 0 rgb(var(--bg-0-rgb) / 0.9);
+  touch-action: none;
+}
+.keybar__tray .kkey--wide {
+  grid-column: 1 / -1;
+}
+
+/* the tmux group at the top of the tray (only in a terminal that is a tmux client): a small
+   label, the prefix key and its one-tap commands in steel, a rule, then the usual keys.
+   The label and the rule are rows of their own height, so here the keys carry the height. */
+.keybar__tray--tmux {
+  grid-auto-rows: auto;
+}
+.keybar__tray--tmux .kkey {
+  height: calc(var(--keybar-h) - 2 * var(--key-pad-y));
+}
+.keybar__group {
+  grid-column: 1 / -1;
+  color: var(--steel);
+  font-family: var(--font-label);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.kkey--tmux {
+  border-color: rgb(var(--steel-rgb) / 0.6);
+  color: var(--steel);
+}
+/* scroll mode is on (entered from this key): drawn held down; the line under the keys says how it is used and left */
+.kkey--held {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: var(--bg-0);
+}
+/* Its box never changes — two lines, whatever it says and however narrow the tray: the tray grows
+   upwards, so a hint that appeared only in scroll mode pushed the keys above it away from under
+   the finger that had just pressed "scroll". */
+.keybar__hint {
+  grid-column: 1 / -1;
+  height: 2.6em; /* two lines of 1.3 */
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+.keybar__hint--on {
+  color: var(--steel);
+}
+.keybar__rule {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--line-bright);
+}
+/* a phone held sideways with its keyboard up: the tray is one row (SessionView.css), where
+   only keys have a place — the tmux ones are told by their colour */
+@media (max-height: 500px) {
+  html[data-keyboard] .keybar__group,
+  html[data-keyboard] .keybar__hint,
+  html[data-keyboard] .keybar__rule {
+    display: none;
+  }
+}

@@ -1,0 +1,241 @@
+/*
+ * Design tokens. Everything visual in the app comes from these.
+ *
+ * The language (docs/design-direction.md): late-night print, not glowing screens. Warm ink
+ * blacks, bone/paper text, a family of reds and pinks as the identity, steel only as
+ * atmosphere, sodium amber for warnings. Colour is flat; light comes from small points.
+ * Contrast: every colour used for text is at least 4.5:1 on --bg-2 (checked for body text,
+ * labels, states and agent colours).
+ */
+:root {
+  /* ink: surfaces, darkest first. Warm, never blue. The -rgb twins are for translucent use. */
+  --bg-0: #0c0a09; /* page, terminal */
+  --bg-1: #110e0d; /* bars, wells, inputs */
+  --bg-2: #171312; /* panels, cards */
+  --bg-3: #221c1a; /* raised, pressed */
+  --bg-0-rgb: 12 10 9;
+  --bg-1-rgb: 17 14 13;
+  --line: #2f2725; /* hairlines */
+  --line-bright: #4d403b; /* borders that must be seen */
+
+  /* paper: text */
+  --text: #ece3d3; /* bone */
+  --text-dim: #b5aa9a;
+  --text-faint: #8a7f74; /* still 4.7:1 on a panel: fine for labels, not for long reading */
+  --text-bright: #fff8ec; /* paper white: what must stand out of long reading (bold, headings in documents) */
+  --text-warm: #f3d9c4; /* a warmer bone: code set inside prose */
+  --text-rgb: 236 227 211;
+
+  /* the palette */
+  --red: #ff4a3d; /* signal vermilion: the identity; primary actions, danger, "dead" */
+  --crimson: #a31f2c; /* shadow red: fills, stripes and plates, never text */
+  --pink: #ff5c8a; /* hot pink: secondary accent */
+  --rose: #d98c98; /* dusty rose: quiet accent */
+  --amber: #ffb03a; /* sodium lamp: warnings, "needs you" */
+  --steel: #8aa6ad; /* atmosphere: haze, distant sky, "idle" */
+  --jade: #4fd1a0; /* a traffic signal: "running" */
+  --red-lit: #ff6153; /* a red button under the pointer */
+  --red-pressed: #e23a2e; /* … and held down */
+  --red-rgb: 255 74 61;
+  --crimson-rgb: 163 31 44;
+  --pink-rgb: 255 92 138;
+  --rose-rgb: 217 140 152;
+  --amber-rgb: 255 176 58;
+  --steel-rgb: 138 166 173;
+  --jade-rgb: 79 209 160;
+
+  /* meaning */
+  --accent: var(--red);
+  --accent-rgb: var(--red-rgb);
+  --on-accent: var(--bg-0); /* text printed on a solid accent fill */
+  --state-busy: var(--jade);
+  --state-idle: var(--steel);
+  --state-waiting: var(--amber); /* the agent says it needs you */
+  --state-turn: var(--rose); /* the agent finished its turn: yours now, no hurry */
+  --state-quiet: #c0904a; /* quiet for a while, perhaps waiting: the amber with the lamp turned down (6.4:1 on a panel) */
+  --state-dead: var(--red);
+  --state-offline: var(--text-faint);
+  --state-busy-rgb: var(--jade-rgb);
+  --state-idle-rgb: var(--steel-rgb);
+  --state-waiting-rgb: var(--amber-rgb);
+  --state-turn-rgb: var(--rose-rgb);
+  --state-quiet-rgb: 192 144 74;
+  --state-dead-rgb: var(--red-rgb);
+  --state-offline-rgb: 138 127 116;
+
+  /* one colour per kind of agent (tags, profile tiles); each needs its -rgb twin */
+  --agent-claude: #ff8552;
+  --agent-claude-rgb: 255 133 82;
+  --agent-codex: #8fb4c4;
+  --agent-codex-rgb: 143 180 196;
+  --agent-opencode: #ff6a9a;
+  --agent-opencode-rgb: 255 106 154;
+  --agent-shell: #c9d6a3;
+  --agent-shell-rgb: 201 214 163;
+  --agent-custom: #c7a0d0;
+  --agent-custom-rgb: 199 160 208;
+
+  /* the night city behind the app (Background.css, city/NightCity.ts). Layers go from the
+     haze-lightened farthest to the near ones, which are almost ink. */
+  /* the sky of a NightSky box, whose horizon is at 77% of its height */
+  --city-sky: linear-gradient(to bottom, var(--bg-0) 0%, #130b0b 27%, #2c0f12 55%, #5a1b20 77%);
+  --city-moon: #d8bcaa;
+  --city-moon-shade-rgb: 176 112 110;
+  --city-layer-0: #4a2a2e;
+  --city-layer-1: #33191d;
+  --city-layer-2: #1f1013;
+  --city-layer-3: #110b0b;
+  --city-window-warm: #ffb662;
+  --city-window-bone: #f5e7cf;
+  --city-window-cold: #9fd4cf;
+  --city-window-pink: #ff5c8a;
+  --city-beacon: #ff3b2e;
+  --city-highway: #180d0f;
+  --city-lamp: #ffb03a;
+  --city-tail: #ff4a3d;
+  --city-head: #fff1d6;
+  /* the lamp each running session lights on a rooftop (city/lamps.ts), in the state colours */
+  --city-signal-busy: var(--jade);
+  --city-signal-idle: var(--city-window-bone);
+  --city-signal-waiting: var(--amber);
+  --city-signal-turn: var(--rose);
+  --city-rain: 236 227 211; /* as "r g b": drawn thin and faint */
+
+  /* the terminal: read by src/components/terminal/theme.ts and handed to xterm.
+     Diff red and green stay far apart; bright-black (dim text) is 4.6:1 on the background. */
+  --term-bg: var(--bg-0);
+  --term-fg: #e6dccb;
+  --term-cursor: var(--red);
+  --term-cursor-text: var(--bg-0);
+  --term-selection: rgb(var(--red-rgb) / 0.32);
+  --term-scrollbar: rgb(var(--text-rgb) / 0.22);
+  --ansi-black: #2a2321;
+  --ansi-red: #ff5a4c;
+  --ansi-green: #6fd08f;
+  --ansi-yellow: #f2b44c;
+  --ansi-blue: #7fa6d6;
+  --ansi-magenta: #f073a8;
+  --ansi-cyan: #6cc4bd;
+  --ansi-white: #d3c9b8;
+  --ansi-bright-black: #8a7f76;
+  --ansi-bright-red: #ff8b7d;
+  --ansi-bright-green: #9fe6b3;
+  --ansi-bright-yellow: #ffd27d;
+  --ansi-bright-blue: #abc6ea;
+  --ansi-bright-magenta: #ff9fc6;
+  --ansi-bright-cyan: #9fe3dc;
+  --ansi-bright-white: #fff8ec;
+  --term-font-size: 14px; /* default; A−/A+ in the terminal header overrides it per device */
+
+  /* type. Display: a heavy condensed poster face, caps only, one weight (400 — never bold).
+     Label: condensed caps for buttons, tabs, states, section titles. UI: condensed sans for
+     reading. JP: a heavy gothic for big katakana (bundled, kana only: fonts.css), the system's
+     own gothic for small labels and any kanji. */
+  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --font-label: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-ui: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'TDZ Symbols', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-jp-display: 'Dela Gothic One', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif;
+  --font-jp: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+
+  --fs-hero: clamp(4.5rem, 24vw, 9rem);
+  --fs-h1: clamp(1.75rem, 6vw, 2.5rem);
+  --fs-h2: 1.375rem;
+  --fs-h3: 1.125rem;
+  --fs-body: 1rem;
+  --fs-small: 0.9375rem;
+  --fs-micro: 0.75rem;
+  --fs-label: 0.8125rem; /* buttons, tabs, section titles */
+  --fs-mono: 0.875rem;
+  --tracking-label: 0.14em;
+
+  /* space */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* print details */
+  --hairline: 1px solid var(--line);
+  --plate-offset: 2px; /* how far the red plate sits off the black one (misregistration) */
+  /* thin caution stripes: ink and colour at 45 degrees */
+  --stripe-w: 4px;
+  --stripe-gap: 5px;
+  /* screentone: print dots in the element's own `color` (set it, then mask the element to fade) */
+  --screentone: radial-gradient(circle, currentColor 1px, transparent 1.45px) 0 0 / 5px 5px;
+  /* a printer's registration mark (crosshair in a ring), in red */
+  --regmark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' fill='none' stroke='%23ff4a3d' stroke-width='1'%3E%3Ccircle cx='6.5' cy='6.5' r='3.5'/%3E%3Cpath d='M6.5 0v13M0 6.5h13'/%3E%3C/svg%3E");
+  /* paper grain, drawn once by the browser from this SVG noise */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.93 0 0 0 0 0.89 0 0 0 0 0.83 0 0 0 1.6 -0.55'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* layout */
+  --sidebar-w: 232px;
+  --strip-h: 44px;
+  --topbar-h: 52px;
+  --tabbar-h: 60px;
+  --tap: 44px; /* minimum touch target */
+  --content-max: 1400px;
+  --slist-w: 320px; /* session list pane next to the terminal (desktop) */
+  --thead-h: 44px; /* terminal header */
+  /* phone input under the terminal: the key bar and the compose bar */
+  --keybar-h: 48px;
+  --key-pad-y: 2px; /* above and below the keys: they stay 44px tall */
+  --key-min-w: 40px;
+  --key-gap: 4px;
+  --compose-font-size: 16px; /* 16px or more, or iOS zooms the page when the box is focused */
+  /* where the city's street level sits: the skyline rises above it, so it lives in the top
+     part of the window and lists and terminals below stay on plain ink */
+  --horizon: clamp(190px, 34vh, 380px);
+  /* how tall the skyline stands, as a fraction of the horizon's height (lower = farther away) */
+  --city-rise: 1;
+  /* the Zone's title card while nothing runs: a tall window onto the city */
+  --hero-empty-h: clamp(460px, 68vh, 680px);
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* motion. Small details move "on twos": a few held steps instead of a smooth slide. */
+  --t-fast: 120ms;
+  --t-med: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --twos: steps(4, end);
+
+  --z-bg: 0;
+  --z-content: 1;
+  --z-bars: 20;
+  --z-fx: 40;
+  --z-toast: 50;
+  --z-boot: 60;
+}
+
+/* a small desktop window: the terminal needs the width more than the list does */
+@media (min-width: 900px) and (max-width: 1199px) {
+  :root {
+    --slist-w: 240px;
+    --sidebar-w: 200px;
+  }
+}
+
+/* phones get a smaller terminal font by default, and a lower horizon */
+@media (max-width: 899px) {
+  :root {
+    --term-font-size: 12px;
+    --horizon: clamp(150px, 24vh, 230px);
+    --hero-empty-h: clamp(430px, 72vh, 640px);
+  }
+}
+
+/* phone held sideways: height is scarce, so the bars get thinner and the page titles smaller
+   (the top bar also lets go of the screen's edge there: StatusStrip.css) */
+@media (max-height: 480px) and (max-width: 899px) {
+  :root {
+    --topbar-h: 44px;
+    --tabbar-h: 46px;
+    --fs-h1: 1.75rem;
+  }
+}

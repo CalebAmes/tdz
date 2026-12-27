@@ -1,0 +1,28 @@
+.pathtext {
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+/* cut in the middle: a button, with room around the text so a finger finds it */
+.pathtext--cut {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-decoration: underline dotted var(--line-bright);
+  text-underline-offset: 3px;
+}
+.pathtext--cut::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px; /* the line is ~16px tall: this makes the target 44px */
+}
+.pathtext--cut.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}

@@ -1,0 +1,305 @@
+/* Git in the app: the mark on a session (GitMark), the line under a folder box and the
+   worktree choice behind it (WorktreeChoice), the project of an agent (ProjectField), and the
+   worktrees of a repository (Worktrees). Quiet on purpose: mono, small, steel — it is context. */
+
+.fork {
+  flex: none;
+  vertical-align: -1px;
+}
+
+/* ---- the mark on a session: ⑂ branch • WT ---- */
+.gitmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--steel);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+/* a branch can be any length: it is cut, and the tooltip has all of it */
+.gitmark__branch {
+  min-width: 0;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* uncommitted changes: a lamp-amber dot, also told by the tooltip */
+.gitmark__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.gitmark__wt {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  font-family: var(--font-label);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* ---- "⑂ git · repo · branch · clean" ---- */
+.gitline .fork {
+  margin-right: 6px;
+  color: var(--steel);
+}
+.gitline__dirty {
+  color: var(--amber);
+}
+.gitline__clean {
+  color: var(--text-faint);
+}
+
+/* ---- the row under a folder box, and the worktree choice inside it ---- */
+.gitrow--on {
+  border-left-color: var(--pink);
+}
+.gitrow__chosen {
+  color: var(--pink);
+}
+.gitrow .toggle {
+  padding: 0;
+}
+.gitbase__select {
+  width: 100%;
+  height: var(--tap); /* a control to be tapped, not typed in: the full target, borders and all */
+  padding-right: var(--sp-6);
+  appearance: none;
+  -webkit-appearance: none;
+  /* the arrow of a choice, drawn like the app's other arrows */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a7f74' stroke-width='2.5' stroke-linecap='square'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right var(--sp-3) center / 16px no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.gitbase__select option {
+  background: var(--bg-1);
+  color: var(--text);
+}
+.gitrow__where {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.gitrow__where-label {
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.gitrow__note {
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* ---- an agent's project ---- */
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.project__how {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.project__how code {
+  color: var(--text-warm);
+  font-size: 0.8125rem;
+}
+.project__quiet {
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+}
+/* the command does not hand the folder over, and a profile that does exists: a choice, not a footnote */
+.project__better {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed rgb(var(--amber-rgb) / 0.6);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.project__better p {
+  flex: 1 0 100%;
+}
+.project__better code,
+.project__better p .mono {
+  color: var(--text-warm);
+  font-size: 0.8125rem;
+}
+.project__better-cmd {
+  min-width: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+/* ---- the worktrees of a repository ---- */
+.wtrees {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.wtrees__lead {
+  font-size: var(--fs-small);
+}
+.wtrees__repo {
+  color: var(--text);
+}
+.wtrees__error {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--red);
+  border-left-width: 4px;
+  background: var(--bg-1);
+}
+.wtrees__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* one checkout: a hairline box with a steel edge; the main one's edge is paper */
+.wtree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--steel);
+  background: var(--bg-1);
+}
+.wtree--main {
+  border-left-color: var(--text-dim);
+}
+.wtree__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.wtree__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.wtree__branch .fork {
+  color: var(--steel);
+}
+.wtree__branch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wtree__path {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.wtree__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+/* the question about removing one stands where its buttons were */
+.wtree__ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-2);
+  font-size: var(--fs-small);
+}
+.wtree__ask--refused {
+  border-color: rgb(var(--amber-rgb) / 0.6);
+}
+.wtree__ask--refused strong {
+  color: var(--amber);
+}
+/* the dangerous step: red-edged under a strip of caution stripes */
+.wtree__ask--force {
+  border-color: var(--red);
+}
+.wtree__ask--force strong {
+  color: var(--red);
+}
+/* what the server named as standing in the way (files, sessions): read once more before it goes */
+.wtree__reason {
+  color: var(--text);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.wtree__hazard {
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-3)) 0;
+}
+
+/* the repositories among the recent folders (System page) */
+.repos {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repos__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.repos__row:last-child {
+  border-bottom: 0;
+}
+.repos__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repos__name .fork {
+  color: var(--steel);
+}
+.repos__path {
+  flex: 1 1 12ch;
+}
+.repos__row .btn {
+  margin-left: auto;
+}

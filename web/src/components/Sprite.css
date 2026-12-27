@@ -1,0 +1,14 @@
+/* One frame of the character's sheet (.sprite-sheet--<name>, sprites.gen.css) shows through: the animation's row, and in it the frame
+   the sprite clock has set (--sprite-frame, spriteClock.ts). No CSS animation here: an
+   element may add one of its own (a float, an entrance) without getting in the way. */
+.sprite {
+  --sprite-px: calc(var(--sprite-size) * var(--sprite-scale) * 1px);
+  display: inline-block;
+  flex: none;
+  width: var(--sprite-px);
+  height: var(--sprite-px);
+  background-repeat: no-repeat;
+  background-size: calc(var(--sprite-px) * var(--sprite-cols)) calc(var(--sprite-px) * var(--sprite-rows));
+  background-position: calc(var(--sprite-px) * var(--sprite-frame, 0) * -1) calc(var(--sprite-px) * var(--sprite-row) * -1);
+  image-rendering: pixelated;
+}

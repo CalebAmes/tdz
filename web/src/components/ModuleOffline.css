@@ -1,0 +1,74 @@
+.offline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5) 0;
+}
+/* the sprite asleep in a small screentone box */
+.offline__sprite {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-0);
+}
+.offline__sprite::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  color: rgb(var(--amber-rgb) / 0.6);
+  background: var(--screentone);
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 70%);
+  mask-image: linear-gradient(to top, #000, transparent 70%);
+  opacity: 0.5;
+}
+.offline__sprite > * {
+  position: relative;
+}
+.offline__zzz {
+  color: var(--amber);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.offline__body {
+  min-width: 0;
+  max-width: 60ch;
+}
+.offline__lead {
+  font-size: 1.125rem;
+  color: var(--text);
+}
+.offline__list {
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.offline__list li {
+  position: relative;
+  padding: 3px 0 3px 1.6em;
+}
+.offline__list li::before {
+  content: '';
+  position: absolute;
+  left: 0.2em;
+  top: 0.75em;
+  width: 7px;
+  height: 7px;
+  background: var(--amber);
+}
+@media (min-width: 700px) {
+  .offline {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--sp-6);
+    padding: var(--sp-5) var(--sp-3);
+  }
+}

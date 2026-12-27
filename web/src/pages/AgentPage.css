@@ -1,0 +1,42 @@
+/* ---------- /agents/view: header, the cascade, its sessions ---------- */
+.apage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+.apage__wait {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+/* could not be read: the words sit in the empty-state box, off the skyline */
+.apage__failed {
+  align-self: stretch;
+}
+/* the header and the first card are about to appear */
+.apage__skeleton {
+  align-self: stretch;
+  height: 360px;
+}
+.apage__back {
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.apage__stale {
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+}
+.apage__sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--sp-3);
+}

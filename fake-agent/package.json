@@ -1,0 +1,24 @@
+{
+  "name": "@tdz/fake-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline stand-in for claude code, codex and opencode: same commands, same kind of terminal UI, themed ipsum answers",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "fake-agent": "bin/fake-agent",
+    "claude": "bin/claude",
+    "codex": "bin/codex",
+    "opencode": "bin/opencode"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.0"
+  }
+}

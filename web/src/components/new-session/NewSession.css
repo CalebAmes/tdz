@@ -1,0 +1,338 @@
+.newsess {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.newsess__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.newsess__step legend {
+  width: 100%;
+  padding: 0;
+}
+
+.newsess__fake {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed rgb(var(--amber-rgb) / 0.6);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.newsess__fake strong {
+  color: var(--amber);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+}
+
+.newsess__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--red);
+  border-left-width: 4px;
+  background: var(--bg-1);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* a refused launch is told in the sheet's foot, on a line of its own above the buttons */
+.modal__foot:has(> .newsess__error) {
+  flex-wrap: wrap;
+}
+.modal__foot > .newsess__error {
+  flex: 1 0 100%;
+  max-height: 6.5em; /* git's own words can be long: they scroll rather than push LAUNCH off a short screen */
+  overflow-y: auto;
+}
+/* why the chosen profile cannot start here, under the tiles */
+.newsess__needs {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed rgb(var(--amber-rgb) / 0.6);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.newsess__needs .mono {
+  color: var(--text-warm);
+  font-size: 0.8125rem;
+}
+
+.newsess__launch {
+  min-width: 128px;
+}
+
+/* ---- profile tiles ---- */
+/* (136px: two tiles side by side still fit the narrowest phone, which halves the sheet's length) */
+.profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+  gap: var(--sp-2);
+}
+.profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 4px solid var(--agent);
+  background: var(--bg-1);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--t-fast);
+}
+/* a name wraps, but not without end: a folder called a hundred characters keeps to three lines */
+.profile__name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.profile__cmd {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--agent);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+/* chosen: a double border in the agent's colour, a screentone wash, and a tick in the
+   corner, so the choice does not rest on colour alone */
+.profile.is-selected {
+  border-color: var(--agent);
+  box-shadow: inset 0 0 0 1px var(--agent);
+  background: linear-gradient(to right, rgb(var(--agent-rgb) / 0.12), transparent), var(--bg-1);
+}
+.profile.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 12px;
+  height: 7px;
+  border-left: 3px solid var(--agent);
+  border-bottom: 3px solid var(--agent);
+  transform: rotate(-45deg);
+}
+/* … and its character, small, in the lower corner (room is kept for it beside the words) */
+.profile.is-selected {
+  padding-right: calc(var(--sp-2) + 28px + var(--sp-1));
+}
+.profile__who {
+  position: absolute;
+  right: var(--sp-1);
+  bottom: var(--sp-1);
+}
+.profile:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .profile:not(.is-selected):hover {
+    border-color: var(--agent);
+  }
+}
+
+/* an agent tile: the profile tile with the agent's own colour on its edge and name */
+.agent-pick {
+  border-left-color: var(--agent-color);
+}
+.agent-pick .profile__name {
+  color: var(--agent-color);
+}
+/* (a button lays its content out at its widest unless told otherwise: the folder is cut here) */
+.agent-pick__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.agent-pick .profile__cmd {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text-dim);
+}
+/* the agents, root by root, under an optional search box */
+.agent-picker,
+.agent-picker__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.agent-picker {
+  gap: var(--sp-3);
+}
+.agent-picker__all {
+  align-self: flex-start;
+}
+.agent-picker__root {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+
+/* ---- recent locations ---- */
+.recents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+}
+.recent.is-selected {
+  border-color: var(--text-dim);
+  box-shadow: inset 3px 0 0 var(--red);
+}
+.recent__pick,
+.recent__forget {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.recent__pick {
+  min-width: 0;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent.is-selected .recent__pick {
+  color: var(--text);
+  font-weight: 600;
+}
+.recent__forget {
+  flex: none;
+  width: 36px;
+  border-left: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+.recent__pick:active,
+.recent__forget:active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .recent__forget:hover {
+    color: var(--red);
+  }
+}
+/* a finger needs the full 44px; a mouse is fine with the smaller chips */
+@media (pointer: coarse), (max-width: 899px) {
+  .recent__pick,
+  .recent__forget {
+    min-height: var(--tap);
+  }
+  .recent__forget {
+    width: var(--tap);
+  }
+}
+.recent--missing .recent__pick {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* ---- folder box ---- */
+.locfield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.locfield--exists .field__box {
+  border-color: var(--jade);
+}
+.locfield--exists .field__hint {
+  color: var(--jade);
+}
+.locfield__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 168px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.locfield__option {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  overflow: hidden;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-3);
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* under a finger the chips are a full target tall (after the rule above, or it would lose to it) */
+@media (pointer: coarse), (max-width: 899px) {
+  .locfield__option {
+    min-height: var(--tap);
+  }
+}
+.locfield__option.is-active {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-0);
+}
+.locfield__option:active {
+  background: var(--bg-2);
+}
+@media (hover: hover) {
+  .locfield__option:hover {
+    border-color: var(--text-dim);
+  }
+}
+.locfield__more {
+  align-self: center;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}

@@ -1,0 +1,162 @@
+// The launch-time hooks of the real tools, honoured by the stand-ins so that whatever hosts them
+// (TDZ's "the agent needs you" signals) can be built and tested offline.
+//
+//   claude --settings <file-or-json>   hooks.Notification run when a permission dialog comes up,
+//                                      hooks.Stop when a turn ends, hooks.UserPromptSubmit when a
+//                                      prompt is sent; each is a shell command that gets the event
+//                                      as a JSON object on stdin.
+//   codex -c 'notify=["prog","arg"]'   the program is run when a turn ends, with the event as a
+//                                      JSON object in one more argument.
+//   opencode                           has no such thing.
+//
+// Hook commands run on their own: detached from the terminal, output discarded, killed after a
+// while. Whatever they do, the agent's UI is not disturbed and does not wait.
+
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import type { Flavor, ToolCall } from './engine.ts';
+
+/** A hook as claude has them (a shell command line) or as codex has it (a program and its arguments). */
+export type HookCommand = { shell: string } | { argv: string[] };
+
+export interface Hooks {
+  /** Run when the agent asks for permission. */
+  permission: HookCommand[];
+  /** Run when a turn ends by itself (not when it is interrupted). */
+  turnEnd: HookCommand[];
+  /** Run when the user sends a prompt. */
+  prompt: HookCommand[];
+}
+
+export const NO_HOOKS: Hooks = { permission: [], turnEnd: [], prompt: [] };
+
+const HOOK_TIMEOUT_MS = 10_000;
+
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** The "command" hooks of one event in claude's settings: [{ matcher?, hooks: [{ type: "command", command }] }]. */
+function commandsOf(event: unknown): HookCommand[] {
+  if (!Array.isArray(event)) return [];
+  return event.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks : []))
+    .filter((hook): hook is { command: string } => isObject(hook) && hook.type === 'command' && typeof hook.command === 'string')
+    .map((hook) => ({ shell: hook.command }));
+}
+
+/** The hooks in the value of claude's --settings: JSON text, or the path of a JSON file. Throws with a message for the user. */
+export function claudeHooks(setting: string): Hooks {
+  let text = setting;
+  if (!setting.trimStart().startsWith('{')) {
+    try {
+      text = readFileSync(setting, 'utf8');
+    } catch {
+      throw new Error(`cannot read the settings file '${setting}'`);
+    }
+  }
+  let settings: unknown;
+  try {
+    settings = JSON.parse(text);
+  } catch {
+    throw new Error('--settings is not valid JSON');
+  }
+  const hooks = isObject(settings) && isObject(settings.hooks) ? settings.hooks : {};
+  return { permission: commandsOf(hooks.Notification), turnEnd: commandsOf(hooks.Stop), prompt: commandsOf(hooks.UserPromptSubmit) };
+}
+
+/**
+ * The notify program among codex's -c key=value overrides (the last one wins; other keys are
+ * accepted and ignored). The value must be an array of double-quoted strings — what is both TOML
+ * and JSON. Throws with a message for the user.
+ */
+export function codexHooks(overrides: readonly string[]): Hooks {
+  let argv: string[] | null = null;
+  for (const override of overrides) {
+    const equals = override.indexOf('=');
+    if (equals === -1) throw new Error(`-c needs key=value, got '${override}'`);
+    if (override.slice(0, equals).trim() !== 'notify') continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(override.slice(equals + 1));
+    } catch {
+      value = null;
+    }
+    if (!Array.isArray(value) || value.length === 0 || !value.every((part) => typeof part === 'string')) {
+      throw new Error('notify must be an array of strings, like notify=["program","argument"]');
+    }
+    argv = value as string[];
+  }
+  return argv ? { ...NO_HOOKS, turnEnd: [{ argv }] } : NO_HOOKS;
+}
+
+/** Start one hook command with its event and let it go. Never throws. */
+function launch(command: HookCommand, event: Record<string, unknown>, cwd: string): void {
+  const json = JSON.stringify(event);
+  try {
+    const options = { cwd, detached: true, stdio: ['pipe', 'ignore', 'ignore'] as ['pipe', 'ignore', 'ignore'] };
+    const child = 'shell' in command
+      ? spawn(command.shell, { ...options, shell: true })
+      : spawn(command.argv[0] as string, [...command.argv.slice(1), json], options);
+    child.on('error', () => {}); // no such program: the hook is simply not run
+    child.stdin.on('error', () => {}); // it did not read its input
+    child.stdin.end('shell' in command ? json : '');
+    const timer = setTimeout(() => {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL'); // its whole process group
+      } catch {
+        // already gone
+      }
+    }, HOOK_TIMEOUT_MS);
+    timer.unref();
+    child.on('exit', () => clearTimeout(timer));
+    child.unref(); // the agent may exit while a hook still runs
+  } catch {
+    // a hook must never take the agent down
+  }
+}
+
+/** What claude calls the tools in its messages. */
+const TOOL_NAMES: Record<ToolCall['tool'], string> = { read: 'Read', edit: 'Edit', bash: 'Bash', write: 'Write' };
+
+export interface HookContext {
+  flavor: Flavor;
+  cwd: string;
+  /** The id of the conversation as it is now (it changes with /clear and on resume). */
+  sessionId(): string;
+}
+
+/** Fires the hooks at the right moments, with the events the real tools send. */
+export class HookRunner {
+  private readonly hooks: Hooks;
+  private readonly context: HookContext;
+  private turns = 0;
+
+  constructor(hooks: Hooks, context: HookContext) {
+    this.hooks = hooks;
+    this.context = context;
+  }
+
+  private run(commands: HookCommand[], event: Record<string, unknown>): void {
+    for (const command of commands) launch(command, event, this.context.cwd);
+  }
+
+  private claudeEvent(name: string, more: Record<string, unknown>): Record<string, unknown> {
+    return { hook_event_name: name, session_id: this.context.sessionId(), cwd: this.context.cwd, ...more };
+  }
+
+  promptSubmitted(prompt: string): void {
+    this.run(this.hooks.prompt, this.claudeEvent('UserPromptSubmit', { prompt }));
+  }
+
+  permissionAsked(call: ToolCall): void {
+    const message = `Claude needs your permission to use ${TOOL_NAMES[call.tool]}`;
+    this.run(this.hooks.permission, this.claudeEvent('Notification', { message, notification_type: 'permission_prompt' }));
+  }
+
+  /** A turn ended by itself; `lastMessage` is the last thing the agent said in it. */
+  turnEnded(prompt: string, lastMessage: string): void {
+    this.turns++;
+    const event = this.context.flavor === 'codex'
+      ? { type: 'agent-turn-complete', 'thread-id': this.context.sessionId(), 'turn-id': String(this.turns), cwd: this.context.cwd, 'input-messages': [prompt], 'last-assistant-message': lastMessage }
+      : this.claudeEvent('Stop', { stop_hook_active: false });
+    this.run(this.hooks.turnEnd, event);
+  }
+}

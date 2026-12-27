@@ -1,0 +1,162 @@
+/* A printed label, not an arcade key: flat colour, square corners, a hairline border.
+   The primary one is a solid red block with a darker red plate printed a little off under
+   it; pressing sets it down onto that plate. */
+.btn {
+  --btn-c: var(--line-bright); /* border */
+  --btn-fill: rgb(var(--bg-1-rgb) / 0.7);
+  --btn-text: var(--text);
+  --btn-plate: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--btn-c);
+  background: var(--btn-fill);
+  color: var(--btn-text);
+  box-shadow: 3px 3px 0 var(--btn-plate);
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform 60ms, box-shadow 60ms;
+}
+.btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.btn--sm {
+  padding: 0 var(--sp-3);
+  font-size: 0.8125rem;
+}
+
+.btn--primary {
+  --btn-c: var(--red);
+  --btn-fill: var(--red);
+  --btn-text: var(--on-accent);
+  --btn-plate: var(--crimson);
+}
+/* danger: red type on ink, with a strip of caution stripes at its left end */
+.btn--danger {
+  --btn-c: var(--red);
+  --btn-text: var(--red);
+  padding-left: calc(var(--sp-4) + 6px);
+  background:
+    repeating-linear-gradient(-45deg, var(--red) 0 2px, transparent 2px 5px) left / 6px 100% no-repeat,
+    var(--btn-fill);
+}
+.btn--danger.btn--sm {
+  padding-left: calc(var(--sp-3) + 6px);
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    --btn-c: var(--text-dim);
+  }
+  .btn--primary:not(:disabled):hover {
+    --btn-c: var(--red);
+    --btn-fill: var(--red-lit);
+  }
+  .btn--danger:not(:disabled):hover {
+    --btn-c: var(--red);
+    --btn-fill: rgb(var(--red-rgb) / 0.12);
+  }
+}
+
+/* pressed, by finger or mouse: the label sits down by the width of its plate */
+.btn:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--btn-plate);
+  --btn-fill: var(--bg-3);
+}
+.btn--primary:not(:disabled):active {
+  --btn-fill: var(--red-pressed);
+}
+.btn--danger:not(:disabled):active {
+  --btn-fill: rgb(var(--red-rgb) / 0.2);
+}
+/* held down as a toggle: printed in reverse */
+.btn.is-pressed {
+  --btn-fill: var(--text);
+  --btn-c: var(--text);
+  --btn-text: var(--bg-0);
+}
+.btn--primary.is-pressed {
+  --btn-fill: var(--bg-0);
+  --btn-text: var(--red);
+  box-shadow: inset 0 0 0 2px var(--red);
+}
+.btn--danger.is-pressed {
+  --btn-fill: var(--red);
+  --btn-text: var(--on-accent);
+}
+
+.btn:disabled {
+  --btn-c: var(--line-bright);
+  --btn-fill: transparent;
+  --btn-text: var(--text-faint);
+  --btn-plate: transparent;
+  border-style: dashed;
+  background: none;
+  cursor: not-allowed;
+}
+.btn--danger:disabled {
+  padding-left: var(--sp-4);
+}
+.btn--danger.btn--sm:disabled {
+  padding-left: var(--sp-3);
+}
+
+/* busy: what it started is still going. Caution stripes along its lower edge, marching in held
+   steps with effects on; the label stays readable, unlike a plain disabled button's. */
+.btn.is-busy {
+  --btn-text: var(--text-dim);
+  border-style: solid;
+  background:
+    repeating-linear-gradient(-45deg, var(--text-faint) 0 3px, transparent 3px 8px) 0 100% / calc(100% + 22px) 4px no-repeat,
+    var(--bg-1);
+  cursor: progress;
+}
+.btn--danger.is-busy {
+  background:
+    repeating-linear-gradient(-45deg, var(--red) 0 3px, transparent 3px 8px) 0 100% / calc(100% + 22px) 4px no-repeat,
+    var(--bg-1);
+}
+[data-fx='full'] .btn.is-busy {
+  animation: btn-busy 0.6s steps(4, end) infinite;
+}
+/* 11.3px is one period of the stripes along the edge (8px across them, at 45 degrees) */
+@keyframes btn-busy {
+  to { background-position: -11.3px 100%, 0 0; }
+}
+
+/* let go: the label settles back into register, its red plate showing for a beat. (Also plays
+   when a button first appears, inside the page's own wipe.) */
+[data-fx='full'] .btn:not(:active):not(:disabled) .btn__label {
+  animation: btn-settle 150ms steps(2, end);
+}
+@keyframes btn-settle {
+  from { transform: translate(1px, 1px); text-shadow: -2px 0 0 var(--crimson); }
+}
+[data-fx='full'] .btn--primary:not(:active):not(:disabled) .btn__label {
+  animation-name: btn-settle-primary;
+}
+@keyframes btn-settle-primary {
+  from { transform: translate(1px, 1px); text-shadow: -2px 0 0 rgb(var(--bg-0-rgb) / 0.45); }
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}

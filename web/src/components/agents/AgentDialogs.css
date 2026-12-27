@@ -1,0 +1,158 @@
+/* the small forms of the Agents pages: add root, new agent, new skill, copy skill */
+.adlg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.adlg__small {
+  font-size: var(--fs-small);
+}
+.adlg__go {
+  min-width: 112px;
+}
+.adlg__error {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--red);
+  border-left-width: 4px;
+  background: var(--bg-1);
+  overflow-wrap: anywhere;
+}
+
+/* small either/or tiles (which file name; which links) */
+.adlg__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+.adlg__choice {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-mono);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.adlg__choice.is-selected {
+  border-color: var(--text);
+  box-shadow: inset 3px 0 0 var(--red);
+  color: var(--text);
+}
+.adlg__choice--check {
+  border-style: dashed;
+}
+.adlg__choice--check.is-selected {
+  border-style: solid;
+}
+
+/* "will be created": a printed manifest, one line per thing */
+.adlg__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 4px solid var(--jade);
+  background: var(--bg-0);
+}
+.adlg__plan-title {
+  color: var(--jade);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.adlg__plan ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.adlg__plan li {
+  display: flex;
+  flex-direction: column;
+}
+.adlg__plan-what {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.adlg__plan-note {
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+}
+.adlg__plan-foot {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+
+/* lists to pick one target from (copy a skill to…): a heading, perhaps a search box, the list */
+.adlg__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.adlg__group {
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.adlg__targets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-top: 0;
+}
+.adlg__target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.adlg__target-name {
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.adlg__target-path {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+.adlg__target:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.adlg__target:not(:disabled):active {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  .adlg__target:not(:disabled):hover {
+    background: rgb(var(--text-rgb) / 0.05);
+  }
+}

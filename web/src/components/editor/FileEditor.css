@@ -1,0 +1,274 @@
+/* ---------- the editor view: bar | editor | status, filling its pane ---------- */
+.fedit {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-0);
+}
+
+.fedit__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--thead-h);
+  padding: 0 var(--sp-2) 0 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.fedit__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fedit__back:active {
+  background: var(--bg-3);
+}
+.fedit__path {
+  flex: 0 1 auto;
+  min-width: 4ch;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl; /* a long path keeps its end (the file name) in view */
+  text-align: left;
+}
+/* the modified dot: a red plate, printed a touch off */
+.fedit__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--red);
+  box-shadow: 2px 2px 0 var(--crimson);
+}
+.fedit__spacer {
+  flex: 1;
+  min-width: var(--sp-1);
+}
+@media (max-width: 419px) {
+  .fedit__lang {
+    display: none;
+  }
+}
+
+.fedit__body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.fedit__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* the editor, and beside it (wide screens) or in its place (narrow ones) the preview of the draft */
+.fedit__panes {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.fedit__panes .cmhost {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+.cmhost.is-covered {
+  display: none;
+}
+.fedit__preview {
+  flex: 1 1 50%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.cmhost.is-covered + .fedit__preview {
+  border-left: 0;
+}
+.cmhost.is-loading {
+  opacity: 0.5;
+}
+.fedit__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+.fedit__status {
+  flex: none;
+  display: flex;
+  gap: var(--sp-3);
+  min-height: 28px;
+  padding: var(--sp-1) var(--sp-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.fedit__status-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fedit__status-info {
+  margin-left: auto;
+  flex: none;
+}
+@media (max-width: 419px) {
+  .fedit__status-path {
+    display: none;
+  }
+  .fedit__status-info {
+    margin-left: 0;
+  }
+}
+/* the file cannot be written back byte for byte (mixed line endings): said before the save, in one quiet line */
+.fedit__notice {
+  flex: none;
+  padding: var(--sp-1) var(--sp-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+  color: var(--amber);
+  font-size: var(--fs-small);
+}
+/* the file changed under us: an amber strip with the two ways out */
+.fedit__conflict {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 3px solid var(--amber);
+  background: var(--bg-1);
+  color: var(--text);
+  font-size: var(--fs-small);
+}
+.fedit__conflict strong {
+  color: var(--amber);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.fedit__conflict-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* ---------- the skill's file list ---------- */
+.sfiles {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg-1);
+  overflow-y: auto;
+}
+.sfiles__title {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfiles__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sfiles__file,
+.sfiles__new {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--fs-mono);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfiles__file.is-current {
+  border-left-color: var(--red);
+  background: var(--bg-0);
+  color: var(--text);
+}
+.sfiles__new {
+  color: var(--red);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+@media (hover: hover) {
+  .sfiles__file:hover,
+  .sfiles__new:hover {
+    color: var(--text);
+    background: var(--bg-2);
+  }
+}
+/* phone: a row of chips above the editor instead of a column beside it */
+@media (max-width: 899px) {
+  .sfiles {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .sfiles__title {
+    flex: none;
+  }
+  .sfiles__list {
+    display: flex;
+    flex: none;
+  }
+  .sfiles__file,
+  .sfiles__new {
+    width: auto;
+    min-height: var(--tap);
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+  }
+  .sfiles__file.is-current {
+    border-bottom-color: var(--red);
+  }
+  .sfiles__new {
+    flex: none;
+  }
+}

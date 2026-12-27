@@ -1,0 +1,285 @@
+/* A session as a printed card: ink, hairline, a bar of its state colour down the left, the
+   sprite on a little screentone stage. The state is also told by the light's shape and word. */
+.scard {
+  --c: var(--state-idle);
+  --c-rgb: var(--state-idle-rgb);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+  background: var(--bg-2);
+}
+.scard--busy { --c: var(--state-busy); --c-rgb: var(--state-busy-rgb); }
+.scard--idle,
+.scard--detached,
+.scard--starting { --c: var(--state-idle); --c-rgb: var(--state-idle-rgb); }
+.scard--needs { --c: var(--state-waiting); --c-rgb: var(--state-waiting-rgb); }
+.scard--turn { --c: var(--state-turn); --c-rgb: var(--state-turn-rgb); }
+.scard--waiting { --c: var(--state-quiet); --c-rgb: var(--state-quiet-rgb); }
+.scard--dead { --c: var(--state-dead); --c-rgb: var(--state-dead-rgb); }
+.scard--done,
+.scard--lost,
+.scard--stale { --c: var(--state-offline); --c-rgb: var(--state-offline-rgb); }
+/* no signal: the card is what we last knew, not what is */
+.scard--stale {
+  opacity: 0.6;
+}
+.scard--stale .sprite {
+  filter: grayscale(1);
+}
+
+/* The agent says it needs you: the strongest look a live card has, and still print, not an
+   alarm. An amber line all round, a caution stripe along the top edge, the state stencilled in
+   reverse (ink on amber), and what it asked for on a line of its own. */
+.scard--needs {
+  border-color: var(--c);
+}
+.scard--needs::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  left: -4px; /* over the state bar too */
+  height: 5px;
+  background: repeating-linear-gradient(-45deg, var(--c) 0 var(--stripe-w), var(--bg-0) var(--stripe-w) calc(var(--stripe-w) + var(--stripe-gap)));
+}
+.scard--needs .scard__top {
+  margin-top: 3px; /* clear of the stripe */
+}
+.scard--needs .scard__status .light {
+  padding: 3px 8px 3px 6px;
+  background: var(--c);
+  color: var(--on-accent);
+}
+.scard--needs .scard__status .light__dot {
+  background: var(--on-accent);
+}
+/* The agent finished its turn: yours now, no hurry. Its colour on the bar and a thin line of it
+   round the card; nothing blinks. */
+.scard--turn {
+  border-color: rgb(var(--c-rgb) / 0.5);
+  border-left-color: var(--c);
+}
+/* Quiet for a while — "waiting for you?" is only a guess now that agents can say so themselves:
+   the turned-down amber on the bar and the light's outline, nothing more. */
+/* detached from tmux: nothing ended, nothing is live here — the bar is drawn broken, the line of text dimmed */
+.scard--detached {
+  border-left-style: dashed;
+}
+.scard--detached .scard__text {
+  color: var(--text-dim);
+}
+/* ended sessions step back: darker, hatched, sprite and text dimmed */
+.scard--dead,
+.scard--done,
+.scard--lost {
+  background: repeating-linear-gradient(-45deg, transparent 0 8px, rgb(var(--text-rgb) / 0.025) 8px 9px), var(--bg-1);
+}
+:is(.scard--dead, .scard--done, .scard--lost) :is(.scard__name, .scard__text) {
+  color: var(--text-dim);
+}
+/* (their characters are drawn spent already: grey, at rest; no further dimming) */
+.scard--lost .scard__stage {
+  filter: grayscale(1);
+}
+[data-fx='full'] .scard--starting .scard__stage {
+  animation: scard-boot 0.9s steps(2) infinite;
+}
+@keyframes scard-boot {
+  50% { opacity: 0.55; }
+}
+
+/* the place a card will take while the list is still being read (with .skeleton, effects.css) */
+.scard-skeleton {
+  min-height: 13rem;
+  border-left: 4px solid var(--line-bright);
+}
+
+.scard__top {
+  display: flex;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+/* the sprite's little stage: ink, with screentone in the state colour rising from the floor */
+.scard__stage {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border: 1px solid var(--line);
+  background: var(--bg-0);
+}
+.scard__stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  color: rgb(var(--c-rgb) / 0.5);
+  background: var(--screentone);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 75%);
+  mask-image: linear-gradient(to top, #000 0%, transparent 75%);
+}
+.scard__stage .sprite {
+  position: relative;
+}
+.scard__id {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.scard__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.scard__detail {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scard__status .viewers {
+  margin-left: auto;
+}
+/* what the agent said it needs ("Claude needs your permission to use Bash"): the second line,
+   in full for two lines, then cut */
+.scard__said {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--c);
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.scard__name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+/* Kind, then where it runs (agent and folder). The agent's name comes first: it is never cut
+   while a line of its own would hold it — on a narrow card "where" drops under the tags — and
+   the folder, which mostly repeats the name, takes whatever is left of that line. */
+.scard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-micro);
+}
+.scard__where {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+/* the space between name and folder belongs to the folder: when that is left out, the name
+   has the whole line */
+.agent-name + .scard__path .scard__path-text {
+  padding-left: var(--sp-2);
+}
+/* (a size container counts as no width at all when "where" is measured, so only the name
+   decides whether it fits beside the tags) */
+.scard__path {
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--text-dim);
+}
+.scard__path-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a sliver of a path ("~/a…") says nothing: with that little room it is left out */
+@container (max-width: 64px) {
+  .scard__path-text {
+    display: none;
+  }
+}
+
+.scard__marks {
+  font-size: var(--fs-micro);
+}
+
+.scard__line {
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  background: var(--bg-0);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.scard__prompt {
+  flex: none;
+  color: var(--c);
+}
+.scard__text {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scard--needs .scard__text {
+  color: var(--amber);
+}
+
+/* timer left, buttons right; when both do not fit on one line the buttons drop to the next */
+.scard__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.scard__up {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+.scard__up-label {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+.scard__up-value {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.scard__actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+@media (max-width: 359px) {
+  .scard__stage {
+    width: 72px;
+    height: 92px;
+  }
+  .scard__stage .sprite {
+    --sprite-scale: 2 !important;
+  }
+}

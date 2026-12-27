@@ -1,0 +1,159 @@
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--sp-3));
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(560px, calc(100vw - 2 * var(--sp-3)));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  .toasts {
+    bottom: var(--sp-5);
+  }
+}
+/* A phone showing a terminal or an editor on the whole screen: the bottom belongs to the key bar,
+   the message box and the keyboard, and the last rows above them are where an agent draws its
+   question. There the slips sit at the top, under the page's own bar. */
+@media (max-width: 899px) {
+  body:has(.app--one-session) .toasts {
+    top: calc(var(--safe-t) + var(--thead-h) + var(--sp-2));
+    bottom: auto;
+  }
+}
+/* a slip of paper: ink, hairline, a coloured edge at the left. The words are a button — it does
+   what the slip offers ("GO", shown as a block at its end), or without an offer takes the slip
+   away — and the ✕ after it always takes it away. A finger can also push it off sideways. */
+.toast {
+  --c: var(--text);
+  position: relative; /* for the fuse */
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line-bright);
+  border-left: 4px solid var(--c);
+  background: var(--bg-1);
+  box-shadow: 4px 4px 0 rgb(var(--bg-0-rgb) / 0.9);
+  color: var(--text);
+  pointer-events: auto;
+  touch-action: pan-y; /* sideways belongs to the swipe that takes it away */
+}
+.toast__body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 0 0 var(--sp-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* with effects on: printed into place in held steps, a fuse along its lower edge burning down
+   for as long as it stays, and taken off to the side when its time is up or it is tapped */
+[data-fx='full'] .toast {
+  animation: toast-in var(--t-med) var(--twos) both;
+}
+[data-fx='full'] .toast::after {
+  content: '';
+  position: absolute;
+  left: -4px; /* under the coloured edge too */
+  right: -1px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c);
+  transform-origin: left;
+  animation: toast-fuse var(--fuse, 6s) steps(24, end) forwards;
+}
+@keyframes toast-fuse {
+  to { transform: scaleX(0); }
+}
+.toast--leaving {
+  pointer-events: none;
+}
+[data-fx='full'] .toast--leaving {
+  animation: toast-out 160ms steps(3, end) forwards;
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateX(24px); }
+}
+.toast--error {
+  --c: var(--red);
+}
+/* a session wants the person: its state's colour, as on its card */
+.toast--needs {
+  --c: var(--state-waiting);
+  border-color: var(--c);
+}
+.toast--turn {
+  --c: var(--state-turn);
+}
+.toast__tag {
+  flex: none;
+  color: var(--c);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+}
+.toast__light {
+  flex: none;
+  align-self: center;
+}
+.toast__text {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-3) 0;
+  overflow-wrap: anywhere;
+}
+.toast__text:last-child {
+  padding-right: var(--sp-3);
+}
+/* what a tap does: a block in the slip's colour at the end of the words, as tall as the slip */
+.toast__action {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  padding: 0 var(--sp-4);
+  background: var(--c);
+  color: var(--on-accent);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+/* take it away: a finger-sized ✕ at the very end */
+.toast__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line-bright);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .toast__body:hover .toast__action {
+    filter: brightness(1.1);
+  }
+  .toast__close:hover {
+    color: var(--text);
+  }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+}

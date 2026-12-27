@@ -1,0 +1,107 @@
+/* "Nothing here": a dashed frame (a place kept free on the page), a character on a lit spot of
+   screentone, a stencil title. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-4);
+  border: 1px dashed var(--line-bright);
+  background: rgb(var(--bg-1-rgb) / 0.7);
+  text-align: center;
+}
+/* the stage: the floor under the character is printed in dots, fading out to the sides */
+.empty__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--sp-5) var(--sp-1);
+}
+.empty__stage::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 55%;
+  color: rgb(var(--red-rgb) / 0.55);
+  background: var(--screentone);
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
+}
+.empty__stage .sprite {
+  position: relative;
+}
+/* arriving: the character is set down from a little above, in held steps */
+[data-fx='full'] .empty__stage .sprite {
+  animation: empty-drop 420ms steps(4, end) 120ms backwards;
+}
+@keyframes empty-drop {
+  from { opacity: 0; translate: 0 -10px; }
+}
+.empty__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.empty__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.empty__jp {
+  color: var(--red);
+  font-size: var(--fs-micro);
+}
+.empty__line {
+  max-width: 46ch;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.empty__action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+/* A phone held sideways has no height to spare: the character stands beside the words, so
+   what to do about the emptiness (the button) is on screen without scrolling. */
+@media (max-height: 480px) and (max-width: 899px) {
+  .empty {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    text-align: left;
+  }
+  .empty__words {
+    align-items: flex-start;
+  }
+  .empty__title,
+  .empty__action {
+    justify-content: flex-start;
+  }
+  .empty__action {
+    margin-top: 0;
+  }
+}
+
+.empty--slim {
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-3);
+}
+.empty--slim .empty__title {
+  font-size: var(--fs-h3);
+}

@@ -1,0 +1,602 @@
+/* ---------- the cascade: a chain down the page, nearest level first ---------- */
+.cascade {
+  min-width: 0;
+}
+.cascade .section-title {
+  margin-bottom: var(--sp-2);
+}
+.cascade__lead {
+  max-width: 76ch;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-small);
+}
+/* "started with codex: reads AGENTS.md" */
+.cascade__cli {
+  margin-bottom: var(--sp-2);
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+}
+.cascade__cli strong {
+  color: var(--agent);
+  font-weight: 400;
+}
+/* the cascade at a glance: one chip per level, nearest first, an arrow from each source */
+.cascade__trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--sp-2) 0;
+  margin: var(--sp-2) 0 var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+.ctrail {
+  --level-c: var(--text-dim);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ctrail--own {
+  --level-c: var(--agent-color);
+}
+.ctrail--root {
+  --level-c: var(--red);
+}
+.ctrail--global {
+  --level-c: var(--steel);
+}
+.ctrail + .ctrail::before {
+  content: '←';
+  padding: 0 var(--sp-2);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+/* the MCP servers: beside the cascade, not a step of it */
+.ctrail--mcp {
+  --level-c: var(--steel);
+}
+.ctrail + .ctrail--mcp::before {
+  content: '+';
+}
+.ctrail__link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 4px solid var(--level-c);
+  background: var(--bg-2);
+  color: var(--text);
+  text-align: left;
+}
+button.ctrail__link {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ctrail__name {
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ctrail__sum {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1.3;
+}
+.ctrail--thin .ctrail__link {
+  border-style: dashed;
+  border-left-width: 1px;
+  background: none;
+  color: var(--text-faint);
+}
+@media (hover: hover) {
+  button.ctrail__link:hover {
+    border-color: var(--text-dim);
+    border-left-color: var(--level-c);
+  }
+}
+
+.cascade__chain {
+  --rail: 28px; /* the gutter the chain's line runs in */
+  --node: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 479px) {
+  .cascade__chain {
+    --rail: 18px;
+    --node: 10px;
+    gap: var(--sp-3);
+  }
+}
+.cascade__step {
+  position: relative;
+  min-width: 0;
+  padding-left: var(--rail);
+}
+/* the line: from this step's node down to the next step's */
+.cascade__step::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: calc(-1 * var(--sp-4) - 22px);
+  left: calc(var(--node) / 2 - 1px);
+  width: 2px;
+  background: var(--line-bright);
+}
+.cascade__step:last-child::before {
+  content: none;
+}
+/* the node: a printed square on the line; filled for what the agent owns, red for the root */
+.cascade__node {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  width: var(--node);
+  height: var(--node);
+  border: 2px solid var(--text-dim);
+  background: var(--bg-0);
+}
+.cascade__step--own .cascade__node {
+  border-color: var(--agent-color);
+  background: var(--agent-color);
+}
+.cascade__step--root .cascade__node {
+  border-color: var(--red);
+  background: var(--red);
+}
+.cascade__step--global .cascade__node {
+  border-color: var(--steel);
+  transform: rotate(45deg);
+}
+.cascade__step--thin .cascade__node {
+  top: 17px;
+  border-color: var(--line-bright);
+  border-style: dashed;
+}
+
+/* a folder that adds nothing: one thin line in the chain */
+.cascade__thin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px dashed var(--line-bright);
+  background: none;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cascade__thin-name {
+  color: var(--text-dim);
+}
+.cascade__thin-add {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+@media (hover: hover) {
+  .cascade__thin:hover {
+    border-color: var(--text-dim);
+    color: var(--text-dim);
+  }
+}
+
+/* the CLIs' global places: the chain ends in three cards side by side */
+.cascade__globals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-3);
+  min-height: var(--tap);
+  padding-top: 10px;
+  font-size: var(--fs-small);
+}
+.cascade__globals-title {
+  color: var(--steel);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.cascade__globals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+.cascade__global {
+  min-width: 0;
+}
+
+/* ---------- one level: a card ---------- */
+.clevel {
+  --level-c: var(--text-dim);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--level-c);
+  background: var(--bg-2);
+}
+.clevel--own {
+  --level-c: var(--agent-color);
+}
+.clevel--root {
+  --level-c: var(--red);
+}
+.clevel--global {
+  --level-c: var(--agent, var(--steel));
+}
+.clevel.is-muted {
+  --level-c: var(--line-bright);
+}
+.clevel.is-muted .clevel__head,
+.clevel.is-muted .clevel__body {
+  opacity: 0.62;
+}
+.clevel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+/* "THIS AGENT", "ROOT", "FOLDER ABOVE", "GLOBAL": stencilled in the level's colour */
+.clevel__role {
+  color: var(--level-c);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  white-space: nowrap;
+}
+.clevel--own .clevel__role,
+.clevel--root .clevel__role {
+  padding: 1px 7px;
+  background: var(--level-c);
+  color: var(--on-accent);
+}
+.clevel__name {
+  min-width: 0;
+  font-size: var(--fs-h3);
+  overflow-wrap: anywhere;
+}
+.clevel__remark {
+  color: var(--level-c);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.clevel__path {
+  flex: 1 1 auto;
+}
+.clevel__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: calc(-1 * var(--sp-2)) 0;
+  padding: 0 var(--sp-1);
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.clevel__open:hover {
+  color: var(--text);
+}
+
+/* instructions | skills side by side where there is room; the knowledge base under both */
+.clevel__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4) var(--sp-5);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+@media (min-width: 1100px) {
+  .cascade__step:not(.cascade__step--global) .clevel__body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .cascade__step:not(.cascade__step--global) .clevel__part--kb {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 479px) {
+  .clevel__head,
+  .clevel__body {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+}
+.clevel__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.clevel__part-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.clevel__part-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.clevel__count {
+  color: var(--pink);
+}
+.clevel__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clevel__none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-3);
+  font-size: var(--fs-small);
+}
+/* a quiet action: words, not a button block — but still a full-size target */
+.clevel__quiet {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.clevel__quiet:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.clevel__quiet--alt {
+  color: var(--text-faint);
+}
+@media (hover: hover) {
+  .clevel__quiet:not(:disabled):hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--red);
+    text-underline-offset: 3px;
+  }
+}
+.clevel__readonly {
+  color: var(--amber);
+  font-size: var(--fs-small);
+}
+/* a warning in a few stencilled words: "not read by codex", "broken link" */
+.clevel__warn {
+  padding: 1px 7px;
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* a name that is a link to nothing: struck out of the running, in the warning tone */
+.cdoc--broken .cdoc__names {
+  min-height: var(--tap);
+  color: var(--amber);
+  overflow-wrap: anywhere;
+}
+
+/* ---- an instructions document ---- */
+.cdoc,
+.cskill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line);
+}
+.cdoc:first-child,
+.cskill:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.cdoc__text,
+.cskill__text {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.cdoc__names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.cdoc__name-wrap {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+}
+.cdoc__sep {
+  color: var(--text-faint);
+}
+/* each name opens the editor through that name: a full-height target, however short the word */
+.cdoc__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--text);
+  text-decoration: none;
+}
+span.cdoc__name {
+  min-height: 0;
+}
+/* a name that is a link to the file: rose, with its arrow */
+.cdoc__name.is-link {
+  color: var(--rose);
+}
+a.cdoc__name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+}
+.cdoc__facts,
+.cskill__facts {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+.cdoc__where {
+  color: var(--rose);
+}
+.cdoc__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+/* a peek at the text: the first lines, set like a proof that fades out */
+.cdoc__peek {
+  flex: 1 1 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--sp-3);
+  border-left: 3px solid var(--line-bright);
+  background: var(--bg-0);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+p.cdoc__peek {
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+}
+.cdoc__peek--error {
+  color: var(--red);
+}
+.cdoc__peek-more {
+  color: var(--text-faint);
+}
+
+/* ---- a skill ---- */
+.cskill__name {
+  color: var(--pink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.cskill__desc {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.cskill__desc--none {
+  color: var(--text-faint);
+}
+.cskill__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.cskill__actions a.btn,
+.cdoc a.btn {
+  text-decoration: none;
+}
+
+/* ---- the knowledge base: one line that opens the Archive ---- */
+.clevel__kb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 3px solid var(--steel);
+  background: var(--bg-1);
+  color: var(--text);
+  text-decoration: none;
+}
+.clevel__kb-path {
+  overflow-wrap: anywhere;
+}
+.clevel__kb-docs {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.clevel__kb-go {
+  margin-left: auto;
+  color: var(--steel);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .clevel__kb:hover {
+    border-color: var(--text-dim);
+    border-left-color: var(--steel);
+  }
+}

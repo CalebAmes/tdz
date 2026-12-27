@@ -1,0 +1,77 @@
+/* The night sky box (NightSky.tsx). Whoever places it sets its size; the horizon is at 1/1.3
+   (77%) of its height, and everything here is laid out in fractions of that. */
+.sky {
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--city-sky);
+}
+/* the glow over the city, set in screentone like a printed sky */
+.sky::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35%;
+  height: 46%;
+  color: rgb(var(--red-rgb) / 0.6);
+  background: var(--screentone);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 90%);
+  mask-image: linear-gradient(to bottom, transparent, #000 90%);
+  opacity: 0.28;
+}
+/* under the street-level band the city gives way to plain ink */
+.sky::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 23%;
+  background: linear-gradient(to bottom, transparent, var(--bg-0));
+}
+
+/* A big low moon behind the skyline: flat paper colour, shaded in screentone, its red plate
+   printed a little off (the hard offset shadow). Sized by the box's height. */
+.sky__moon {
+  position: absolute;
+  right: 16%;
+  top: 23%;
+  height: min(43%, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--city-moon);
+  box-shadow: 5px 3px 0 rgb(var(--red-rgb) / 0.55);
+  overflow: hidden;
+}
+.sky__moon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgb(var(--city-moon-shade-rgb) / 0.9) 1.1px, transparent 1.6px) 0 0 / 4px 4px;
+  -webkit-mask-image: radial-gradient(circle at 72% 28%, transparent 48%, #000 88%);
+  mask-image: radial-gradient(circle at 72% 28%, transparent 48%, #000 88%);
+}
+@media (max-width: 899px) {
+  .sky__moon {
+    right: 8%;
+    top: 32%;
+    height: min(35%, 170px);
+  }
+}
+
+/* a wet night: the moon is a blur behind the cloud, the glow over the city spreads */
+.sky--rain .sky__moon {
+  opacity: 0.35;
+}
+.sky--rain::before {
+  top: 20%;
+  height: 61%;
+  opacity: 0.36;
+}
+
+.sky__city {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

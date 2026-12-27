@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fake agent launcher: fake-agent --flavor claude|codex|opencode [args of the real CLI]
+# Finds its own folder (following symlinks) so it works from any directory.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname -- "$self")/$target ;;
+  esac
+done
+here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P)
+# FAKE_AGENT_NODE: TDZ passes the Node it runs on, because inside a session "node" on PATH may be an older one.
+exec "${FAKE_AGENT_NODE:-node}" "$here/../src/main.ts" "$@"

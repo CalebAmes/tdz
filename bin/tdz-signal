@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+// tdz-signal — tells TDZ that the agent in this session needs the person.
+//
+//   tdz-signal needs-input [message]     asking something / wants permission
+//   tdz-signal turn-done [message]       finished its turn, waiting for the next prompt
+//   tdz-signal clear                     never mind
+//
+// TDZ puts TDZ_URL, TDZ_SESSION_ID and TDZ_SIGNAL_TOKEN into every session's environment, and
+// TDZ_SIGNAL (the path of a small program that runs this file), so an agent or a script can call
+// it by hand:  "$TDZ_SIGNAL" needs-input "waiting for review". The CLIs' hooks call it too (TDZ
+// passes them at launch, see server/src/signals/inject.ts), and hand over their own payload:
+//   claude  a JSON object on stdin   { "hook_event_name": "Notification" | "Stop", "message": … }
+//   codex   a JSON object as the last argument   { "type": "agent-turn-complete", "last-assistant-message": … }
+// The payload supplies the message, and the kind when none is named on the command line.
+//
+// A hook must never disturb the agent it runs in: this always exits 0, within about two seconds,
+// and prints nothing — set TDZ_SIGNAL_DEBUG=1 to see what it does (on stderr).
+//
+// No dependencies. This file has no extension: the repository's package.json ("type": "module")
+// makes Node read it as an ES module.
+import http from "node:http";
+import https from "node:https";
+
+const KINDS = ["needs-input", "turn-done", "clear"];
+/** The whole run — reading the payload and the request — ends within this. */
+const DEADLINE_MS = 2000;
+/** How long to wait for a payload on stdin that may never come (a pipe nobody writes to). */
+const STDIN_WAIT_MS = 300;
+const STDIN_MAX_BYTES = 1024 * 1024;
+const MESSAGE_MAX = 200;
+
+const USAGE = `usage: tdz-signal <needs-input|turn-done|clear> [message]
+Tells TDZ that this session's agent needs you (or is done, or that it no longer does).
+Reads TDZ_URL, TDZ_SESSION_ID and TDZ_SIGNAL_TOKEN from the environment of the TDZ session.`;
+
+const debug = process.env.TDZ_SIGNAL_DEBUG ? (text) => process.stderr.write(`tdz-signal: ${text}\n`) : () => {};
+
+function jsonObject(text) {
+  if (typeof text !== "string" || !text.trimStart().startsWith("{")) return null;
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whatever arrives on stdin soon, as text. Resolves "" for a terminal, and for a pipe that stays silent. */
+function readStdin() {
+  return new Promise((resolve) => {
+    const stdin = process.stdin;
+    if (stdin.isTTY) return resolve("");
+    const chunks = [];
+    let bytes = 0;
+    const finish = () => {
+      clearTimeout(timer);
+      stdin.removeAllListeners();
+      stdin.pause();
+      stdin.unref?.();
+      resolve(Buffer.concat(chunks).toString("utf8"));
+    };
+    let timer = setTimeout(finish, STDIN_WAIT_MS);
+    stdin.on("data", (chunk) => {
+      bytes += chunk.length;
+      if (bytes > STDIN_MAX_BYTES) return finish();
+      chunks.push(chunk);
+      // Something is being sent: give it until it ends, within reason.
+      clearTimeout(timer);
+      timer = setTimeout(finish, STDIN_WAIT_MS);
+    });
+    stdin.on("end", finish);
+    stdin.on("error", finish);
+  });
+}
+
+/** One line of at most MESSAGE_MAX characters. */
+function shorten(text) {
+  if (typeof text !== "string") return "";
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > MESSAGE_MAX ? line.slice(0, MESSAGE_MAX - 1) + "…" : line;
+}
+
+/**
+ * What a CLI's own payload says. Claude Code's Notification hook fires both for "needs your
+ * permission" and, after a minute without input, for "Claude is waiting for your input" — the
+ * second is a turn that is done, not a question.
+ */
+function fromPayload(payload) {
+  if (!payload) return { kind: null, message: "", idle: false };
+  if (payload.hook_event_name === "Notification") {
+    const message = shorten(payload.message);
+    const idle = payload.notification_type === "idle_prompt" || /waiting for your input/i.test(message);
+    return { kind: idle ? "turn-done" : "needs-input", message: idle ? "" : message, idle };
+  }
+  if (payload.hook_event_name === "Stop") return { kind: "turn-done", message: "", idle: false };
+  if (payload.type === "agent-turn-complete") return { kind: "turn-done", message: shorten(payload["last-assistant-message"]), idle: false };
+  return { kind: null, message: "", idle: false };
+}
+
+function post(url, body) {
+  return new Promise((resolve) => {
+    let target;
+    try {
+      target = new URL("/api/signal", url);
+    } catch {
+      return resolve("TDZ_URL is not a URL");
+    }
+    const text = JSON.stringify(body);
+    const request = (target.protocol === "https:" ? https : http).request(
+      target,
+      { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text), "X-TDZ": "1" } },
+      (response) => {
+        response.resume();
+        response.on("end", () => resolve(`answered ${response.statusCode}`));
+      },
+    );
+    request.on("error", (err) => resolve(`not delivered: ${err.message}`));
+    request.end(text);
+  });
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args[0] === "--help" || args[0] === "-h" || (args.length === 0 && process.stdin.isTTY)) {
+    process.stdout.write(USAGE + "\n");
+    return;
+  }
+  // codex appends its payload as the last argument; claude sends one on stdin.
+  const argvPayload = args.length > 0 ? jsonObject(args.at(-1)) : null;
+  if (argvPayload) args.pop();
+  const given = KINDS.includes(args[0]) ? args.shift() : null;
+  const said = fromPayload(argvPayload ?? jsonObject(await readStdin()));
+
+  // The kind named on the command line stands, except that an idle reminder is never a question.
+  const kind = said.idle && given !== "clear" ? "turn-done" : (given ?? said.kind);
+  if (!kind) return debug("nothing to signal: no kind given and none in the payload");
+  const message = kind === "clear" ? "" : shorten(args.join(" ")) || said.message;
+
+  const { TDZ_URL: url, TDZ_SESSION_ID: sessionId, TDZ_SIGNAL_TOKEN: token } = process.env;
+  if (!url || !sessionId || !token) return debug("not inside a TDZ session (TDZ_URL, TDZ_SESSION_ID or TDZ_SIGNAL_TOKEN is missing)");
+  debug(`${kind}${message ? ` "${message}"` : ""} → ${url}`);
+  debug(await post(url, { sessionId, token, kind, message }));
+}
+
+// Whatever happens — a server that does not answer, a bug here — the caller sees a quick, quiet success.
+setTimeout(() => {
+  debug("gave up after 2 s");
+  process.exit(0);
+}, DEADLINE_MS).unref();
+main()
+  .catch((err) => debug(`failed: ${err?.message ?? err}`))
+  .finally(() => process.exit(0));

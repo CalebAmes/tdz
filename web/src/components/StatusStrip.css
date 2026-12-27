@@ -1,0 +1,144 @@
+.strip {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bars);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: calc(var(--topbar-h) + var(--safe-t));
+  padding: var(--safe-t) calc(var(--sp-2) + var(--safe-r)) 0 calc(var(--sp-3) + var(--safe-l));
+  border-bottom: 1px solid var(--line-bright);
+  background: var(--bg-1); /* opaque: nothing scrolled under it shows through */
+}
+/* no signal: a red caution rule under the bar */
+.strip--offline {
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, var(--red) 0 3px, transparent 3px 7px) 4;
+}
+[data-fx='full'] .strip__nosignal .light__label {
+  animation: nosignal 2.4s steps(1) infinite;
+}
+@keyframes nosignal {
+  50% { opacity: 0.35; }
+}
+
+.strip__logo {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  /* make the tap area a full target without making the bar taller */
+  display: flex;
+  align-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+.strip__facts {
+  display: none;
+  margin: 0;
+  gap: var(--sp-5);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.strip__facts div {
+  display: flex;
+  gap: var(--sp-2);
+}
+.strip__facts dt {
+  color: var(--text-faint);
+}
+.strip__facts dd {
+  margin: 0;
+  color: var(--text-dim);
+}
+.strip__spacer {
+  flex: 1;
+}
+.strip__clock {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* effects on/off: a 44px target, drawn as a small printed label; ON is printed solid red */
+.strip__fx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 64px;
+  height: var(--tap);
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.strip__fx-state {
+  min-width: 3.6ch;
+  padding: 3px 5px;
+  border: 1px solid currentColor;
+  text-align: center;
+}
+.strip__fx[aria-pressed='true'] .strip__fx-state {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-accent);
+}
+.strip__fx:active .strip__fx-state {
+  background: var(--bg-3);
+  color: var(--text);
+}
+
+/* very narrow phones: the clock goes (the phone shows the time anyway), so the switch keeps
+   its FX label and never reads as a lone "ON" */
+@media (max-width: 359px) {
+  .strip {
+    gap: var(--sp-2);
+  }
+  .strip__clock {
+    display: none;
+  }
+  .strip__logo {
+    font-size: 1.5rem;
+  }
+  .strip .light {
+    letter-spacing: 0.08em;
+  }
+}
+
+/* Phone held sideways: two bars that stay would leave a list one row. The top one scrolls
+   away with the page (it is back at the top of it) and the tab bar stays — unless there is no
+   signal: that must not scroll out of sight. */
+@media (max-height: 480px) and (max-width: 899px) {
+  .strip:not(.strip--offline) {
+    position: static;
+  }
+}
+
+/* ---------- desktop: thin strip; the sidebar already has the logo ---------- */
+@media (min-width: 900px) {
+  .strip {
+    min-height: var(--strip-h);
+    padding: 0 var(--sp-3) 0 var(--sp-6);
+    gap: var(--sp-5);
+    border-bottom-color: var(--line);
+  }
+  .strip__logo {
+    display: none;
+  }
+  .strip__facts {
+    display: flex;
+  }
+  .strip__fx {
+    height: var(--strip-h);
+  }
+}

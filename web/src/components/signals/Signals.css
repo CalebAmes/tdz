@@ -1,0 +1,213 @@
+/* SIGNALS and AGENT HOOKS on the System page. The switches are the app's Toggle; this file is the
+   furniture between them: small heads, the fixed opencode line, this device's push row, the
+   iPhone steps and the list of subscribed devices. */
+.sig__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.sig__head::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.sig .sys__lead {
+  max-width: 76ch;
+  margin-bottom: 0;
+}
+.sig .sys__note {
+  margin-top: var(--sp-1);
+}
+.sig__group {
+  display: flex;
+  flex-direction: column;
+}
+/* a CLI's name inside a label, in its own colour */
+.sig__cli {
+  color: var(--agent);
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+/* a line that looks like a switch's words but has no switch: it starts where their words do */
+.sig__fixed {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: var(--sp-2) 0 var(--sp-2) calc(52px + var(--sp-3));
+}
+.sig__fixed-label,
+.sig__label {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sig__fixed-hint,
+.sig__hint {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+@media (max-width: 479px) {
+  .sig__fixed {
+    padding-left: 0;
+  }
+}
+.sig__problem,
+.sig__note {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--c, var(--amber));
+  background: var(--bg-1);
+  color: var(--text);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.sig__note--ok {
+  --c: var(--jade);
+}
+.sig__note--error,
+.sig__problem {
+  --c: var(--red);
+}
+
+/* ---- push: this device ---- */
+.sig__push {
+  display: flex;
+  flex-direction: column;
+}
+.sig__here-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--tap);
+  padding: var(--sp-2) 0;
+}
+.sig__here-text {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sig__on {
+  --accent: var(--jade);
+}
+.sig__obstacle,
+.sig__steps {
+  max-width: 76ch;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 3px solid var(--amber);
+  background: var(--bg-1);
+  font-size: var(--fs-small);
+}
+.sig__steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+/* numbered like a form: a printed figure in a box, ticked when the step is already done */
+.sig__steps li {
+  position: relative;
+  min-height: 24px;
+  padding-left: 34px;
+  counter-increment: step;
+}
+.sig__steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+.sig__steps li.is-done::before {
+  content: '✓';
+  border-color: var(--jade);
+  color: var(--jade);
+}
+.sig__steps strong {
+  color: var(--text-bright);
+}
+
+/* ---- push: the devices the server sends to ---- */
+.sig__none {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.sig__skeleton {
+  height: 56px;
+}
+.sig__devices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sig__device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line);
+}
+.sig__device:first-child {
+  border-top: 0;
+}
+.sig__device-text {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sig__device-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sig__here {
+  --accent: var(--jade);
+}
+.sig__device-facts {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+.sig__device-error {
+  color: var(--amber);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.sig__device-actions {
+  flex: none;
+  display: flex;
+  gap: var(--sp-2);
+  margin-left: auto;
+}

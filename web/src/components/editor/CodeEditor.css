@@ -1,0 +1,17 @@
+/* the box CodeMirror lives in: it fills whatever it is given and scrolls inside */
+.cmhost {
+  --editor-font-size: 14px;
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg-0);
+}
+.cmhost .cm-editor {
+  height: 100%;
+}
+/* phones: 16px, or iOS zooms the page when the editor gets the focus */
+@media (max-width: 899px) {
+  .cmhost {
+    --editor-font-size: 16px;
+  }
+}

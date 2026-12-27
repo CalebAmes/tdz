@@ -1,0 +1,50 @@
+.sys__note {
+  margin-top: var(--sp-3);
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+.sys__lead {
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-small);
+}
+
+/* a setting with a few fixed choices: the words on the left, the choices as small buttons */
+.sys__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--tap);
+  /* its words start where the switches' words do: past a switch's track (Toggle.css) and gap */
+  padding: var(--sp-2) 0 var(--sp-2) calc(52px + var(--sp-3));
+}
+@media (max-width: 479px) {
+  .sys__choice {
+    padding-left: 0;
+  }
+}
+.sys__choice-text {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sys__choice-label {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.sys__choice-hint {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.sys__choice-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}

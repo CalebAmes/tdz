@@ -1,0 +1,299 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* what is scrolled to (a focused control, a heading linked to) stops below the bar that stays at the top */
+  scroll-padding-top: calc(var(--topbar-h) + var(--safe-t) + var(--sp-2));
+  background: var(--bg-0);
+  color: var(--text);
+  color-scheme: dark;
+  font-synthesis: none; /* the display and Japanese faces have one weight: never fake a bold */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--line-bright) var(--bg-0);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  background: var(--bg-0); /* the sky and the city are drawn by Background.tsx */
+  overflow-x: hidden;
+}
+strong,
+b {
+  font-weight: 600;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+h1 {
+  font-size: var(--fs-h1);
+}
+h2 {
+  font-size: var(--fs-h2);
+}
+h3 {
+  font-size: var(--fs-h3);
+}
+
+a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-variant-ligatures: none; /* show what was typed: no => or !== ligatures */
+}
+
+.jp {
+  font-family: var(--font-jp);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.dim {
+  color: var(--text-dim);
+}
+
+/* Keyboard focus: a paper-coloured ring a hair off the control, the same everywhere. With
+   effects on it registers onto the control in two steps, red plate first (effects.css). */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* things that fill their box to the edge (rows, tiles, tabs) draw the ring inside it */
+:is(a, button):focus-visible:where(.nav__link, .slist__item, .profile, .menu__item, .toast__body, .toast__close) {
+  outline-offset: -3px;
+}
+
+::selection {
+  background: rgb(var(--red-rgb) / 0.4);
+  color: var(--text);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- app frame ---------- */
+.app {
+  position: relative;
+  min-height: 100dvh;
+}
+
+.app__main {
+  position: relative;
+  z-index: var(--z-content);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  /* phone: leave room for the bottom tab bar */
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b));
+}
+
+.app__content {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--sp-4) calc(var(--sp-3) + var(--safe-r)) var(--sp-6) calc(var(--sp-3) + var(--safe-l));
+}
+
+@media (min-width: 480px) {
+  .app__content {
+    padding-left: calc(var(--sp-4) + var(--safe-l));
+    padding-right: calc(var(--sp-4) + var(--safe-r));
+  }
+}
+
+/* phone held sideways: the top bar scrolls away (StatusStrip.css), and the page starts closer to it */
+@media (max-height: 480px) and (max-width: 899px) {
+  html {
+    scroll-padding-top: var(--sp-2);
+  }
+  .app__content {
+    padding-top: var(--sp-2);
+  }
+}
+
+@media (min-width: 900px) {
+  html {
+    scroll-padding-top: calc(var(--strip-h) + var(--sp-2));
+  }
+  .app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+  .app__main {
+    padding-bottom: 0;
+  }
+  .app__content {
+    padding: var(--sp-5) var(--sp-6) var(--sp-7);
+  }
+}
+
+/* ---------- the Sessions page ---------- */
+/* Desktop: list and terminal fill the window under the status strip; nothing scrolls but them.
+   The column gets a fixed height (not just a minimum), so the content area is what is left
+   under the strip and can never be stretched by a long session list: the terminal's size, and
+   with it the agent's screen, must come from the window alone. */
+@media (min-width: 900px) {
+  .app--fill .app__main {
+    height: 100dvh;
+    min-height: 0;
+  }
+  .app--fill .app__content {
+    min-height: 0;
+    max-width: none;
+    padding: var(--sp-4);
+    overflow: hidden;
+  }
+  .app--fill .page {
+    height: 100%;
+    min-height: 0;
+  }
+}
+/* Phone, one session open (or a file in the editor, or a document being read): the view is the
+   whole screen, so the bars go. (effects.css also drops the page-in animation there.) */
+@media (max-width: 899px) {
+  .app--one-session .nav,
+  .app--one-session .strip {
+    display: none;
+  }
+  .app--one-session .app__main {
+    padding-bottom: 0;
+    z-index: var(--z-bars);
+  }
+  .app--one-session .app__content {
+    padding: 0;
+  }
+}
+
+/* ---------- page furniture shared by all routes ---------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* A page title set like a film's title card: the word, a red katakana line, a catalogue number. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: var(--hairline);
+}
+.page-head h1 {
+  font-size: var(--fs-h1);
+}
+.page-head__jp {
+  color: var(--red);
+  font-family: var(--font-jp-display);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+/* printed on a little ink label, so it stays legible wherever the moon or a window falls */
+.page-head__no {
+  margin-left: auto;
+  padding: 1px 6px;
+  background: var(--bg-0);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+}
+
+/* "■ SESSIONS セッション ——————" : a red block, the label, the katakana, a rule to the edge */
+.section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  white-space: nowrap;
+  gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.section-title::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--red);
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--line-bright);
+}
+.section-title .jp {
+  color: var(--red);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+}
+
+/* a small printed label */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tag--amber {
+  --accent: var(--amber);
+}
+.tag--dim {
+  border-color: var(--line-bright);
+  color: var(--text-dim);
+}

@@ -1,0 +1,213 @@
+/* ---------- /archive/<source>: the documents, and the open one ---------- */
+.kbsrc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* the knowledge base: name, owner, folder; search and NEW; the tree */
+.kbsrc__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.kbsrc__head {
+  --kb-color: var(--red);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  border-left: 6px solid var(--kb-color);
+}
+.kbsrc__head--standalone {
+  --kb-color: var(--steel);
+}
+.kbsrc__head--agent {
+  --kb-color: var(--line-bright); /* until the agent's own colour is known */
+}
+/* back to the Archive on the left, NEW DOCUMENT on the right */
+.kbsrc__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+}
+.kbsrc__crumb {
+  display: flex;
+  align-items: center;
+  align-self: stretch; /* as tall as the row: a finger's target */
+  padding-right: var(--sp-3);
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.kbsrc__crumb:hover {
+  color: var(--text);
+}
+.kbsrc__title {
+  font-size: var(--fs-h1);
+  overflow-wrap: anywhere;
+}
+.kbsrc__whose {
+  display: flex;
+  min-height: 20px;
+}
+.kbsrc__path {
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.kbsrc__tools {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.kbsrc__list {
+  min-height: 0;
+}
+.kbsrc__list .kbhits {
+  border: 0;
+  background: none;
+}
+.kbsrc__note {
+  padding: var(--sp-4);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.kbsrc__lost .kbsrc__crumb {
+  align-self: flex-start;
+  min-height: var(--tap);
+}
+.kbsrc__lost {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+  max-width: 640px;
+}
+/* inside the list the frame is the list's own */
+.kbsrc__blank,
+.kbcover__blank {
+  border: 0;
+  background: none;
+}
+/* what is not there yet: the knowledge base itself, and lines of its list */
+.kbsrc__ghost {
+  height: 160px;
+}
+.kbsrc__ghosts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+.kbsrc__ghosts .skeleton:nth-child(1) {
+  width: 70%;
+}
+.kbsrc__ghosts .skeleton:nth-child(2) {
+  width: 85%;
+}
+.kbsrc__ghosts .skeleton:nth-child(3) {
+  width: 55%;
+}
+
+/* desktop: the list stays in view on the left while the document scrolls with the page */
+@media (min-width: 900px) {
+  .kbsrc {
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-5);
+  }
+  .kbsrc__side {
+    position: sticky;
+    top: calc(var(--strip-h) + var(--sp-5));
+    max-height: calc(100dvh - var(--strip-h) - 2 * var(--sp-5));
+  }
+  .kbsrc__list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .kbsrc__title {
+    font-size: 1.75rem;
+  }
+}
+@media (min-width: 1500px) {
+  .kbsrc {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+}
+
+/* ---------- the cover: nothing open, no front page ---------- */
+.kbcover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-5) var(--sp-6) var(--sp-6);
+  border: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.kbcover__no {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kbcover h2 {
+  font-size: var(--fs-h1);
+}
+.kbcover__list {
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.kbcover__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+.kbcover__row .kbicon {
+  grid-row: span 2;
+  color: var(--text-faint);
+}
+.kbcover__title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kbcover__when {
+  grid-row: span 2;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.kbcover__path {
+  grid-column: 2;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .kbcover__row:hover {
+    background: rgb(var(--text-rgb) / 0.04);
+  }
+}

@@ -1,0 +1,447 @@
+/* ---------- hero: a title card, a framed window onto the city ---------- */
+.hero {
+  position: relative;
+  isolation: isolate; /* the city sits at the bottom of the card's own stack */
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 250px;
+  padding: var(--sp-5) var(--sp-5) calc(var(--sp-4) + 6px);
+  border: 1px solid rgb(var(--text-rgb) / 0.12);
+}
+/* the city fills the card; its horizon sits near the card's lower edge (the box is 1.3 times
+   the horizon, so 112% of the card puts the horizon at 86%) */
+.hero__city {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 112%;
+}
+/* an ink wash behind the type, so it reads over lit windows; the right side stays open */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgb(var(--bg-0-rgb) / 0.82), rgb(var(--bg-0-rgb) / 0.45) 50%, transparent 75%);
+  pointer-events: none;
+}
+/* narrow screens: the type spans most of the width, so the wash rises from the bottom instead */
+@media (max-width: 699px) {
+  .hero:not(.hero--compact)::before {
+    background: linear-gradient(to top, rgb(var(--bg-0-rgb) / 0.85) 20%, rgb(var(--bg-0-rgb) / 0.35) 60%, transparent);
+  }
+}
+.hero__text {
+  position: relative;
+  min-width: 0;
+}
+.hero__no {
+  margin-bottom: var(--sp-2);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hero__no-sep {
+  color: var(--red);
+}
+.hero__mark {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.hero__title {
+  color: var(--text);
+  font-size: var(--fs-hero);
+  letter-spacing: 0.01em;
+  line-height: 0.86;
+  --plate-offset: 4px;
+}
+.hero__kicker {
+  display: flex;
+  flex-direction: row-reverse; /* first column on the right, as vertical Japanese is read */
+  gap: 0.3em;
+  margin: 0.1em 0 0;
+  color: var(--red);
+  font-family: var(--font-jp-display);
+  font-size: max(11px, calc(var(--fs-hero) * 0.105));
+  line-height: 1;
+  white-space: nowrap;
+}
+.hero__kicker span {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.04em;
+}
+.hero__sub {
+  margin-top: var(--sp-2);
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: clamp(0.8125rem, 3.2vw, 1.0625rem);
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hero__tag {
+  margin-top: var(--sp-3);
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+}
+.hero__tag::before {
+  content: '> ';
+  color: var(--red);
+}
+
+/* Zoneko on a rooftop ledge, a mast with a warning light beside it */
+.hero__mascot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
+[data-fx='full'] .hero__sprite {
+  animation: hero-float 2.4s steps(3) infinite alternate;
+}
+@keyframes hero-float {
+  to { translate: 0 -4px; }
+}
+.hero__roof {
+  position: relative;
+  width: calc(100% + 48px);
+  height: 10px;
+  border-top: 2px solid var(--line-bright);
+  background: var(--bg-0);
+}
+.hero__roof::before {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: 100%;
+  width: 2px;
+  height: 34px;
+  background: var(--line-bright);
+}
+.hero__roof::after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  bottom: calc(100% + 34px);
+  width: 4px;
+  height: 4px;
+  background: var(--city-beacon);
+}
+[data-fx='full'] .hero__roof::after {
+  animation: blink 1.9s steps(1) infinite;
+}
+.hero__plate {
+  margin-top: var(--sp-2);
+  padding: 1px 8px;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-0);
+  color: var(--text-dim);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hero__plate .jp {
+  margin-left: var(--sp-1);
+  color: var(--red);
+  letter-spacing: 0.04em;
+}
+.hero__rule {
+  --stripe: var(--crimson);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+}
+
+@media (max-width: 479px) {
+  .hero {
+    min-height: 210px;
+    padding: var(--sp-4) var(--sp-3) calc(var(--sp-3) + 6px);
+    gap: var(--sp-2);
+  }
+  .hero__title {
+    --plate-offset: 3px;
+  }
+  .hero__tag {
+    font-size: 0.75rem;
+  }
+  .hero__sprite {
+    --sprite-scale: 3 !important;
+  }
+  .hero__plate {
+    display: none;
+  }
+  .hero__roof {
+    width: calc(100% + 16px);
+  }
+}
+/* phone held sideways: keep the hero from filling the whole screen */
+@media (max-height: 480px) and (max-width: 899px) {
+  .hero {
+    min-height: 150px;
+  }
+  .hero__title {
+    font-size: 4.5rem;
+  }
+  .hero__kicker {
+    font-size: 11px;
+  }
+  .hero__sprite {
+    --sprite-scale: 3 !important;
+  }
+}
+@media (min-width: 900px) {
+  .hero {
+    min-height: 300px;
+    padding: var(--sp-6) var(--sp-6) calc(var(--sp-5) + 6px);
+  }
+  .hero__sprite {
+    --sprite-scale: 6 !important;
+  }
+}
+
+/* Nothing running yet: the card becomes a tall window onto the city, the wordmark in the sky,
+   the invitation and Zoneko standing in the skyline. The buildings stay low, so the city reads
+   as far away. */
+.hero--empty {
+  --city-rise: 0.62;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'text .'
+    'call mascot';
+  align-items: end;
+  min-height: var(--hero-empty-h);
+}
+.hero--empty .hero__text {
+  grid-area: text;
+  align-self: start;
+}
+.hero--empty .hero__mascot {
+  grid-area: mascot;
+}
+/* the big low moon of the empty card: smaller than the window would allow, and set low, so
+   the buildings cut into it and the type never sits on it */
+.hero--empty .sky__moon {
+  top: 30%;
+  height: min(31%, 240px);
+}
+@media (max-width: 699px) {
+  .hero--empty .sky__moon {
+    top: 40%;
+    height: min(23%, 150px);
+  }
+}
+.hero__call {
+  grid-area: call;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  max-width: 44ch;
+}
+.hero__call-title {
+  font-size: clamp(2rem, 7vw, 3rem);
+  line-height: 0.95;
+}
+.hero__call-text {
+  color: var(--text-dim);
+}
+@media (max-width: 699px) {
+  /* the city keeps its lights: only the invitation gets an ink wash behind it */
+  .hero--empty::before {
+    display: none;
+  }
+  .hero__call::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sp-7)) calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3) - 6px);
+    z-index: -1;
+    background: linear-gradient(to top, rgb(var(--bg-0-rgb) / 0.92) 68%, transparent);
+  }
+  .hero--empty {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'text'
+      'mascot'
+      'call';
+  }
+  .hero--empty .hero__mascot {
+    justify-self: end;
+  }
+  .hero__call .btn {
+    align-self: stretch;
+  }
+}
+
+/* once sessions exist the hero is a strip: same card, a third of the height */
+
+.hero--compact {
+  min-height: 0;
+  align-items: center;
+  padding-block: var(--sp-3) calc(var(--sp-3) + 6px);
+}
+.hero--compact .hero__title {
+  font-size: clamp(2.75rem, 11vw, 4rem);
+  --plate-offset: 3px;
+}
+.hero--compact .hero__kicker {
+  font-size: 11px;
+}
+.hero--compact .hero__tag,
+.hero--compact .hero__plate,
+.hero--compact .hero__no {
+  display: none;
+}
+.hero--compact .hero__sprite {
+  --sprite-scale: 3 !important;
+}
+@media (max-width: 479px) {
+  .hero--compact {
+    padding-block: var(--sp-2) calc(var(--sp-2) + 6px);
+  }
+  .hero--compact .hero__sub {
+    display: none;
+  }
+  .hero--compact .hero__sprite {
+    --sprite-scale: 2 !important;
+  }
+}
+
+/* ---------- link panel ---------- */
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin: 0;
+}
+.readouts dt {
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.readouts dd {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.linkp--offline .readouts dd {
+  color: var(--text-faint);
+}
+@media (min-width: 700px) {
+  .readouts {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* phone + no signal: the empty readouts are just noise, drop them */
+@media (max-width: 699px) {
+  .linkp--offline .readouts {
+    display: none;
+  }
+  .linkp--offline .linkp__nosignal {
+    margin-bottom: 0;
+  }
+}
+
+/* no signal: a red-edged slip with caution stripes down its left side */
+.linkp__nosignal {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) + 8px);
+  border: 1px solid rgb(var(--red-rgb) / 0.6);
+  background:
+    repeating-linear-gradient(-45deg, var(--red) 0 3px, transparent 3px 7px) left / 8px 100% no-repeat,
+    var(--bg-1);
+}
+.linkp__nosignal strong {
+  color: var(--red);
+  font-family: var(--font-label);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+}
+.linkp__nosignal .jp {
+  color: var(--red);
+  margin-left: var(--sp-2);
+}
+
+/* ---------- sessions ---------- */
+.zone__sessions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+/* live cards, the tmux sessions, ended cards: one column of decks */
+.zone__decks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.zone__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+.zone__bar .section-title {
+  flex: 1;
+  min-width: min(100%, 260px);
+  margin-bottom: 0;
+}
+/* the counts that matter, in the cards' own terms: "2 NEED YOU" stencilled in reverse, "1 YOUR TURN" in outline */
+.zone__needs {
+  --accent: var(--state-waiting);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.zone__turn {
+  --accent: var(--state-turn);
+}
+@media (max-width: 479px) {
+  .zone__new {
+    width: 100%;
+  }
+}
+
+.zone__loading {
+  padding: var(--sp-4);
+  border: 1px dashed var(--line);
+}
+
+/* ---------- session cards ---------- */
+.zone__cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+@media (min-width: 700px) {
+  .zone__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-4);
+  }
+}
+
