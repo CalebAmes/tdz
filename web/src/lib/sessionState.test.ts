@@ -190,7 +190,7 @@ test('sortSessions puts live sessions first, then the most recently ended', () =
   assert.equal(list[0]?.id, 'old-dead', 'the input is not reordered');
 });
 
-test('sortSessions puts what needs you on top (longest wait first), then finished turns, then the rest', () => {
+test('sortSessions leaves a live session in its place when it asks something or finishes its turn', () => {
   const list = [
     session({ id: 'busy-new', createdAt: ago(100) }),
     session({ id: 'turn', createdAt: ago(9000), attention: turnDone(500) }),
@@ -201,7 +201,7 @@ test('sortSessions puts what needs you on top (longest wait first), then finishe
   ];
   assert.deepEqual(
     sortSessions(list).map((s) => s.id),
-    ['asks-first', 'asks-late', 'turn', 'busy-new', 'busy-old', 'dead'],
+    ['busy-new', 'busy-old', 'asks-late', 'turn', 'asks-first', 'dead'],
   );
 });
 
@@ -239,7 +239,7 @@ test('a detached session is neither failed nor done: it says where the work stil
   assert.equal(d.alive, false);
 });
 
-test('a detached session still has its voice: what its agent says it needs outranks "detached", is counted and sorted like that of a running one', () => {
+test('a detached session still has its voice: what its agent says it needs outranks "detached", is counted like that of a running one, and it leads the ended ones', () => {
   const base = { status: 'exited' as const, exitCode: null, signal: null, exitedAt: ago(5000), tmux: inTmux, lastLine: detachedLine + ' (its tmux client keeps ending)' };
   const needs = deriveDisplay(session({ ...base, attention: asks(3 * 60_000, 'Claude needs your permission to use Bash') }), NOW);
   assert.deepEqual([needs.state, needs.label, needs.detail, needs.alive, needs.quietMs], ['needs-you', 'NEEDS YOU 3m', 'Claude needs your permission to use Bash', false, null]);
@@ -256,7 +256,7 @@ test('a detached session still has its voice: what its agent says it needs outra
     session({ id: 'run-turn', attention: turnDone(500) }),
   ];
   assert.deepEqual(attentionCounts(list), { needsYou: 1, yourTurn: 1 });
-  assert.deepEqual(sortSessions(list).map((s) => s.id), ['detached-asks', 'run-turn', 'run', 'detached-quiet']);
+  assert.deepEqual(sortSessions(list).map((s) => s.id), ['run', 'run-turn', 'detached-asks', 'detached-quiet']);
 });
 
 test('a tmux session that really ended is told like any other ending', () => {

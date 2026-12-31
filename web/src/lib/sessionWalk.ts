@@ -1,8 +1,7 @@
 // Going through the live sessions one by one (Cmd+Down and Cmd+Up on the Sessions page).
-// The list sorts itself while the person is on the way: a session that finishes its turn or asks
-// something moves up, one that was answered moves down. Following the list at every step could
-// then go back and forth between two sessions and never reach the others. So the order is the
-// list's at the first step, and it stands for as long as the steps follow each other.
+// The list can change while the person is on the way: sessions start on top of it and others end.
+// So the order is the list's at the first step, and it stands for as long as the steps follow
+// each other.
 // Plain TypeScript with no browser or React imports, so Node can run its tests directly.
 
 /** A pause longer than this ends the walk: the next step takes the order the list has by then. */
