@@ -1,6 +1,10 @@
-import { NavLink } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
 import { useHealth } from '../hooks/useHealth.tsx';
+import { useIsDesktop } from '../hooks/useMediaQuery.ts';
+import { useDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
+import { useCommandKey } from '../lib/shortcuts.ts';
 import { Misprint } from './Misprint.tsx';
 import { Sprite } from './Sprite.tsx';
 import './NavBar.css';
@@ -22,15 +26,34 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/system', label: 'System', jp: 'システム', icon: icon('M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6h4V4zM7 14v6h4v-6z') },
 ];
 
-/** Main navigation: a sidebar on desktop, a bottom tab bar on phones (see NavBar.css). */
+// a window with its left column, and the way that column will move
+const COLLAPSE_ICON = icon('M3 4h18v16H3zM9 4v16M16 9l-3 3 3 3');
+const EXPAND_ICON = icon('M3 4h18v16H3zM9 4v16M14 9l3 3-3 3');
+
+/**
+ * Main navigation: a sidebar on desktop, a bottom tab bar on phones (see NavBar.css). The sidebar
+ * folds to a rail of icons (its button, or Cmd+B) and stays that way on this device.
+ */
 export function NavBar() {
   // the running server's own version: nothing here to edit when a phase ends
   const version = useHealth().health?.version;
+  const desktop = useIsDesktop();
+  const collapsed = useDevicePref('tdz.nav.collapsed') === '1';
+  const toggle = () => writeDevicePref('tdz.nav.collapsed', collapsed ? null : '1');
+  useCommandKey('b', desktop ? toggle : null);
+
+  // On <html>, because --sidebar-w (tokens.css) depends on it and is read from there (estimate.ts);
+  // before the paint, so a reload does not show the wide sidebar first.
+  useLayoutEffect(() => {
+    if (collapsed) document.documentElement.dataset['nav'] = 'rail';
+    else delete document.documentElement.dataset['nav'];
+  }, [collapsed]);
+
   return (
     <nav className="nav" aria-label="Main">
       <div className="nav__brand">
-        <Sprite state="idle" scale={2} />
-        <div>
+        <Sprite state="idle" scale={collapsed ? 1 : 2} />
+        <div className="nav__words">
           <div className="nav__logo">
             <Misprint text="TDZ" />
           </div>
@@ -51,8 +74,21 @@ export function NavBar() {
         ))}
       </ul>
       <div className="nav__foot mono">
-        <span title="TDZ version">{version ? 'v' + version : 'v—'}</span>
-        <span className="jp" aria-hidden="true">
+        <button
+          type="button"
+          className="nav__toggle"
+          onMouseDown={(e) => e.preventDefault() /* a click leaves the focus in the terminal */}
+          onClick={toggle}
+          aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+          aria-keyshortcuts="Meta+B"
+        >
+          {collapsed ? EXPAND_ICON : COLLAPSE_ICON}
+          <span className="nav__tip" aria-hidden="true">
+            {collapsed ? 'Expand' : 'Collapse'} <kbd>⌘B</kbd>
+          </span>
+        </button>
+        <span className="nav__version" title="TDZ version">{version ? 'v' + version : 'v—'}</span>
+        <span className="nav__edition jp" aria-hidden="true">
           夜版
         </span>
       </div>
