@@ -51,3 +51,14 @@ export function parsePanes(text: string): Pane[] {
     return match && Number(match[1]) > 1 ? [{ pid: Number(match[1]), id: match[2]!, showing: match[3] === "1" && match[4] === "1" }] : [];
   });
 }
+
+/** Each tmux client from list-clients -F CLIENTS_FORMAT: its process, the pane it shows, and whether the program in that pane asked for bracketed paste (null: a tmux that does not know the flag prints nothing for it). */
+export const CLIENTS_FORMAT = "#{client_pid} #{pane_id} #{bracket_paste_flag}";
+export type Client = { pid: number; pane: string; bracketedPaste: boolean | null };
+
+export function parseClients(text: string): Client[] {
+  return text.split("\n").flatMap((line) => {
+    const match = /^(\d{1,9}) (%\d{1,9}) ([01]?)\r?$/.exec(line);
+    return match ? [{ pid: Number(match[1]), pane: match[2]!, bracketedPaste: match[3] === "" ? null : match[3] === "1" }] : [];
+  });
+}

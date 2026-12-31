@@ -521,6 +521,45 @@ test("resizing the terminal resizes the tmux client", { skip }, async () => {
   await left(res.body.id);
 });
 
+test("the pane a session shows, as text: its history too, wrapped lines in one piece, in both roles, and of the session the client is on", { skip }, async () => {
+  const history = 'i=1; while [ $i -le 200 ]; do echo "row $i"; i=$((i+1)); done; echo "' + "long ".repeat(30) + 'end"';
+  assert.ok(tmux("new-session", "-d", "-s", "paned", "-x", "60", "-y", "20", "-c", socketDir, `${history}; exec ${SH}`).ok);
+  const paneOf = (id: string, more = "") => server.api("GET", `/tmux/pane?session=${id}${more}`);
+  const attached = (await server.api("POST", "/tmux/attach", { name: "paned", cols: 60, rows: 20 })).body as Session;
+  const term = await terminal(attached.id);
+  await shows(term, "end");
+  const lines = async (id: string, more = "") => ((await paneOf(id, more)).body.text as string).split("\n").map((line) => line.trimEnd());
+  const all = await lines(attached.id);
+  assert.deepEqual([all[0], all[199], all[200]], ["row 1", "row 200", "long ".repeat(30) + "end"]);
+  const some = await lines(attached.id, "&lines=10");
+  assert.ok(some.length < 40 && !some.includes("row 1") && some.includes("row 200"), "no more than was asked for");
+
+  // the client goes to another session: that one's pane is what the person is looking at
+  assert.ok(tmux("new-session", "-d", "-s", "elsewhere", "-c", socketDir, `echo over-here; exec ${SH}`).ok);
+  const client = tmux("list-clients", "-F", "#{client_session}:#{client_name}").out.split("\n").find((line) => line.startsWith("paned:"))!.slice(6);
+  assert.ok(tmux("switch-client", "-c", client, "-t", idOf("elsewhere")).ok);
+  await until(async () => (await lines(attached.id)).includes("over-here"), "the other session's text");
+  await term.close();
+  for (const name of ["paned", "elsewhere"]) assert.equal((await server.api("POST", "/tmux/kill", { name })).status, 204);
+  await left(attached.id);
+
+  // a session TDZ starts in tmux; one that is not in tmux, one that is over, one that never was
+  assert.equal((await server.api("PATCH", "/settings", { tmux: true })).body.tmux, true);
+  const launched = (await server.api("POST", "/sessions", { command: `${history}; read line`, cwd: socketDir, cols: 60, rows: 20 })).body as Session;
+  await until(async () => (await paneOf(launched.id)).status === 200 && (await lines(launched.id)).includes("long ".repeat(30) + "end"), "the text of the launched session");
+  assert.equal((await lines(launched.id))[0], "row 1");
+  assert.equal((await server.api("PATCH", "/settings", { tmux: false })).body.tmux, false);
+  const plain = (await server.api("POST", "/sessions", { command: "sleep 30", cwd: socketDir })).body as Session;
+  assert.equal((await paneOf(plain.id)).status, 409);
+  await server.api("POST", `/sessions/${plain.id}/kill`);
+  await server.api("POST", `/sessions/${launched.id}/kill`);
+  await ended(launched.id);
+  assert.equal((await paneOf(launched.id)).status, 409);
+  assert.equal((await paneOf("nobody")).status, 404);
+  for (const more of ["&lines=-1", "&lines=5001", "&lines=x", "&lines=1&lines=2"]) assert.equal((await paneOf(plain.id, more)).status, 400, more);
+  assert.equal((await server.api("GET", "/tmux/pane")).status, 400);
+});
+
 test("no tmux on the machine: the status says why, the setting cannot be turned on, attach and kill are refused, sessions start as ever", async () => {
   const missing = join(socketDir, "no-tmux-here");
   const plain = await startTestServer({ config: { TDZ_TMUX: missing } });

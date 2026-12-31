@@ -967,6 +967,12 @@ export function createSessionManager(deps: SessionManagerDeps) {
       return entries.get(id)?.record.tmux?.role === "launch";
     },
 
+    /** The process of the tmux client a running session's terminal is; null when it is not one, or has none at this moment. */
+    tmuxClient(id: string): number | null {
+      const entry = must(id);
+      return entry.record.tmux && isLive(entry) ? (entry.link?.state.childPid ?? null) : null;
+    },
+
     /**
      * For each live session TDZ started inside tmux: tmux's id for its tmux session (as noted when it
      * started) → the session's id. `alsoDetached`: and for those TDZ is merely detached from.

@@ -3,8 +3,10 @@ import type { RefObject } from 'react';
 import type { Delivery, TermHandle } from './attach.ts';
 import { ComposeBar } from './compose/ComposeBar.tsx';
 import type { ComposeNotice } from './compose/ComposeBar.tsx';
-import { cleanMessage, isShortAnswer, planSend } from './compose/sendPlan.ts';
+import { cleanMessage, isShortAnswer, planPaste, planSend } from './compose/sendPlan.ts';
 import { agentIsAsking } from '../../../../shared/asking.ts';
+import { getTmuxPane } from '../../api.ts';
+import { useToast } from '../Toaster.tsx';
 import { KeyBar } from './keybar/KeyBar.tsx';
 import { usePress, usePressEchoGuard } from './keybar/usePress.ts';
 import { afterCtrlUse, keySequence, tapCtrl, withCtrl } from './keys.ts';
@@ -128,6 +130,34 @@ export function SessionDock({ sessionId, agent, handle, showKeys, showCompose, b
     return term.deliver(planSend(text, { bracketedPaste: term.inputModes().bracketedPaste, submit }), guarded ? isAsking : undefined, onLateConfirm);
   }
 
+  const notify = useToast();
+  const insertIntoBox = useRef<((text: string) => void) | null>(null);
+  // Into the message box when it shows, else into the program: as a paste, and never with an Enter.
+  async function onPaste() {
+    if (typeof navigator.clipboard?.readText !== 'function') return notify('The clipboard can only be read over https. Hold a finger on the message box to paste there');
+    let text: string;
+    try {
+      text = (await navigator.clipboard.readText()).replace(/\r\n?/g, '\n');
+    } catch {
+      return notify('Not pasted: the clipboard was not allowed');
+    }
+    if (cleanMessage(text) === '') return notify('There is no text on the clipboard', 'info');
+    if (insertIntoBox.current) {
+      insertIntoBox.current(text);
+      setRow('compose');
+      return;
+    }
+    const term = handle.current;
+    if (!term) return;
+    // A tmux client always takes a paste in brackets; whether the program in the pane does, only tmux
+    // knows (it drops the brackets if not). It matters for several lines only.
+    const { bracketedPaste } = term.inputModes();
+    const safe = bracketedPaste && tmux && cleanMessage(text).includes('\n') ? await getTmuxPane(sessionId, 0).then((pane) => pane.bracketedPaste === true, () => false) : bracketedPaste;
+    const steps = planPaste(text, safe);
+    if (!steps) return notify('Not pasted: it has several lines, and each could run here as a command');
+    if ((await term.deliver(steps)) === 'failed') notify('Not confirmed: the paste may not have arrived');
+  }
+
   const swapPress = usePress({ onPress: () => setRow((r) => (r === 'compose' ? 'keys' : 'compose')) });
   // what a browser sends after a tap on one of the dock's keys lands on nothing else (a key under the finger by then, the terminal)
   usePressEchoGuard();
@@ -152,7 +182,7 @@ export function SessionDock({ sessionId, agent, handle, showKeys, showCompose, b
           </svg>
         </button>
       )}
-      {showKeys && !ended && <KeyBar onKey={onKey} ctrl={ctrl} onCtrl={onCtrl} typing={typing} onSelectText={onSelectText} disabled={blocked !== null} tmux={tmux && { prefix: tmux.prefix, onKey: onTmuxKey, detachable: tmux.role === 'attach' }} />}
+      {showKeys && !ended && <KeyBar onKey={onKey} ctrl={ctrl} onCtrl={onCtrl} typing={typing} onSelectText={onSelectText} onPaste={typing && (() => void onPaste())} disabled={blocked !== null} tmux={tmux && { prefix: tmux.prefix, onKey: onTmuxKey, detachable: tmux.role === 'attach' }} />}
       {/* in the layout, not over the terminal: its bottom rows are where an agent draws the choices */}
       <div className="sview__notices" ref={notices}>
         {blocked ? <DockNotice notice={{ text: blocked, tone: 'warn' }} /> : notice && <DockNotice notice={notice} />}
@@ -169,6 +199,7 @@ export function SessionDock({ sessionId, agent, handle, showKeys, showCompose, b
           ctrlArmed={ctrl !== 'off'}
           onCtrlChar={onCtrlChar}
           onGrow={onComposeGrow}
+          insert={insertIntoBox}
         />
       )}
     </div>

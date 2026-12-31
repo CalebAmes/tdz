@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '../../../../shared/api.ts';
-import { getTmux } from '../../api.ts';
+import { getTmux, getTmuxPane } from '../../api.ts';
 import { useIsDesktop, useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { insetFrom, takeOrigin } from '../../lib/openFrom.ts';
@@ -17,12 +17,14 @@ import { Sprite } from '../Sprite.tsx';
 import { useToast } from '../Toaster.tsx';
 import { useTmuxPrefix } from '../tmux/useTmuxPrefix.ts';
 import { SelectSheet } from './SelectSheet.tsx';
+import type { SelectSheetProps } from './SelectSheet.tsx';
 import { SessionDock } from './SessionDock.tsx';
 import { SessionHeader } from './SessionHeader.tsx';
 import { TerminalPane } from './TerminalPane.tsx';
 import type { TermExit, TermState } from './attach.ts';
 import { moveComposeDraft } from './compose/useComposeDraft.ts';
 import { useDockPrefs } from './dockPrefs.ts';
+import { tidyText } from './selectText.ts';
 import { useAttachedTerminal } from './useAttachedTerminal.ts';
 import { useDirectTyping } from './useDirectTyping.ts';
 import { useTermFontSize } from './useTermFontSize.ts';
@@ -88,10 +90,10 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const navigate = useNavigate();
   const actions = useSessionActions();
   const { fontSize, bump, scale } = useTermFontSize();
-  const { mountRef, state, handle } = useAttachedTerminal(sessionId, fontSize, scale);
+  const { mountRef, state, handle } = useAttachedTerminal(sessionId, fontSize, scale, (x, y) => openSelect({ x, y }));
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [restarting, setRestarting] = useState(false);
-  const [selecting, setSelecting] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState<Pick<SelectSheetProps, 'text' | 'spot' | 'fuller'> | null>(null);
   const desktop = useIsDesktop();
   const dock = useDockPrefs(desktop);
   const view = useRef<HTMLElement>(null);
@@ -165,6 +167,15 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   // The compose box grows over the terminal rather than resizing it (see cursorInView.ts).
   const onGrow = useCallback((px: number) => view.current?.style.setProperty('--compose-grow', px + 'px'), []);
 
+  /** The terminal's text to select from; `press`: opened by a long press there. A tmux client has only the visible screen, so tmux is asked for the rest meanwhile. */
+  function openSelect(press?: { x: number; y: number }) {
+    const term = handle.current;
+    if (!term || state?.link === 'unknown-session' || state?.link === 'refused') return;
+    if (touchFirst && document.activeElement instanceof HTMLElement) document.activeElement.blur(); // the keyboard goes: room to read
+    const fuller = inTmux && !ended ? getTmuxPane(sessionId).then((pane) => tidyText(pane.text)).catch(() => null) : undefined;
+    setSelecting({ ...term.getText(press), fuller });
+  }
+
   async function restart() {
     setRestarting(true);
     const fresh = await actions.restart(sessionId);
@@ -198,6 +209,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
             },
           }}
           onBack={onBack}
+          onSelectText={() => openSelect()}
           onRestart={() => void restart()}
           onDelete={() => setConfirmingDelete(true)}
         />
@@ -271,12 +283,12 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
           typing={typing}
           enterSends={!touchFirst}
           onGrow={onGrow}
-          onSelectText={() => setSelecting(handle.current?.getText() ?? '')}
+          onSelectText={() => openSelect()}
           tmux={session?.tmux ? { prefix: tmuxPrefix, role: session.tmux.role } : undefined}
         />
       )}
 
-      {selecting !== null && <SelectSheet text={selecting} onClose={() => setSelecting(null)} />}
+      {selecting !== null && <SelectSheet {...selecting} fontSize={fontSize} onClose={() => setSelecting(null)} />}
 
       {confirmingDelete && session && (
         <ConfirmDialog title="Delete session" confirmLabel="Delete" onCancel={() => setConfirmingDelete(false)} onConfirm={() => void remove()}>

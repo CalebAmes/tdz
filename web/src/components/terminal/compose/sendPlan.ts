@@ -51,6 +51,24 @@ export function cleanMessage(text: string): string {
     .replace(/\s+$/, '');
 }
 
+/** The text as a terminal sends a paste: line breaks as CR, in brackets when the program asked for them. */
+function pasted(message: string, bracketedPaste: boolean): string {
+  const text = message.replace(/\n/g, '\r');
+  return bracketedPaste ? PASTE_START + text + PASTE_END : text;
+}
+
+/**
+ * What the key bar's Paste key sends: the text, never an Enter. null: it must not be sent, because it
+ * has several lines and the program did not ask for bracketed paste, so each line break would be an
+ * Enter and every line but the last would run.
+ */
+export function planPaste(text: string, bracketedPaste: boolean): SendStep[] | null {
+  const message = cleanMessage(text);
+  if (message === '') return [];
+  if (!bracketedPaste && message.includes('\n')) return null;
+  return [{ delayMs: 0, data: pasted(message, bracketedPaste) }];
+}
+
 export function planSend(text: string, options: SendOptions): SendStep[] {
   const message = cleanMessage(text);
   const steps: SendStep[] = [];
@@ -58,8 +76,7 @@ export function planSend(text: string, options: SendOptions): SendStep[] {
   if (short) {
     steps.push({ delayMs: 0, data: message }); // typed
   } else if (message !== '') {
-    const pasted = message.replace(/\n/g, '\r'); // what a terminal sends for a pasted line break
-    steps.push({ delayMs: 0, data: options.bracketedPaste ? PASTE_START + pasted + PASTE_END : pasted });
+    steps.push({ delayMs: 0, data: pasted(message, options.bracketedPaste) });
   }
   if (!options.submit) return steps;
   if (message === '') steps.push({ delayMs: 0, data: '\r' }); // SEND on an empty box: just Enter, like the ⏎ key
