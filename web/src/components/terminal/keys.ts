@@ -61,6 +61,18 @@ export function keySequence(key: KeyId, modes: TermModes, ctrl = false): string 
   return FIXED[key] ?? '';
 }
 
+/**
+ * Shift+Enter: a new line in the prompt, not "send". A terminal has no byte of its own for it
+ * (xterm.js sends the plain Enter), so it goes out as Alt+Enter, which the agents and zsh all
+ * read as a line break. Unlike a bare line feed, a shell does not take it for "run this".
+ */
+export const NEW_LINE = ESC + '\r';
+
+/** Whether a key press is Shift+Enter alone. Not while an input method is composing: Enter then picks a word. */
+export function isNewLineKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'isComposing'>): boolean {
+  return event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing;
+}
+
 /** Punctuation with a control character of its own (as xterm maps them). */
 const CTRL_PUNCTUATION: Record<string, string> = {
   ' ': '\x00',

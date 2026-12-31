@@ -18,6 +18,7 @@ import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, WS_CLOSE_REFUSED, WS_CLOSE_UNKN
 import type { TermClientMessage, TermServerMessage } from '../../../../shared/api.ts';
 import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
+import { isNewLineKey, NEW_LINE } from './keys.ts';
 import { silenceQueryReplies } from './queries.ts';
 import type { SendStep } from './compose/sendPlan.ts';
 import { keepCursorInView } from './cursorInView.ts';
@@ -453,6 +454,13 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     void run.finally(() => delivering.delete(run));
     return run;
   }
+
+  term.attachCustomKeyEventHandler((event) => {
+    if (!isNewLineKey(event)) return true;
+    if (event.type === 'keydown') term.input(NEW_LINE); // as if typed: through onData, and back to the bottom
+    event.preventDefault(); // or the browser follows up with a keypress, which xterm sends as Enter
+    return false;
+  });
 
   function noteScroll() {
     const buffer = term.buffer.active;

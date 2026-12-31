@@ -501,6 +501,8 @@ Things worth knowing before changing it:
 - **Output is decoded to text before it is written** (one streaming decoder per
   snapshot). xterm.js 6 drops some characters when fed raw bytes that split a
   character.
+- **Shift+Enter is sent as Alt+Enter** (`NEW_LINE` in `keys.ts`). xterm.js sends the plain
+  Enter for it, which submits; the agents and zsh read Alt+Enter as a line break.
 - **Unicode 11 widths are switched on.** Without them emoji are one cell wide and
   every box an agent draws is crooked.
 - On phones the terminal view is pinned to the visual viewport
