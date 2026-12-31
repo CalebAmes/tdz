@@ -125,7 +125,7 @@ phone's tab bar has nothing to fold.
 - **The width changes in one step, without a transition.** Every width on the way would be another
   size for the terminal, and each resize makes the agent repaint everything.
 - In the rail a page's label is its tooltip and still its name for a screen reader.
-- **Shortcuts are Cmd, never Ctrl**, which belongs to the terminal (Ctrl+B is tmux's prefix).
+- **The app's shortcuts are Cmd, never Ctrl**, which belongs to the terminal (Ctrl+B is tmux's prefix).
   `useCommandKey(key, run)` in `lib/shortcuts.ts` catches them at the window before the
   terminal sees them, so they work while it has the focus and send nothing to it. They run once
   per press, however long the key is held.
@@ -509,7 +509,7 @@ app's part is to make that unmistakable without noise.
 | `SessionHeader.tsx`, `TerminalPane.tsx` | The bar above, and the screen area with its overlays (RECONNECTING, size chip, not found, jump to latest). |
 | `SessionDock.tsx` | The input bars: key bar and compose bar, and the sticky Ctrl they share. |
 | `keybar/` | The key bar (`KeyBar.tsx`) and the press handling of its keys (`usePress.ts`: no focus stealing, hold to repeat, long press; `pressGuard.ts`: one tap fires one key, whatever is under the finger afterwards — unit-tested). |
-| `keys.ts` | Key → bytes, as xterm sends them (cursor key mode, Ctrl forms), and the sticky Ctrl. Unit-tested. |
+| `keys.ts` | Key → bytes, as xterm sends them (cursor key mode, Ctrl forms), the Option and Cmd jumps, and the sticky Ctrl. Unit-tested. |
 | `tmuxKeys.ts` | The tray's tmux keys → bytes: the person's prefix key, alone or followed by one key of tmux's default table. Unit-tested. |
 | `compose/` | The compose bar; `sendPlan.ts` (what a message becomes on the wire) and `composeStore.ts` (drafts and history in localStorage) are unit-tested. |
 | `dockPrefs.ts` | Which bars show, remembered per device class (phone: both; desktop: neither until switched on in the header). |
@@ -539,6 +539,23 @@ Things worth knowing before changing it:
   character.
 - **Shift+Enter is sent as Alt+Enter** (`NEW_LINE` in `keys.ts`). xterm.js sends the plain
   Enter for it, which submits; the agents and zsh read Alt+Enter as a line break.
+- **Option and Cmd jump as in any Mac text** (`jumpOf` and `jumpSequence` in `keys.ts`), on
+  devices with a Cmd key and with nothing to set up in the shell or tmux:
+
+  | Key | Does | Sends |
+  |---|---|---|
+  | Option+Left, Option+Right | one word back, forward | Esc b, Esc f |
+  | Cmd+Left, Cmd+Right | start, end of the line | ^A, ^E |
+  | Option+Backspace | deletes the word before the cursor | Esc DEL |
+  | Cmd+Backspace | deletes back to the start of the line (zsh: the whole line) | ^U |
+
+  These are the bytes the agents, zsh and bash know from the start; zsh does not bind Home and
+  End by itself. In a tmux client whose prefix is one of them (^A is a common one) that jump goes
+  out as a cursor key instead (Home). So do the moves in vim, where ^A adds one to a number: it is
+  recognized by the modes it sets (`inEditor` in `attach.ts`). tmux hides those, so vim inside
+  tmux gets the bytes above, and there Cmd+Left does change a number. Option with a letter still types its special character
+  (`macOptionIsMeta` stays off). The page always keeps Cmd+Left and Cmd+Right from the browser,
+  which would go back or forward.
 - **Unicode 11 widths are switched on.** Without them emoji are one cell wide and
   every box an agent draws is crooked.
 - On phones the terminal view is pinned to the visual viewport

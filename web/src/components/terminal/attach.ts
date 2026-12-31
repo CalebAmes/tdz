@@ -16,14 +16,16 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, WS_CLOSE_REFUSED, WS_CLOSE_UNKNOWN_SESSION } from '../../../../shared/api.ts';
 import type { TermClientMessage, TermServerMessage } from '../../../../shared/api.ts';
+import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
-import { isNewLineKey, NEW_LINE } from './keys.ts';
+import { isNewLineKey, jumpOf, jumpSequence, NEW_LINE } from './keys.ts';
 import { silenceQueryReplies } from './queries.ts';
 import type { SendStep } from './compose/sendPlan.ts';
 import { keepCursorInView } from './cursorInView.ts';
 import type { Screen } from '../../../../shared/asking.ts';
 import { readTerminalFontFamily, readTerminalTheme, terminalFontReady } from './theme.ts';
+import { prefixBytes } from './tmuxKeys.ts';
 import { enableTouchGestures } from './touchGestures.ts';
 
 export type TermLink =
@@ -95,6 +97,8 @@ export type TermHandle = {
   /** Rewrites what is typed into the terminal before it is sent (the key bar's sticky Ctrl). */
   setInputTransform: (transform: ((data: string) => string) | null) => void;
   inputModes: () => InputModes;
+  /** Whether this terminal is a tmux client, and its prefix key as tmux names it (null: not known). */
+  setTmux: (tmux: { prefix: string | null } | null) => void;
   scrollToBottom: () => void;
   /** The scrollback and the screen as plain text, for selecting on a phone. */
   getText: () => string;
@@ -455,10 +459,23 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     return run;
   }
 
+  let tmux: { prefix: string | null } | null = null;
+  /** A program like vim has the screen. It asks to be told about the focus, which sets it apart from a tmux started by hand or over ssh. */
+  const inEditor = () => tmux === null && term.buffer.active.type === 'alternate' && term.modes.applicationCursorKeysMode && term.modes.sendFocusMode;
+  const inputModes = (): InputModes => ({ applicationCursor: term.modes.applicationCursorKeysMode, bracketedPaste: term.modes.bracketedPasteMode });
+
+  const commandKey = hasCommandKey();
+  /** What a key sends that xterm.js gets wrong or leaves to the browser; null for all others. */
+  function ownKey(event: KeyboardEvent): string | null {
+    if (isNewLineKey(event)) return NEW_LINE;
+    const jump = commandKey ? jumpOf(event) : null;
+    return jump && jumpSequence(jump, inputModes(), { editor: inEditor(), tmuxPrefix: tmux && prefixBytes(tmux.prefix) });
+  }
   term.attachCustomKeyEventHandler((event) => {
-    if (!isNewLineKey(event)) return true;
-    if (event.type === 'keydown') term.input(NEW_LINE); // as if typed: through onData, and back to the bottom
-    event.preventDefault(); // or the browser follows up with a keypress, which xterm sends as Enter
+    const bytes = ownKey(event);
+    if (bytes === null) return true;
+    if (event.type === 'keydown' && bytes !== '') term.input(bytes); // as if typed: through onData, and back to the bottom
+    event.preventDefault(); // or the browser follows up: with a keypress, which xterm sends as Enter, or on Cmd+Left by going back a page
     return false;
   });
 
@@ -553,7 +570,10 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     setInputTransform(transform) {
       inputTransform = transform;
     },
-    inputModes: () => ({ applicationCursor: term.modes.applicationCursorKeysMode, bracketedPaste: term.modes.bracketedPasteMode }),
+    inputModes,
+    setTmux(next) {
+      tmux = next;
+    },
     scrollToBottom: toBottom,
     getText() {
       const buffer = term.buffer.active;

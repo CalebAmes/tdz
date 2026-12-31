@@ -35,6 +35,7 @@ test('keys: text, control keys and arrows', () => {
   assert.deepEqual(names(decoder.feed('\x1b[A\x1b[B\x1b[C\x1b[D\x1bOA')), ['up', 'down', 'right', 'left', 'up']);
   assert.deepEqual(names(decoder.feed('\x03\x04\x15\x17\x7f\t\x1b[Z\n')), ['ctrl-c', 'ctrl-d', 'ctrl-u', 'ctrl-w', 'backspace', 'tab', 'shift-tab', 'newline']);
   assert.deepEqual(names(decoder.feed('\x1b[3~\x1b[5~\x1b[6~\x1b[1;5C')), ['delete', 'pageup', 'pagedown', 'right']);
+  assert.deepEqual(names(decoder.feed('\x1bb\x1bf\x1b\x7f\x1b\r')), ['word-left', 'word-right', 'ctrl-w', 'newline']);
   assert.deepEqual(names(decoder.feed('日本語🍜')), ['text:日本語🍜']);
 });
 
@@ -74,6 +75,18 @@ test('editor: typing, moving and deleting', () => {
   assert.equal(editor.text, 'hello ');
   editor.handle(key('ctrl-u'));
   assert.equal(editor.isEmpty, true);
+});
+
+test('editor: jumping by word', () => {
+  const editor = new LineEditor();
+  editor.handle(key('text', 'one two three'));
+  editor.handle(key('word-left'));
+  editor.handle(key('word-left'));
+  editor.handle(key('text', 'X'));
+  assert.equal(editor.text, 'one Xtwo three');
+  editor.handle(key('word-right'));
+  editor.handle(key('text', 'Y'));
+  assert.equal(editor.text, 'one XtwoY three');
 });
 
 test('editor: an emoji made of several code points is deleted as one', () => {

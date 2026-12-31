@@ -153,7 +153,12 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const exit = ended ? exitLine(session, state?.exit ?? null) : null;
 
   const detached = session !== undefined && isTmuxDetached(session);
-  const tmuxPrefix = useTmuxPrefix(session?.tmux != null && !ended);
+  const inTmux = session?.tmux != null;
+  const tmuxPrefix = useTmuxPrefix(inTmux && !ended);
+  const attached = state !== null;
+  useEffect(() => {
+    if (attached) handle.current?.setTmux(inTmux ? { prefix: tmuxPrefix } : null);
+  }, [attached, inTmux, tmuxPrefix, handle]);
 
   const typing = useDirectTyping(handle, state, touchFirst && dock.keys);
 
