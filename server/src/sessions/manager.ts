@@ -3,10 +3,12 @@
 // this module (and the whole server) can stop and start again without disturbing them.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
 import type { Attention, Session, Worktree } from "../../../shared/api.ts";
+import { steadyTitle } from "../../../shared/titles.ts";
 import { repoRoot } from "../config.ts";
 import { isDir } from "../disk.ts";
 import type { LocationStore } from "../db/locations.ts";
@@ -29,17 +31,24 @@ import { attachShown, plainHookLaunch, planClient, planLaunch } from "./pipeline
 import type { HookLaunch, Launch } from "./pipeline.ts";
 import { NAME_MAX, clampCols, clampRows, parseName, planFromInput } from "./request.ts";
 import type { Plan } from "./request.ts";
+import type { ShownPane } from "../tmux/list.ts";
 import { removeTempSocket } from "./socket-file.ts";
+import { atPrompt, titleFor } from "./title.ts";
 
 export { DEFAULT_COLS, DEFAULT_ROWS, clampCols, clampRows, clampSize } from "./request.ts";
 
-/** "Still printing" updates (lastOutputAt / lastLine) reach subscribers at most this often. */
+/** "Still printing" updates (lastOutputAt / lastLine / title) reach subscribers at most this often. */
 const ACTIVITY_INTERVAL_MS = 1000;
 /** A host that does not answer is tried again this often, this many times, before the session counts as lost. */
 const RECONNECT_DELAY_MS = 250;
 const RECONNECT_ATTEMPTS = 8;
 /** A live session's git facts (branch, uncommitted changes) are looked at again this often. */
 const GIT_REFRESH_MS = 20_000;
+/** tmux is asked for the titles and folders of its panes when a session in it has printed something, at most this often and not at once: they change with the output. */
+const TMUX_PANES_MS = 5000;
+const TMUX_PANES_DELAY_MS = 1000;
+/** A new title is stored within this time: a program may set another one every second. */
+const STORE_TITLES_MS = 5000;
 /** A host that reported its command's end gets this long to leave before another takes its place in the session's folder. */
 const HOST_EXIT_WAIT_MS = 8000;
 /** How long, after TDZ stopped a session inside tmux and tmux does not say it is gone, its processes are watched: the two steps of a polite stop and a little more. */
@@ -79,6 +88,8 @@ export type TmuxPort = {
   has(name: string, known?: KnownTmux | null): Promise<boolean | null>;
   /** What to note of a session TDZ has just started (its id, the processes in its panes); null while tmux does not have it. */
   identify(name: string): Promise<KnownTmux | null>;
+  /** What the pane of each tmux client shows, by the client's process. Rejects when tmux cannot say. */
+  panesShown(): Promise<Map<number, ShownPane>>;
   /** The rows of a client's screen that are tmux's own (its status line). `id` null: for a session about to be made. */
   chrome(id: string | null): Promise<Chrome>;
   /**
@@ -112,6 +123,8 @@ export type SessionManagerDeps = {
   /** Absent: no tmux. */
   tmux?: TmuxPort;
   gitRefreshMs?: number;
+  /** The least time between two looks at the panes in tmux. */
+  tmuxPanesMs?: number;
   /** After a STOP that tmux does not confirm: how long the session's own processes are watched before saying "could not confirm". */
   stopConfirmMs?: number;
   log?: (message: string) => void;
@@ -154,9 +167,18 @@ const hasVoice = (entry: Entry) => isLive(entry) || isDetached(entry);
 /** How a session reads whose tmux session turned out to be gone while TDZ was detached from it, when its pane left no last screen. */
 const GONE_LINE = "its tmux session is gone — it ended while TDZ was not attached to it";
 
+const folderName = (path: string) => basename(path) || path;
+/** The made-up name as it is now: a shell that went to another folder is named after that one. (One called after its tmux session keeps that name.) */
+function madeNow({ madeName, cwd, folder, tmux }: SessionRecord): string {
+  const started = cleanName(folderName(cwd));
+  if (folder === null || tmux?.role === "attach" || !madeName.endsWith(` · ${started}`)) return madeName;
+  return cleanName(madeName.slice(0, madeName.length - started.length) + folderName(folder)).slice(0, NAME_MAX);
+}
+
 function toSession(entry: Entry): Session {
-  const { originalCommand: _original, socketPath: _socket, signalToken: _token, ...shared } = entry.record;
-  return { ...shared, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null };
+  const { originalCommand: _original, socketPath: _socket, signalToken: _token, madeName: _made, number, ...shared } = entry.record;
+  const made = madeNow(entry.record);
+  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null };
 }
 
 /** Compares two secrets without telling, through timing, how much of a guess was right. */
@@ -231,22 +253,109 @@ export function createSessionManager(deps: SessionManagerDeps) {
   };
 
   // ---- git facts -------------------------------------------------------------------------------
-  /** Where a session works: the project it was given, else its own folder. */
-  const workDir = (record: SessionRecord) => record.project ?? record.cwd;
+  /** Where a session works: the project it was given, else where its shell is, else its own folder. */
+  const workDir = (record: SessionRecord) => record.project ?? record.folder ?? record.cwd;
   const gitFacts = deps.git
     ? createGitFacts({
         facts: deps.git.facts,
         intervalMs: deps.gitRefreshMs ?? GIT_REFRESH_MS,
         live: () => [...entries.values()].filter(isLive).map((entry) => ({ id: entry.record.id, dir: workDir(entry.record) })),
-        found(id, facts) {
+        found(id, facts, dir) {
           const entry = entries.get(id);
-          if (closed || !entry || !isLive(entry) || sameGitFacts(entry.record.git, facts)) return;
+          if (closed || !entry || !isLive(entry) || dir !== workDir(entry.record) || sameGitFacts(entry.record.git, facts)) return;
           entry.record.git = facts;
           store.save(entry.record);
           changed();
         },
       })
     : null;
+
+  // ---- names and titles ------------------------------------------------------------------------
+  /**
+   * Sees to it that no two live sessions share a made-up name: a record whose name and number are
+   * taken gets the lowest free number. Asked for when a session comes (back) into the list of live
+   * ones, and when a shell went to another folder; otherwise never while it is there, so a number
+   * stays the same for as long as people look at it.
+   */
+  function giveNumber(record: SessionRecord) {
+    if (record.named) return;
+    const taken = new Set([...entries.values()].filter((other) => other.record !== record && hasVoice(other) && !other.record.named && madeNow(other.record) === madeNow(record)).map((other) => other.record.number));
+    if (!taken.has(record.number)) return;
+    record.number = 1;
+    while (taken.has(record.number)) record.number++;
+  }
+
+  const unstoredTitles = new Set<SessionRecord>();
+  let titlesTimer: NodeJS.Timeout | null = null;
+  function storeTitles() {
+    if (titlesTimer) clearTimeout(titlesTimer);
+    titlesTimer = null;
+    for (const record of unstoredTitles) if (entries.has(record.id)) store.save(record);
+    unstoredTitles.clear();
+  }
+  /** The terminal of a session says `steady` (see shared/titles.ts); true when that gives the session another title. */
+  function noteTitle(record: SessionRecord, steady: string): boolean {
+    const title = titleFor(steady, record);
+    if (title === record.title) return false;
+    record.title = title;
+    unstoredTitles.add(record);
+    titlesTimer ??= setTimeout(storeTitles, STORE_TITLES_MS);
+    return true;
+  }
+
+  /**
+   * A plain shell is where its person took it: the folder shown, the made-up name and the branch go
+   * along, all three at once. What it was started in stays: a restart begins there again.
+   */
+  async function moveTo(entry: Entry, folder: string) {
+    const { record } = entry;
+    if (!folder.startsWith("/") || folder === (record.folder ?? record.cwd)) return;
+    // (tmux says the real path, the person may have chosen the folder by a link to it)
+    const there = folder === record.cwd || (await realpath(record.cwd).catch(() => null)) === folder ? null : folder;
+    if (there === record.folder) return;
+    const git = record.project === null ? await gitFacts?.soon(folder) : record.git;
+    if (closed || !isLive(entry)) return;
+    const before = madeNow(record);
+    record.folder = there;
+    record.git = git ?? null; // not known yet: rather no branch than the one of the folder it left
+    if (madeNow(record) !== before) {
+      record.number = 1;
+      giveNumber(record);
+    }
+    store.save(record);
+    changed();
+    if (git === undefined) void gitFacts?.refresh();
+  }
+
+  let panesLook: NodeJS.Timeout | null = null;
+  let panesLookedAt = 0;
+  /**
+   * What tmux knows of the sessions in it: their titles (a tmux client does not pass them on to
+   * its terminal, unless the person set set-titles, and then in a wording of theirs) and where a shell is.
+   */
+  function lookAtPanes() {
+    if (closed || panesLook || !deps.tmux) return;
+    const asked = deps.tmux;
+    const everyMs = deps.tmuxPanesMs ?? TMUX_PANES_MS;
+    panesLook = setTimeout(() => {
+      panesLook = null;
+      panesLookedAt = Date.now();
+      asked.panesShown().then((panes) => {
+        if (closed) return;
+        for (const entry of entries.values()) {
+          const { record } = entry;
+          const client = record.tmux && isLive(entry) ? entry.link?.state.childPid : null;
+          const pane = client ? panes.get(client) : undefined;
+          if (!pane) continue;
+          // back at a shell's prompt: the title is what the last program left behind
+          const shell = atPrompt(record, pane.command);
+          if (noteTitle(record, shell ? "" : steadyTitle(pane.title))) active();
+          if (shell) void moveTo(entry, pane.folder);
+        }
+      }).catch((err: unknown) => log(`tmux did not say what its panes show: ${(err as Error).message}`)); // (what is known stands until the next look)
+    }, Math.max(Math.min(TMUX_PANES_DELAY_MS, everyMs), panesLookedAt + everyMs - Date.now()));
+    panesLook.unref();
+  }
 
   // ---- following a running session -------------------------------------------------------------
   const dirOf = (id: string) => join(sessionsDir, id);
@@ -285,6 +394,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       record.lastLine = (state.error ?? state.lastLine).slice(0, LAST_LINE_MAX);
       record.cols = state.cols;
       record.rows = state.rows;
+      if (state.title !== undefined && !record.tmux) noteTitle(record, state.title);
     }
     if (ending.lastLine) record.lastLine = ending.lastLine.slice(0, LAST_LINE_MAX);
     // (a session that is only detached keeps what its agent said: the agent is still there, and still waiting)
@@ -447,6 +557,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       if ([...entries.values()].filter(isLive).length >= deps.maxSessions) return;
       record.status = "running";
       record.exitedAt = null;
+      giveNumber(record);
       entry.stopped = null;
       entry.reattached = [];
       store.save(record);
@@ -471,6 +582,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
     const record = entry.record;
     const important = record.status !== "running" || record.cols !== state.cols || record.rows !== state.rows;
     const printed = record.lastOutputAt !== state.lastOutputAt || record.lastLine !== state.lastLine;
+    if (record.tmux) lookAtPanes();
+    const retitled = !record.tmux && state.title !== undefined && noteTitle(record, state.title);
     record.status = "running";
     record.cols = state.cols;
     record.rows = state.rows;
@@ -480,7 +593,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     if (important) {
       store.save(record);
       changed();
-    } else if (printed) {
+    } else if (printed || retitled) {
       active();
     }
     tell(stateListeners, toSession(entry), state);
@@ -633,10 +746,16 @@ export function createSessionManager(deps: SessionManagerDeps) {
       removeDir(id);
       throw err instanceof ApiFailure ? err : new ApiFailure(500, "could not start the session", (err as Error).message);
     }
+    // Named after its command and folder unless the person gave a name (folder names can hold anything).
+    const madeName = plan.madeName ?? (cleanName(`${plan.label} · ${folderName(place.cwd)}`).slice(0, NAME_MAX) || id);
     const record: SessionRecord = {
       id,
-      // Named after its command and folder unless the person gave a name (folder names can hold anything).
-      name: plan.name ?? (cleanName(`${plan.label} · ${basename(place.cwd) || place.cwd}`).slice(0, NAME_MAX) || id),
+      name: plan.name ?? madeName,
+      named: plan.name !== null,
+      madeName,
+      number: 1,
+      title: null,
+      folder: null,
       agent: plan.agent,
       command: made.command,
       originalCommand: plan.originalCommand,
@@ -662,6 +781,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     };
     const meta: HostMeta = { id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: plan.cols, rows: plan.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
 
+    giveNumber(record);
     store.insert(record);
     // The folders the person chose are remembered; where a tmux session happens to be is not one of them.
     if (tmux?.role !== "attach") for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
@@ -713,7 +833,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
       }
     };
     return {
-      name: record.name,
+      name: record.named ? record.name : null,
+      madeName: record.madeName,
       label: "",
       agent: record.agent,
       originalCommand: record.originalCommand,
@@ -797,7 +918,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
         if (ours && (isLive(ours) || (await revive(ours)))) return { session: toSession(ours), created: false };
         if (attaching.has(name)) continue; // someone got in while we asked tmux
         const plan: Plan = {
-          name: cleanName(`tmux · ${name}`).slice(0, NAME_MAX) || null, label: "tmux", agent: "custom", originalCommand: "", profileId: null,
+          name: null, madeName: cleanName(`tmux · ${name}`).slice(0, NAME_MAX), label: "tmux", agent: "custom", originalCommand: "", profileId: null,
           cwd, cols, rows, agentPath: null, agentName: null, project: null, worktree: null, tmux: { name, role: "attach" },
         };
         const work = launch(plan).finally(() => attaching.delete(name));
@@ -851,13 +972,16 @@ export function createSessionManager(deps: SessionManagerDeps) {
       return toSession(entry);
     },
 
+    /** Gives a session the name the person typed; an empty one takes the typed name away again. */
     rename(id: string, body: unknown): Session {
       const entry = must(id);
+      const { record } = entry;
       if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
       const name = parseName((body as Record<string, unknown>).name);
-      if (!name) throw badInput("name must not be empty");
-      entry.record.name = name;
-      store.save(entry.record);
+      record.name = name || record.madeName;
+      record.named = name !== "";
+      giveNumber(record);
+      store.save(record);
       changed();
       return toSession(entry);
     },
@@ -999,6 +1123,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     async noteTmuxList(listed: readonly { id: string; name: string }[]): Promise<void> {
       const asked = deps.tmux;
       if (!asked) return;
+      lookAtPanes(); // somebody is looking: also at sessions that have been quiet
       const work: Promise<unknown>[] = [];
       for (const entry of entries.values()) {
         const { record } = entry;
@@ -1035,7 +1160,9 @@ export function createSessionManager(deps: SessionManagerDeps) {
 
     /** Lets go of the hosts (they keep running) and stops notifying. */
     close(): void {
+      storeTitles();
       closed = true;
+      if (panesLook) clearTimeout(panesLook);
       if (pendingNow) clearImmediate(pendingNow);
       if (pendingActivity) clearTimeout(pendingActivity);
       gitFacts?.close();

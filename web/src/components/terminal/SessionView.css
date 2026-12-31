@@ -107,6 +107,11 @@
   flex: 0 2 auto;
   min-width: 0;
 }
+/* (cut before the name is, but never to an empty box) */
+.shead > .menu--wide {
+  flex-shrink: 9999;
+  min-width: 76px;
+}
 .shead__marks,
 .shead > .menu--wide .smarks {
   flex-wrap: nowrap;
@@ -143,6 +148,18 @@
 }
 @container sview (max-width: 860px) {
   .shead:has(.smarks) > .agent-tag {
+    display: none;
+  }
+}
+/* The name is what tells sessions apart: in a narrow pane beside all the buttons, and on a phone when
+   it is a title (which needs more room than a name TDZ made up), the light's colour and the
+   character say the state alone. */
+@container sview (max-width: 700px) {
+  .shead:is(:has(.menu--wide), :has(.rename__byline)) .light__label {
+    position: absolute; /* (still read out) */
+    clip-path: inset(50%);
+  }
+  .shead:has(.menu--wide) .shead__font-size {
     display: none;
   }
 }

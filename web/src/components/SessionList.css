@@ -139,6 +139,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* under a title: which agent it is and where, before the folder and a little stronger than it */
+.slist__byline {
+  margin-right: var(--sp-2);
+  color: var(--text-dim);
+}
 .slist__path {
   overflow: hidden;
   color: var(--text-faint);

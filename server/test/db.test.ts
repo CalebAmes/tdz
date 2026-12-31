@@ -285,3 +285,48 @@ test("the tmux setting cannot be turned on while tmux is unavailable, and can al
   assert.equal(settings.update({ tmux: false }).tmux, false);
   db.close();
 });
+
+test("a database from before titles: names TDZ made up are told from typed ones, nobody's name is lost, and twins that run get numbers", () => {
+  const db = databaseAt(7);
+  createProfileStore(db).update("codex", { name: "codex fast" });
+  db.prepare("INSERT INTO profiles (id, name, agent, command, builtin, sort) VALUES ('gone', 'my agent', 'claude', 'claude -v', 0, 20)").run();
+  const insert = db.prepare(`INSERT INTO sessions (id, name, agent, command, original_command, profile_id, cwd, status, last_line, created_at, cols, rows, socket_path, tmux_name, tmux_role)
+    VALUES (?, ?, 'claude', ?, ?, ?, ?, ?, ?, ?, 80, 24, '/tmp/s', ?, ?)`);
+  type Old = { name: string; command?: string; profile?: string | null; cwd?: string; status?: string; line?: string; tmux?: [string, string] };
+  const old: Record<string, Old> = {
+    first: { name: "claude · app", status: "running" },
+    second: { name: "claude · app", status: "running" },
+    typedTwin: { name: "claude app", status: "running" },
+    ended: { name: "claude · app" },
+    detached: { name: "claude · app", line: "detached — still running in tmux as tdz-x", tmux: ["tdz-x", "launch"] },
+    typed: { name: "night shift" },
+    profileName: { name: "claude · resume · app", command: "claude -r", profile: "claude-resume" },
+    renamedProfile: { name: "codex · app", command: "codex", profile: "codex" },
+    renamedSince: { name: "codex fast · app", command: "codex", profile: "codex" },
+    adHoc: { name: "htop · web", command: "/usr/bin/htop -d 5", profile: null, cwd: "/srv/web" },
+    shell: { name: "shell · /", command: "", profile: null, cwd: "/" },
+    odd: { name: "custom · app", command: "(cd x && y)", profile: null },
+    invisible: { name: "claude · app", cwd: "/srv/a\u202epp" },
+    otherFolder: { name: "claude · web" },
+    window: { name: "tmux · work", command: "", profile: null, status: "running", tmux: ["work", "attach"] },
+    lostProfile: { name: "his agent · app", command: "claude -v", profile: null },
+  };
+  Object.entries(old).forEach(([id, { name, command = "claude", profile = "claude", cwd = "/srv/app", status = "exited", line = "", tmux }], index) =>
+    insert.run(id, name, command, command, profile, cwd, status, line, `2026-12-01T00:00:${String(index).padStart(2, "0")}.000Z`, tmux?.[0] ?? null, tmux?.[1] ?? null));
+  migrate(db);
+  const records = new Map(createSessionStore(db).all().map((s) => [s.id, s]));
+  for (const [id, { name }] of Object.entries(old)) assert.equal(records.get(id)!.name, name, "every name is still there");
+  const named = Object.keys(old).filter((id) => records.get(id)!.named);
+  assert.deepEqual(named, ["typedTwin", "typed", "otherFolder", "lostProfile"], "in doubt it counts as typed, and is shown as before");
+  assert.deepEqual(["first", "second", "ended", "detached"].map((id) => records.get(id)!.number), [1, 2, 1, 3]);
+  assert.deepEqual(["typed", "adHoc", "lostProfile", "window"].map((id) => records.get(id)!.madeName), ["claude · app", "htop · web", "claude · app", "tmux · work"]);
+  assert.ok([...records.values()].every((s) => s.title === null && s.folder === null));
+
+  const store = createSessionStore(db);
+  const fresh = { ...records.get("first")!, id: "fresh", name: "mine", named: true, number: 4, title: "Fix the login", folder: "/srv/web" };
+  store.insert(fresh);
+  assert.deepEqual(store.all().find((s) => s.id === "fresh"), fresh);
+  store.save({ ...fresh, name: "claude · app", named: false, number: 5, title: null, folder: null });
+  assert.deepEqual(store.all().find((s) => s.id === "fresh"), { ...fresh, name: "claude · app", named: false, number: 5, title: null, folder: null });
+  db.close();
+});

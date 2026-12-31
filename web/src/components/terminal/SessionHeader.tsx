@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Session } from '../../../../shared/api.ts';
+import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../../../shared/session-name.ts';
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
@@ -168,7 +169,8 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
 
 /**
  * The bar above a terminal. Desktop shows everything in a row; the phone gets a slim bar
- * (back, light, name) with the rest behind a menu, so the terminal keeps the screen.
+ * (back, light, name) with the rest behind a menu, so the terminal keeps the screen. A session
+ * called by its title has its made-up name in small under it; the bar is as tall either way.
  */
 export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
   const desktop = useIsDesktop();
@@ -179,8 +181,9 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const [worktrees, setWorktrees] = useState(false);
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
-  const name = <InlineRename value={s.name} editing={renaming} onEditingChange={setRenaming} onRename={(n) => void actions.rename(s.id, n)} />;
-  const path = displayPath(s.cwd, home);
+  const folder = sessionFolder(s);
+  const name = <InlineRename value={sessionName(s)} byline={sessionByline(s)} typed={s.named} editing={renaming} onEditingChange={setRenaming} onRename={(n) => void actions.rename(s.id, n)} />;
+  const path = displayPath(folder, home);
   const light = <StatusLight state={look.light} label={display.label} className="shead__light" />;
   // what the agent said it needs ("Claude needs your permission to use Bash"): beside its state where there is room
   const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail ? display.detail : null;
@@ -196,7 +199,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         )}
         <AgentTag agent={s.agent} fake={s.fake} />
         {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
-        <span className="shead__path mono" title={s.cwd}>
+        <span className="shead__path mono" title={folder}>
           {path}
         </span>
         {/* the marks are also the way to what the session's place offers: its repository's worktrees, the tmux command */}
@@ -221,7 +224,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         <DockToggle icon="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10" title="Key bar: Esc, Ctrl, arrows…" on={dock.keys} onToggle={() => dock.toggle('keys')} />
         <DockToggle icon="M4 5h16v10H9l-5 4zM8 9h8M8 12h5" title="Compose bar: write a message, send it in one go" on={dock.compose} onToggle={() => dock.toggle('compose')} />
         {/* one stray click must not end an agent's work: asked first, as on the cards (detaching ends nothing, so it is not) */}
-        {display.alive && <StopButton sessionId={s.id} sessionName={s.name} detaches={stopOnlyDetaches(s)} confirm={!stopOnlyDetaches(s)} />}
+        {display.alive && <StopButton sessionId={s.id} sessionName={sessionLabel(s)} detaches={stopOnlyDetaches(s)} confirm={!stopOnlyDetaches(s)} />}
       </>
     );
   } else {
@@ -323,7 +326,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         {tools}
       </header>
       {/* (beside the header, not in it: the header's compact button sizes are not for a dialog) */}
-      {worktrees && <WorktreesDialog dir={s.project ?? s.cwd} onClose={() => setWorktrees(false)} />}
+      {worktrees && <WorktreesDialog dir={s.project ?? folder} onClose={() => setWorktrees(false)} />}
     </>
   );
 }

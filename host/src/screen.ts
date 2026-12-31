@@ -50,6 +50,7 @@ export class Screen {
   #scrolls = 0;
   #cursorHidden = false;
   #mouseEncodings = new Set<number>();
+  #title: string | null = null;
 
   /** Called whenever the emulator has finished parsing a chunk and `pendingBytes` has gone down. */
   onDrain: (() => void) | null = null;
@@ -76,8 +77,16 @@ export class Screen {
     this.#term.onScroll(() => {
       this.#scrolls += 1;
     });
+    this.#term.onTitleChange((title) => {
+      this.#title = title;
+    });
     this.#answerColourQueries(reply);
     this.#trackExtraModes();
+  }
+
+  /** The terminal title as the program last set it (OSC 0 or 2), untouched; null when it never set one. */
+  get title(): string | null {
+    return this.#title;
   }
 
   /** Bytes handed to the emulator that it has not parsed yet (it parses asynchronously). */

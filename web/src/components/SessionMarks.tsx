@@ -28,7 +28,7 @@ function ProjectMark({ project }: { project: string }) {
 export function SessionMarks({ session, className }: { session: Pick<Session, 'project' | 'git' | 'tmux'>; className?: string }) {
   if (!session.project && session.git === null && session.tmux === null) return null;
   return (
-    <span className={'smarks' + (className ? ' ' + className : '')}>
+    <span className={'smarks' + (session.project ? '' : ' smarks--line') + (className ? ' ' + className : '')}>
       {session.project && <ProjectMark project={session.project} />}
       {session.git && <GitMark git={session.git} />}
       {session.tmux && <TmuxMark tmux={session.tmux} />}

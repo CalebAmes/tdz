@@ -63,6 +63,10 @@ export type HostState = {
    *  Checked at the same once-a-second look that computes lastLine. Absent until the host has looked at its screen for the
    *  first time, and from hosts started before this existed: no statement either way. */
   asking?: boolean;
+  /** The terminal title the program set (OSC 0 or 2), made steady (shared/titles.ts: one line, bounded, a moving mark in front
+   *  always the same); "" when it took it away. Read at the same once-a-second look. Absent until the program sets one, and from
+   *  hosts started before this existed. The title of a tmux client is not the title of what runs in tmux. */
+  title?: string;
   cols: number;
   rows: number;
 };
@@ -93,7 +97,7 @@ export const STOP_STEP_MS = 3000;
 export const H_HELLO = 0x68; // 'h'  JSON HostState — first frame on every connection
 export const H_OUTPUT = 0x6f; // 'o'  raw terminal bytes
 export const H_SNAPSHOT = 0x53; // 'S'  JSON { req: number } & Snapshot
-export const H_STATE = 0x74; // 't'  JSON HostState — on resize, exit, and at most once a second while lastOutputAt/lastLine change
+export const H_STATE = 0x74; // 't'  JSON HostState — on resize, exit, and at most once a second while lastOutputAt/lastLine/title change
 //
 // Ordering guarantee the server relies on: on one connection, an H_SNAPSHOT reflects exactly the
 // H_OUTPUT frames sent before it on that connection's stream position and none sent after it — i.e. a

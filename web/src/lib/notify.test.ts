@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Attention, Session } from '../../../shared/api.ts';
+import { noticeFor } from '../../../shared/notices.ts';
 import { DETACHED_LINE } from './sessionState.ts';
 import { inAppPath, notifyState, rewordedEvents, signalEvents, signalLine, titleWithCount, unannounced, wanted } from './notify.ts';
 
@@ -8,6 +9,9 @@ function session(over: Partial<Session> = {}): Session {
   return {
     id: 's1',
     name: 'migrate-db',
+    named: false,
+    title: null,
+    folder: null,
     agent: 'claude',
     command: 'claude',
     profileId: 'claude',
@@ -190,4 +194,12 @@ test('notifyState says why a browser cannot notify', () => {
   assert.equal(notifyState({ ...desktop, hasNotification: false, secure: false, permission: null }), 'insecure');
   // Android: the page cannot show one even when allowed; push can
   assert.equal(notifyState({ ...desktop, android: true, permission: 'granted' }), 'push-only');
+});
+
+test('a session called by its title says in the words which agent it is, and where; a typed name stands alone', () => {
+  const titled = session({ name: 'claude · app 2', title: 'Fix the login' });
+  assert.equal(signalLine({ kind: 'needs-input', session: { ...titled, attention: asks(T1) } }), 'Fix the login needs you — claude · app 2: Claude needs your permission to use Bash');
+  assert.equal(signalLine({ kind: 'turn-done', session: { ...titled, attention: turnDone(T1) } }), 'Fix the login — your turn — claude · app 2');
+  assert.deepEqual(noticeFor({ ...titled, status: 'exited', exitCode: 0 }, 'exited'), { title: 'Fix the login ended', body: 'claude · app 2: Finished.', tag: 'tdz-s1', url: '/sessions/s1' });
+  assert.equal(signalLine({ kind: 'turn-done', session: { ...titled, name: 'mine', named: true, attention: turnDone(T1) } }), 'mine — your turn');
 });

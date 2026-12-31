@@ -11,13 +11,25 @@
 }
 .rename--idle {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.15;
+  text-align: left;
   cursor: text;
 }
-.rename__text {
+.rename__text,
+.rename__byline {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* the made-up name under a title: both lines fit the height one line has */
+.rename__byline {
+  color: var(--text-dim);
+  font-size: 0.6875rem;
+  font-weight: 400;
 }
 @media (hover: hover) {
   .rename--idle:hover {

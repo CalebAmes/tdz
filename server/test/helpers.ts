@@ -57,6 +57,8 @@ export type FakeSession = {
   links: Set<{ output(chunk: Buffer): void; state(): void; drop(): void }>;
   /** The command prints something. */
   print(text: string): void;
+  /** The command sets the terminal's title, as the host reports it (see steadyTitle in shared/titles.ts). */
+  title(steady: string): void;
   /** The command ends; the host reports it and goes away. */
   exit(exitCode: number | null, signal?: string | null): void;
   /** The host dies without a word. */
@@ -99,6 +101,10 @@ export function createFakeHosts(): FakeHosts {
             session.screen += text;
             session.state = { ...session.state, lastOutputAt: new Date().toISOString(), lastLine: text.trim().split("\n").at(-1) ?? "" };
             for (const link of [...session.links]) link.output(Buffer.from(text));
+            for (const link of [...session.links]) link.state();
+          },
+          title(steady) {
+            session.state = { ...session.state, title: steady };
             for (const link of [...session.links]) link.state();
           },
           exit(exitCode, signal = null) {

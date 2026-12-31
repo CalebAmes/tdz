@@ -2,8 +2,8 @@
 // in-memory host and stand-ins for git and tmux, so every turn of events can be produced at will.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Attention, Session, Worktree } from "../../shared/api.ts";
 import { openDatabase } from "../src/db/database.ts";
@@ -60,6 +60,9 @@ function world(over: Partial<SessionManagerDeps> = {}) {
     /** A process id tmux reports for every session's pane. */
     panePid: 424242,
     chrome: { top: 0, bottom: 1 },
+    /** What the clients' panes show, by the client's process. */
+    shown: new Map<number, { command: string; folder: string; title: string }>(),
+    shownAsked: 0,
     calls: [] as string[],
     /** A tmux session comes to exist (a client made it, or somebody did by hand). */
     add(name: string) {
@@ -75,6 +78,11 @@ function world(over: Partial<SessionManagerDeps> = {}) {
       has: async (name: string, known?: KnownTmux | null) => (tmux.silent ? null : (await tmux.port.find(name, known)) !== null),
       identify: async (name: string) => (tmux.silent || !tmux.alive.has(name) ? null : { id: tmux.alive.get(name)!, panes: [tmux.panePid] }),
       chrome: async () => tmux.chrome,
+      async panesShown() {
+        tmux.shownAsked++;
+        if (tmux.silent) throw new Error("tmux timed out after 2 s");
+        return new Map(tmux.shown);
+      },
       async end(name: string, known: KnownTmux | null, mode: "polite" | "now", screenDir: string) {
         tmux.calls.push(`end ${name} ${known?.id ?? "-"} ${mode} ${screenDir}`);
         if (!tmux.silent) tmux.alive.delete(name);
@@ -707,3 +715,157 @@ test("git facts: known when the session starts, looked at again in the backgroun
     assert.equal(w.manager.get(session.id).git?.branch, "fix");
     assert.deepEqual(createSessionStore(w.db).all().find((s) => s.id === session.id)!.git, { branch: "fix", dirty: true, worktree: false });
   }, { gitRefreshMs: 15 }));
+
+// ---- names and titles ------------------------------------------------------------------------------
+
+/** What a session is called and by whom. */
+const called = ({ name, named, title }: Session) => [name, named, title];
+
+test("two sessions of one kind in one folder get numbers that stay while they live; a free one is used again", () =>
+  withWorld(async (w) => {
+    const start = () => w.manager.create({ command: "claude", cwd: w.dirs.repo });
+    const name = (id: string) => w.manager.get(id).name;
+    const [one, two, three] = [await start(), await start(), await start()];
+    assert.deepEqual([one, two, three].map((s) => s.name), ["claude · app", "claude · app 2", "claude · app 3"]);
+    assert.equal((await w.manager.create({ command: "codex", cwd: w.dirs.repo })).name, "codex · app");
+    w.fakeOf(one.id).exit(0);
+    await w.ended(one.id);
+    assert.deepEqual([name(one.id), name(two.id), name(three.id)], ["claude · app", "claude · app 2", "claude · app 3"], "nobody moves up");
+    await w.again();
+    assert.deepEqual([name(two.id), name(three.id)], ["claude · app 2", "claude · app 3"], "nor after a restart of the server");
+    assert.equal((await start()).name, "claude · app", "the ended one does not count");
+    // a typed name leaves its number to others; taking the name away gets a free one
+    w.manager.rename(two.id, { name: "night shift" });
+    assert.equal((await start()).name, "claude · app 2");
+    assert.deepEqual(called(w.manager.rename(two.id, { name: "" })), ["claude · app 4", false, null]);
+    // RESTART: made up again, among those that live now
+    assert.deepEqual(called((await w.manager.restart(one.id)).session), ["claude · app 5", false, null]);
+  }));
+
+test("the agent's title: kept with the session, over a restart of the server and after its end; a typed name stands beside it; RESTART starts without one", () =>
+  withWorld(async (w) => {
+    const session = await w.manager.create({ command: "claude", cwd: w.dirs.repo });
+    const fake = w.fakeOf(session.id);
+    const now = () => w.manager.get(session.id);
+    fake.title("✳ Claude Code");
+    assert.equal(now().title, null);
+    fake.title("✳ Fix the\u202e login");
+    assert.deepEqual(called(now()), ["claude · app", false, "Fix the login"]);
+    assert.deepEqual(called(w.manager.rename(session.id, { name: "mine" })), ["mine", true, "Fix the login"]);
+    fake.title("✳ Write the tests");
+    assert.deepEqual(called(now()), ["mine", true, "Write the tests"]);
+    assert.deepEqual(called(w.manager.rename(session.id, { name: " " })), ["claude · app", false, "Write the tests"]);
+    // a host of an older version says nothing about titles: what is known stands
+    fake.state = { ...fake.state, title: undefined };
+    await w.again();
+    assert.equal(now().title, "Write the tests");
+    // the agent takes its title away as it quits
+    fake.title("");
+    fake.exit(0);
+    assert.equal((await w.ended(session.id)).title, "Write the tests");
+    await w.again();
+    assert.equal(now().title, "Write the tests");
+    assert.deepEqual(called((await w.manager.restart(session.id)).session), ["claude · app", false, null]);
+    // one set while the server was away is in the host's last word
+    const other = await w.manager.create({ command: "claude", cwd: w.dirs.sub, name: "typed" });
+    w.manager.close();
+    w.fakeOf(other.id).title("✳ Last words");
+    w.fakeOf(other.id).exit(0);
+    await w.again();
+    assert.deepEqual(called(await w.ended(other.id)), ["typed", true, "Last words"]);
+    assert.deepEqual(called((await w.manager.restart(other.id)).session), ["typed", true, null]);
+  }));
+
+test("a title that keeps changing reaches subscribers at most once a second, and one that says nothing new not at all", () =>
+  withWorld(async (w) => {
+    const session = await w.manager.create({ command: "claude", cwd: w.dirs.repo });
+    const fake = w.fakeOf(session.id);
+    await delay(20);
+    let told = 0;
+    w.manager.onChange(() => told++);
+    for (let i = 0; i < 60; i++) {
+      fake.title(`✳ Step ${i}`);
+      await delay(5);
+    }
+    assert.ok(told <= 2, `told ${told} times`);
+    await until(() => told > 0 && w.manager.get(session.id).title === "Step 59", "the last title");
+    await delay(1100);
+    const before = told;
+    fake.title("✳ Step 59");
+    await delay(1100);
+    assert.equal(told, before);
+  }));
+
+test("in tmux the title is the pane's, asked for when the session prints, not at every state; the client's own title does not count", () =>
+  withWorld(async (w) => {
+    const session = await w.inTmux({ command: "claude", cwd: w.dirs.repo });
+    w.tmux.add("work");
+    const { session: window } = await w.manager.attachTmux("work", w.dirs.repo, {});
+    const show = (id: string, title: string, command = "claude") => w.tmux.shown.set(w.fakeOf(id).state.childPid!, { command, folder: w.dirs.sub, title });
+    const title = (id: string) => w.manager.get(id).title;
+    w.fakeOf(session.id).title('tdz-x:0:sh - "mac"'); // set-titles of the person's configuration
+    show(session.id, "⠐ Fix the login");
+    show(window.id, "✳ Write the tests");
+    w.fakeOf(session.id).print("x\n");
+    await until(() => title(session.id) === "Fix the login" && title(window.id) === "Write the tests", "both titles");
+    // the agent in the tmux session TDZ only looks into ended, and the shell left its title standing; in the other one the agent took its title away
+    show(window.id, "✳ Write the tests", "-zsh");
+    show(session.id, "");
+    const asked = w.tmux.shownAsked;
+    for (let i = 0; i < 50; i++) w.fakeOf(session.id).print(`${i}\n`);
+    await until(() => title(window.id) === null, "the window's title to go");
+    assert.equal(title(session.id), "Fix the login");
+    assert.ok(w.tmux.shownAsked - asked <= 2, `asked ${w.tmux.shownAsked - asked} times`);
+    // tmux does not answer: what is known stands
+    w.tmux.silent = true;
+    w.fakeOf(session.id).print("y\n");
+    await until(() => w.logs.some((line) => line.includes("panes show")), "the failure");
+    assert.equal(title(session.id), "Fix the login");
+    assert.equal(w.manager.get(session.id).folder, null, "an agent keeps the folder it was started in");
+  }, { tmuxPanesMs: 50 }));
+
+test("a shell in tmux is where its person took it: folder, name and branch go along, a restart begins where it was started", () =>
+  withWorld(async (w) => {
+    for (const dir of [w.dirs.repo, w.dirs.sub]) w.git.factsOf.set(dir, { branch: basename(dir), dirty: false, worktree: false });
+    const shell = () => w.inTmux({ command: "", cwd: w.dirs.repo });
+    const [one, two] = [await shell(), await shell()];
+    w.tmux.add("work");
+    const { session: window } = await w.manager.attachTmux("work", w.dirs.repo, {});
+    const goTo = (id: string, folder: string, command = "zsh") => {
+      w.tmux.shown.set(w.fakeOf(id).state.childPid!, { command, folder, title: "kai@mac: " + folder });
+      w.fakeOf(id).print(`cd ${folder}\n`);
+    };
+    const now = (id: string) => {
+      const { name, folder, cwd, git } = w.manager.get(id);
+      assert.equal(cwd, w.dirs.repo);
+      return [name, folder, git?.branch];
+    };
+    assert.deepEqual([now(one.id), now(two.id)], [["shell · app", null, "app"], ["shell · app 2", null, "app"]]);
+    const seen: unknown[] = [];
+    w.manager.onChange(() => seen.push(now(two.id)));
+    goTo(two.id, w.dirs.sub);
+    goTo(window.id, w.dirs.sub);
+    const sub = basename(w.dirs.sub);
+    await until(() => now(two.id)[1] !== null && now(window.id)[1] !== null, "both to follow");
+    assert.deepEqual(now(two.id), [`shell · ${sub}`, w.dirs.sub, sub], "the first of its name there");
+    assert.deepEqual(now(window.id), ["tmux · work", w.dirs.sub, sub]);
+    assert.ok(seen.every((state) => ["app", sub].includes((state as string[])[2]!) && ((state as string[])[1] === null) === ((state as string[])[2] === "app")), "never the branch of another folder");
+    // a program's own folder is not the shell's
+    goTo(two.id, "/", "make");
+    goTo(one.id, w.dirs.sub);
+    await until(() => now(one.id)[1] !== null, "the other shell");
+    assert.deepEqual([now(one.id)[0], now(two.id)[0]], [`shell · ${sub} 2`, `shell · ${sub}`], "who was there first keeps the name");
+    // a typed name stays; without it, back home
+    w.manager.rename(one.id, { name: "mine" });
+    goTo(one.id, realpathSync(w.dirs.repo));
+    await until(() => now(one.id)[1] === null, "the way back");
+    assert.equal(now(one.id)[0], "mine");
+    assert.equal(w.manager.rename(one.id, { name: "" }).name, "shell · app");
+    await w.again();
+    assert.deepEqual(now(two.id).slice(0, 2), [`shell · ${sub}`, w.dirs.sub], "remembered");
+    w.tmux.alive.delete(w.manager.get(two.id).tmux!.name);
+    w.fakeOf(two.id).exit(0);
+    assert.equal((await w.ended(two.id)).folder, w.dirs.sub);
+    const { session: again } = await w.manager.restart(two.id);
+    assert.deepEqual([again.name, again.folder, again.cwd], ["shell · app 2", null, w.dirs.repo]);
+  }, { tmuxPanesMs: 50 }));

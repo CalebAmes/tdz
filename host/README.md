@@ -24,7 +24,7 @@ The wire format and every file name are defined in `src/protocol.ts`, which is t
 | file | written by | what |
 |---|---|---|
 | `meta.json` | server | what to run: program, arguments, folder, environment, size, socket path |
-| `state.json` | host | pids, running/exited, exit code or signal, error, times, last line, size. Rewritten atomically: at start, at exit, and at most every 5 s while something changed |
+| `state.json` | host | pids, running/exited, exit code or signal, error, times, last line, title, size. Rewritten atomically: at start, at exit, and at most every 5 s while something changed |
 | `output.log` | host | every byte the command printed. Past 16 MB it becomes `output.log.1` (one old part is kept) |
 | `final.json` | host | the screen (with scrollback) at the moment the command exited |
 | `host.log` | host | the host's own diagnostics; normally empty |
@@ -44,6 +44,10 @@ The wire format and every file name are defined in `src/protocol.ts`, which is t
 - `asking` in the state is worked out at that same look: true while the bottom of the visible
   screen shows one of the agents' known question wordings (`shared/asking.ts`, the list the
   browser's compose bar also uses). The server turns it into the session's "needs you".
+- `title` in the state is the terminal title the program set (OSC 0 or 2), read at that look too and
+  made steady (`shared/titles.ts`): one line, bounded, and a mark in front that moves while an agent
+  works is always the same one, so a spinner is no news. Which titles are worth showing is the
+  server's to decide (`server/src/sessions/title.ts`), and for a session in tmux it asks tmux instead.
 - The host answers the program's questions to the terminal (cursor position, device attributes,
   colours) itself, so there is exactly one answer however many viewers are attached. Viewers must
   not answer.

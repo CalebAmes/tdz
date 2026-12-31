@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '../../../shared/api.ts';
+import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../../shared/session-name.ts';
+import type { NamedSession } from '../../../shared/session-name.ts';
 import { useChangeCount } from '../hooks/useChangeCount.ts';
 import { useSessionActions } from '../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../hooks/useSessionDisplay.ts';
@@ -41,6 +43,10 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
   const navigate = useNavigate();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  /** Everything it is called, for the labels of its buttons. */
+  const label = sessionLabel(s);
+  const byline = sessionByline(s);
+  const folder = sessionFolder(s);
   const wipes = useChangeCount(look.tone, worthWipe);
   // what the agent itself said it needs is a sentence, not a word beside the light: it gets a line of its own
   const saidByAgent = look.tone === 'needs' || look.tone === 'turn';
@@ -64,7 +70,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
     <article
       className={'scard rise scard--' + look.tone + (leaving ? ' is-leaving' : '')}
       style={{ '--i': index } as CSSProperties}
-      aria-label={s.name}
+      aria-label={label}
       aria-hidden={leaving || undefined}
       data-flip={s.id}
       ref={card}
@@ -86,14 +92,20 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
               {display.detail}
             </p>
           )}
-          <h3 className="scard__name">{s.name}</h3>
+          <h3 className="scard__name" title={sessionName(s)}>
+            {sessionName(s)}
+          </h3>
           <div className="scard__meta mono">
             <AgentTag agent={s.agent} fake={s.fake} />
             {/* where it runs: the agent's name, then as much of the folder as there is room for */}
             <span className="scard__where">
               {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} link={!sample} />}
-              <span className="scard__path" title={s.cwd}>
-                <span className="scard__path-text">{displayPath(s.cwd, home)}</span>
+              {/* (called by its title, the made-up name comes before the folder: on the line that is there anyway, so the card keeps its height) */}
+              <span className="scard__path" title={byline === null ? folder : byline + ' in ' + folder}>
+                <span className="scard__path-text">
+                  {byline !== null && <span className="scard__byline">{byline}</span>}
+                  {displayPath(folder, home)}
+                </span>
               </span>
             </span>
           </div>
@@ -122,9 +134,9 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
                   {stopWords(stopOnlyDetaches(s)).verb}
                 </Button>
               ) : (
-                <StopButton sessionId={s.id} sessionName={s.name} detaches={stopOnlyDetaches(s)} confirm />
+                <StopButton sessionId={s.id} sessionName={label} detaches={stopOnlyDetaches(s)} confirm />
               )}
-              <Button size="sm" variant="primary" onClick={open} disabled={sample} aria-label={'Attach to ' + s.name}>
+              <Button size="sm" variant="primary" onClick={open} disabled={sample} aria-label={'Attach to ' + label}>
                 Attach
               </Button>
             </>
@@ -132,25 +144,25 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
             // Nothing ended. First what brings it back: the same call attaches a new terminal to
             // what is still running in tmux. Forgetting it comes last, and says what it does not do.
             <>
-              <Button size="sm" variant="primary" onClick={() => void restart()} disabled={sample} busy={restarting} aria-label={'Attach to ' + s.name + ' again'}>
+              <Button size="sm" variant="primary" onClick={() => void restart()} disabled={sample} busy={restarting} aria-label={'Attach to ' + label + ' again'}>
                 Re-attach
               </Button>
-              <Button size="sm" variant="ghost" onClick={open} disabled={sample} title="Look at what it showed last" aria-label={'View what ' + s.name + ' showed last'}>
+              <Button size="sm" variant="ghost" onClick={open} disabled={sample} title="Look at what it showed last" aria-label={'View what ' + label + ' showed last'}>
                 View
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmingDelete(true)} disabled={sample} aria-label={'Delete ' + s.name}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmingDelete(true)} disabled={sample} aria-label={'Delete ' + label}>
                 Delete
               </Button>
             </>
           ) : (
             <>
-              <Button size="sm" variant="danger" onClick={() => setConfirmingDelete(true)} disabled={sample} aria-label={'Delete ' + s.name}>
+              <Button size="sm" variant="danger" onClick={() => setConfirmingDelete(true)} disabled={sample} aria-label={'Delete ' + label}>
                 Delete
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => void restart()} disabled={sample} busy={restarting} aria-label={'Restart ' + s.name}>
+              <Button size="sm" variant="ghost" onClick={() => void restart()} disabled={sample} busy={restarting} aria-label={'Restart ' + label}>
                 Restart
               </Button>
-              <Button size="sm" variant="ghost" onClick={open} disabled={sample} title="Look at the final screen" aria-label={'View the final screen of ' + s.name}>
+              <Button size="sm" variant="ghost" onClick={open} disabled={sample} title="Look at the final screen" aria-label={'View the final screen of ' + label}>
                 View
               </Button>
             </>
@@ -168,7 +180,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
             void actions.remove(s.id);
           }}
         >
-          <DeleteWarning name={s.name} tmuxName={detached ? s.tmux?.name : undefined} />
+          <DeleteWarning session={s} tmuxName={detached ? s.tmux?.name : undefined} />
         </ConfirmDialog>
       )}
     </article>
@@ -179,12 +191,19 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
  * The text of the delete confirmation; shared with the terminal view. `tmuxName`: the session is
  * only detached — what runs in it goes on in that tmux session, and deleting does not end it.
  */
-export function DeleteWarning({ name, tmuxName }: { name: string; tmuxName?: string }) {
+export function DeleteWarning({ session, tmuxName }: { session: NamedSession; tmuxName?: string }) {
+  const byline = sessionByline(session);
+  const name = (
+    <>
+      <strong className="mono">{sessionName(session)}</strong>
+      {byline !== null && <span className="dim"> ({byline})</span>}
+    </>
+  );
   if (tmuxName !== undefined) {
     return (
       <>
         <p>
-          <strong className="mono">{name}</strong> is still running in tmux — deleting only forgets it here: its card and its saved output go, what runs in it does not stop.
+          {name} is still running in tmux — deleting only forgets it here: its card and its saved output go, what runs in it does not stop.
         </p>
         <p>
           It stays in the TMUX list as <strong className="mono">{tmuxName}</strong>, where it can be attached to again, or ended. This cannot be undone.
@@ -194,7 +213,7 @@ export function DeleteWarning({ name, tmuxName }: { name: string; tmuxName?: str
   }
   return (
     <p>
-      Remove <strong className="mono">{name}</strong> and its saved output? The folder it ran in is not touched. This cannot be undone.
+      Remove {name} and its saved output? The folder it ran in is not touched. This cannot be undone.
     </p>
   );
 }

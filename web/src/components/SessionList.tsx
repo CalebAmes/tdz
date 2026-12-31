@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { Session } from '../../../shared/api.ts';
+import { sessionByline, sessionFolder, sessionName } from '../../../shared/session-name.ts';
 import { useChangeCount } from '../hooks/useChangeCount.ts';
 import { useFlip } from '../hooks/useFlip.ts';
 import { useFx } from '../hooks/useFx.tsx';
@@ -22,6 +23,7 @@ import './SessionList.css';
 function Row({ session: s, selected, leaving }: { session: Session; selected: boolean; leaving: boolean }) {
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
+  const byline = sessionByline(s);
   const wipes = useChangeCount(look.tone, worthWipe);
   return (
     <li data-flip={s.id} className={leaving ? 'is-leaving' : undefined} aria-hidden={leaving || undefined}>
@@ -30,7 +32,9 @@ function Row({ session: s, selected, leaving }: { session: Session; selected: bo
         <Sprite character={characterOf(s.agent)} state={look.sprite} scale={2} paused={look.tone === 'stale'} className="slist__who" />
         <span className="slist__what">
           <span className="slist__row">
-            <span className="slist__name">{s.name}</span>
+            <span className="slist__name" title={sessionName(s)}>
+              {sessionName(s)}
+            </span>
             <ViewerCount count={s.viewers} />
           </span>
           <span className="slist__row">
@@ -45,7 +49,11 @@ function Row({ session: s, selected, leaving }: { session: Session; selected: bo
             </span>
           )}
           <SessionMarks session={s} />
-          <span className="slist__path mono">{displayPath(s.cwd, home)}</span>
+          {/* the made-up name shares the folder's line: a row is as tall with a title as without one, and never moves the others */}
+          <span className="slist__path mono">
+            {byline !== null && <span className="slist__byline">{byline}</span>}
+            {displayPath(sessionFolder(s), home)}
+          </span>
         </span>
       </Link>
     </li>

@@ -147,6 +147,7 @@ and times. Resuming prints the saved transcript and carries on in the same file.
 | `src/ipsum.ts` | the word bank and everything generated from it |
 | `src/render.ts` | answer blocks to terminal lines or markdown; boxes and tables |
 | `src/term.ts` | ANSI, colours, text width, key decoding, raw mode and restore |
+| `src/title.ts` | the terminal title, as each of the three sets it |
 | `src/hooks.ts` | the launch-time hooks (`--settings`, `-c notify=`) and running them |
 | `src/editor.ts`, `src/select.ts` | the input line and choice lists |
 | `src/live.ts`, `src/inline.ts` | the inline UI shared by claude and codex |

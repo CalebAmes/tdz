@@ -70,3 +70,14 @@ test("lastLine skips frame-only lines, strips frame edges and is cut at 200 char
   assert.equal(Array.from(line).length, 200);
   assert.ok(line.startsWith("long long"));
 });
+
+test("the title is the last one set, by OSC 0 or 2, and is not part of what a snapshot or the fingerprint says", async (t) => {
+  const { screen } = await screenAfter(20, 4, "\x1b]1;icon only\x07hello");
+  t.after(() => screen.dispose());
+  assert.equal(screen.title, null);
+  const before = screen.fingerprint();
+  screen.write(Buffer.from("\x1b]0;✳ One\x07\x1b]2;⠂ Two; three\x1b\\"));
+  await new Promise<void>((done) => screen.whenParsed(done));
+  assert.equal(screen.title, "⠂ Two; three");
+  assert.equal(screen.fingerprint(), before);
+});

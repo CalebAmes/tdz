@@ -11,6 +11,9 @@ function session(over: Partial<Session> = {}): Session {
   return {
     id: 's1',
     name: 'claude · neon-market',
+    named: false,
+    title: null,
+    folder: null,
     agent: 'claude',
     command: 'claude',
     profileId: 'claude',

@@ -8,6 +8,7 @@ import { constants as osConstants } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawn as spawnPty } from "node-pty";
 import type { IPty } from "node-pty";
+import { steadyTitle } from "../../shared/titles.ts";
 import { ClientHub, isSocketAnswering } from "./hub.ts";
 import { writeJsonAtomic } from "./files.ts";
 import { keepReadingAfterExit } from "./final-output.ts";
@@ -107,8 +108,9 @@ async function runHost(sessionDir: string, meta: HostMeta): Promise<void> {
   let lastChunkAt = 0;
   let outputSinceLook = false;
   let lastFingerprint: string | null = null;
+  let lastTitle: string | null = null;
 
-  /** Brings lastOutputAt, lastLine and asking up to date with the emulator; true if any of them changed. */
+  /** Brings lastOutputAt, lastLine, asking and title up to date with the emulator; true if any of them changed. */
   function lookAtScreen(): boolean {
     let changed = false;
     if (outputSinceLook) {
@@ -130,6 +132,14 @@ async function runHost(sessionDir: string, meta: HostMeta): Promise<void> {
     if (asking !== state.asking) {
       state.asking = asking;
       changed = true;
+    }
+    if (screen.title !== null && screen.title !== lastTitle) {
+      lastTitle = screen.title;
+      const title = steadyTitle(screen.title);
+      if (title !== state.title) {
+        state.title = title;
+        changed = true;
+      }
     }
     return changed;
   }

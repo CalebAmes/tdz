@@ -16,8 +16,10 @@ export const NAME_MAX = 100;
 
 /** What a new session is made from, after validation. */
 export type Plan = {
-  /** Null: the server makes one up from `label` and the folder. */
+  /** The name the person typed; null when they did not. */
   name: string | null;
+  /** The name for when none is typed; null: made up from `label` and the folder. */
+  madeName: string | null;
   label: string;
   agent: AgentKind;
   /** The command as the person wrote it. */
@@ -113,6 +115,7 @@ export function planFromInput(body: unknown, deps: RequestDeps): Plan {
     agentPath: from?.path ?? null,
     agentName: from?.name ?? null,
     name: (given(input.name) ? parseName(input.name) : "") || null, // no visible name: the default
+    madeName: null,
     cols: clampCols(input.cols),
     rows: clampRows(input.rows),
     project,

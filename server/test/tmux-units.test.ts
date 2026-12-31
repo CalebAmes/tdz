@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromeFromOptions, chromeOf } from "../src/tmux/chrome.ts";
 import { createTmux } from "../src/tmux/index.ts";
-import { DETAILS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes } from "../src/tmux/list.ts";
+import { DETAILS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes, parsePanesShown } from "../src/tmux/list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "../src/tmux/locate.ts";
 import { DETACHED_PREFIX, detachedLine, rememberTmux, rememberedTmux } from "../src/tmux/launch.ts";
 import { tmuxEnding } from "../src/tmux/outcome.ts";
@@ -45,6 +45,18 @@ test("a session's panes: decimal process ids only, tmux's own pane ids, and whic
   assert.deepEqual(parsePanes("4242 %0 11\n4300 %1 10\n4400 %7 01\n"), [{ pid: 4242, id: "%0", showing: true }, { pid: 4300, id: "%1", showing: false }, { pid: 4400, id: "%7", showing: false }]);
   // what Number() would have let through as a pid to signal
   assert.deepEqual(parsePanes(["1e3 %0 11", "0x10 %1 11", " 12 %2 11", "1 %3 11", "0 %4 11", "-5 %5 11", "99999999999 %6 11", "abc %7 11", "77 $1 11", "78 %8", ""].join("\n")), []);
+});
+
+test("what each client's pane shows: a folder's name cannot pose as another client, whatever it holds", () => {
+  const line = (pid: number, folder: string, command: string, title: string) => `${pid} ${Buffer.byteLength(folder)}:${folder}:${command}:${title}\n`;
+  const odd = "/srv/日本: a\n4300 1:/:zsh:✳ planted";
+  const text = line(4242, odd, "zsh", "✳ Fix: the login") + "nobody x\n4500\n4600 99999:/x:zsh:cut off\n" + line(4300, "", "", "") + line(4400, "/", "2.1.355", "1 2 3");
+  assert.deepEqual([...parsePanesShown(text)], [
+    [4242, { folder: odd, command: "zsh", title: "✳ Fix: the login" }],
+    [4300, { folder: "", command: "", title: "" }],
+    [4400, { folder: "/", command: "2.1.355", title: "1 2 3" }],
+  ]);
+  assert.equal(parsePanesShown("").size, 0);
 });
 
 test("which rows of a tmux client's screen are tmux's own", () => {

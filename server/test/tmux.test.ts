@@ -3,7 +3,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Session, TermServerMessage, TmuxSession, TmuxStatus } from "../../shared/api.ts";
@@ -558,6 +558,32 @@ test("the pane a session shows, as text: its history too, wrapped lines in one p
   assert.equal((await paneOf("nobody")).status, 404);
   for (const more of ["&lines=-1", "&lines=5001", "&lines=x", "&lines=1&lines=2"]) assert.equal((await paneOf(plain.id, more)).status, 400, more);
   assert.equal((await server.api("GET", "/tmux/pane")).status, 400);
+});
+
+test("titles and folders come from the pane, in both roles: a program's title is shown until the shell is back, a shell is where it was taken, an agent where it was started", { skip }, async () => {
+  const there = join(server.home, "there and: back");
+  mkdirSync(there);
+  const real = realpathSync(there);
+  tmux("new-session", "-d", "-s", "walk", "-c", server.home, SH);
+  const window = (await server.api("POST", "/tmux/attach", { name: "walk" })).body as Session;
+  await server.api("PATCH", "/settings", { tmux: true });
+  const shell = (await server.api("POST", "/sessions", { command: "", cwd: server.home })).body as Session;
+  const agent = (await server.api("POST", "/sessions", { command: "sh -c 'cd /; printf \"\\033]2;\\342\\234\\263 Fix the login\\007working\"; exec sleep 60'", cwd: server.home })).body as Session;
+  await server.api("PATCH", "/settings", { tmux: false });
+  await until(async () => (await sessionNow(agent.id)).title === "Fix the login", "the title of the launched one", 15_000);
+  assert.equal((await sessionNow(agent.id)).cwd, server.home);
+  for (const { id, name } of [window, shell]) {
+    const term = await terminal(id);
+    term.type(`cd '${there}'; printf '\\033]2;\\342\\234\\263 Write the tests\\007'; cat\r`);
+    await until(async () => (await sessionNow(id)).title === "Write the tests", "the program's title", 15_000);
+    term.type("\x03");
+    await until(async () => (await sessionNow(id)).folder === real, "the folder", 15_000);
+    const now = await sessionNow(id);
+    assert.deepEqual([now.title, now.cwd, now.name], [null, id === shell.id ? server.home : window.cwd, id === shell.id ? "shell · there and: back" : name]);
+    term.close();
+  }
+  for (const { id } of [window, shell, agent]) await server.api("POST", `/sessions/${id}/kill`);
+  tmux("kill-session", "-t", idOf("walk"));
 });
 
 test("no tmux on the machine: the status says why, the setting cannot be turned on, attach and kill are refused, sessions start as ever", async () => {
