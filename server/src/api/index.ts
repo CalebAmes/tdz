@@ -12,6 +12,7 @@ import type { TmuxService } from "../tmux/index.ts";
 import type { Kb } from "../kb/index.ts";
 import type { Push } from "../push/index.ts";
 import type { AttentionService } from "../signals/attention.ts";
+import type { UsageService } from "../usage/index.ts";
 import { agentRootsRouter, agentsRouter, contextSettingsRouter, filesRouter, skillsRouter } from "./context.ts";
 import { kbRouter } from "./kb.ts";
 import { legacyZoneRouter } from "./legacy-zone.ts";
@@ -22,6 +23,7 @@ import { pushRouter } from "./push.ts";
 import { sessionsRouter } from "./sessions.ts";
 import { tmuxRouter } from "./tmux.ts";
 import { signalRouter } from "./signals.ts";
+import { usageRouter } from "./usage.ts";
 
 export type Services = {
   manager: SessionManager;
@@ -34,6 +36,7 @@ export type Services = {
   push: Push;
   git: GitService;
   tmux: TmuxService;
+  usage: UsageService;
   /** What "~" means on this server. */
   home: string;
   /** The retired zone folder and the home directory its links went into (see legacy-zone.ts). */
@@ -59,6 +62,7 @@ export function apiRouter(services: Services): Router {
   router.use("/tmux", tmuxRouter(services.tmux, services.manager, services.home));
   router.use("/signal", signalRouter(services.attention));
   router.use("/push", pushRouter(services.push));
+  router.use("/usage", usageRouter(services.usage));
   router.use("/legacy-zone", legacyZoneRouter(services.legacyZone.zoneDir, services.legacyZone.home, context.discovery.invalidate));
   return router;
 }

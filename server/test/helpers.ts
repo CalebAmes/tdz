@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import WebSocket from "ws";
-import type { Session, TermServerMessage } from "../../shared/api.ts";
+import type { EventsMessage, Session, TermServerMessage, Usage } from "../../shared/api.ts";
 import { isAlive, readState } from "../../host/src/client.ts";
 import { loadConfig } from "../src/config.ts";
 import type { Config } from "../src/config.ts";
@@ -244,7 +244,9 @@ export async function startTestServer(options: ServerOptions & { dataDir?: strin
     FAKE_AGENT_SPEED: "0",
     FAKE_AGENT_HOME: join(dataDir, "fake-agent"),
   };
-  const server = await startServer(testConfig(dataDir, { TDZ_FAKE_AGENTS: "1", ...options.config }), testGuard(), { log: () => {}, env, home, scanCacheMs: 0, ...options });
+  // Nobody is asked for usage unless the test says how: with the stand-ins off it would be the person's own CLIs.
+  const usage: ServerOptions["usage"] = { read: async () => ({ problem: { kind: "not-found", detail: null } }) };
+  const server = await startServer(testConfig(dataDir, { TDZ_FAKE_AGENTS: "1", ...options.config }), testGuard(), { log: () => {}, env, home, scanCacheMs: 0, usage, ...options });
   const origin = `http://127.0.0.1:${server.port}`;
   return {
     ...server,
@@ -438,14 +440,20 @@ export async function openTerm(server: { origin: string }, sessionId: string): P
   };
 }
 
-/** The session lists an events socket has received. */
-export async function openEvents(server: { origin: string }): Promise<{ lists: Session[][]; close(): Promise<void> }> {
+/** The session lists and the usage an events socket has received. */
+export async function openEvents(server: { origin: string }): Promise<{ lists: Session[][]; usage: Usage[]; close(): Promise<void> }> {
   const ws = connectWs(`${server.origin.replace("http", "ws")}/ws/events`, server.origin);
   const lists: Session[][] = [];
-  ws.on("message", (data) => lists.push((JSON.parse(data.toString()) as { sessions: Session[] }).sessions));
+  const usage: Usage[] = [];
+  ws.on("message", (data) => {
+    const message = JSON.parse(data.toString()) as EventsMessage;
+    if (message.t === "sessions") lists.push(message.sessions);
+    else usage.push(message.usage);
+  });
   await new Promise((resolve, reject) => ws.once("open", resolve).once("error", reject));
   return {
     lists,
+    usage,
     close: () =>
       new Promise((resolve) => {
         ws.once("close", () => resolve());

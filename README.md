@@ -11,6 +11,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **Sessions keep running.** Each one lives in a separate process, so closing the tab or restarting TDZ does not touch it. A reboot does end them.
 - **It tells you when an agent is waiting.** A card says NEEDS YOU when the agent asks something and YOUR TURN when it is done. It can also send a notification to your phone.
 - **It works on a phone.** There is a row of keys for Esc, arrows, Ctrl, and Tab, plus a normal text box for writing prompts. The same session can be open on your phone and your desktop at once.
+- **It shows how much of your limits is used.** Claude Code and Codex, always in sight: at the foot of the sidebar, or in the top bar on a phone. Open it for every limit and when it resets.
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
 - **Worktrees.** A session can start on a new branch in a new git worktree.
@@ -54,6 +55,8 @@ TDZ asks Tailscale for the names of the machine when it starts and accepts those
 Anyone who can reach the port can run commands as you. Keep it on your machine or on a private network like Tailscale, and never on the open internet.
 
 TDZ does protect you from other websites in your browser. It refuses requests for a name it does not know, requests that come from another page, and being loaded inside a frame. HTML files from your notes open in a sandbox. It does not protect you from other people or programs on the same machine.
+
+While a page is open, TDZ asks Claude Code and Codex every 10 minutes how much of your limits is used, by running `claude -p "/usage"` and `codex app-server` for a few seconds. That uses no tokens. TDZ does not read your logins, and keeps only the limits, the plan name, and any credits. You can turn it off for each of them under System.
 
 ## Settings
 

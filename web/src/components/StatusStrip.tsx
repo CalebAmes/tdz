@@ -1,10 +1,12 @@
 import { Link as RouterLink } from 'react-router-dom';
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
+import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useNow } from '../hooks/useNow.ts';
 import { formatClock, formatDuration } from '../format.ts';
 import { Misprint } from './Misprint.tsx';
 import { StatusLight } from './StatusLight.tsx';
+import { UsageStrip } from './usage/UsageSheet.tsx';
 import './StatusStrip.css';
 
 function Clock() {
@@ -19,11 +21,12 @@ function Uptime({ base, at }: { base: number; at: number }) {
 
 /**
  * The live status line, fed by the server link (health poll + live socket). On desktop it is a thin strip over the
- * main area; on phones it is the top bar and also carries the logo.
+ * main area; on phones it is the top bar and also carries the logo and the usage (on desktop that is in the sidebar).
  */
 export function StatusStrip() {
   const link = useServerLink();
   const { calm, toggle } = useFx();
+  const desktop = useIsDesktop();
   const h = link.status === 'online' ? link.health : null;
 
   return (
@@ -52,6 +55,7 @@ export function StatusStrip() {
       </dl>
 
       <span className="strip__spacer" />
+      {!desktop && <UsageStrip />}
       <Clock />
       <button type="button" className="strip__fx" onClick={toggle} aria-pressed={!calm} aria-label="Visual effects" title={calm ? 'Calm mode is on: effects are off' : 'Effects are on'}>
         <span className="strip__fx-label">FX</span>

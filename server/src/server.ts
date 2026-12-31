@@ -26,6 +26,9 @@ import { createSessionManager } from "./sessions/manager.ts";
 import type { SessionManager } from "./sessions/manager.ts";
 import { createHookLaunch, writeSignalTool } from "./signals/inject.ts";
 import { createTmux } from "./tmux/index.ts";
+import { createUsageStore } from "./db/usage.ts";
+import { createUsage } from "./usage/index.ts";
+import type { UsageOptions } from "./usage/index.ts";
 import { createEventsHub } from "./ws/events.ts";
 import { createHeartbeat } from "./ws/heartbeat.ts";
 import { createTermHub } from "./ws/term.ts";
@@ -51,6 +54,8 @@ export type ServerOptions = {
   tmuxStopStepMs?: number;
   /** When push messages about "the agent needs you" go out; tests shorten the waits. */
   signals?: { settleMs?: number; minGapMs?: number };
+  /** How the CLIs are asked for their usage, and how soon after a page connects; tests ask nobody. */
+  usage?: Pick<UsageOptions, "read" | "settleMs">;
 };
 
 export type RunningServer = {
@@ -133,9 +138,14 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   // …but telling devices only from here on: a question that was already waiting before this start is not news.
   const notifier = createNotifier({ attention, manager, settings, push, settleMs: options.signals?.settleMs, minGapMs: options.signals?.minGapMs });
 
-  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, context, kb, attention, push, git, tmux, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
+  const usage = createUsage({ store: createUsageStore(db), settings, env: options.env ?? process.env, dataDir: config.dataDir, fakeAgentBin: config.fakeAgentBin, log, ...options.usage });
+  attention.onRaised((id, kind) => {
+    if (kind === "turn-done") usage.turnDone(manager.find(id)?.agent);
+  });
+
+  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
-  const events = createEventsHub(manager);
+  const events = createEventsHub(manager, usage);
   const terms = createTermHub(manager, { log, onInput: attention.input, ...options.term });
   const detachWebSockets = attachWebSockets(server, guard, heartbeat, { events: events.accept, term: terms.accept });
 
@@ -152,6 +162,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     attention.close();
     manager.close();
     tmux.close();
+    usage.close();
     heartbeat.stop();
     db.close();
     throw err;

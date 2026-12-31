@@ -11,6 +11,7 @@ import { StyleGuide } from '../components/styleguide/StyleGuide.tsx';
 import { RecentRepos } from '../components/git/RecentRepos.tsx';
 import { TmuxSettings } from '../components/tmux/TmuxSettings.tsx';
 import { Toggle } from '../components/Toggle.tsx';
+import { UsageSettings } from '../components/usage/UsageSettings.tsx';
 import type { WeatherChoice } from '../components/city/weather.ts';
 import './System.css';
 
@@ -88,6 +89,12 @@ export function System() {
       <SignalsPanel />
       <Panel title="tmux" jp="ティーマックス" accent="steel">
         <TmuxSettings />
+      </Panel>
+      <Panel title="Usage" jp="使用量" accent="steel">
+        <p className="sys__lead dim">
+          While a page is open, TDZ asks each CLI every 10 minutes how much of its limits is used. The CLI does the asking with its own login; TDZ never sees it.
+        </p>
+        <UsageSettings />
       </Panel>
       <Panel title="Worktrees" jp="ワークツリー" accent="steel">
         <RecentRepos />

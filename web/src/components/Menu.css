@@ -3,6 +3,7 @@
   flex: none;
 }
 .menu__trigger {
+  position: relative; /* for a badge */
   display: grid;
   place-items: center;
   width: var(--tap);

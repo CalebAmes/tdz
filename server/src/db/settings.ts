@@ -21,6 +21,7 @@ export function defaultSettings(fakeAgents: boolean): Settings {
     tmux: false,
     hooks: { claude: true, codex: true, opencode: true },
     notify: { needsInput: true, turnDone: false, exited: false },
+    usage: { claude: true, codex: true },
   };
 }
 
@@ -79,6 +80,7 @@ const KEYS: { [K in keyof Settings]: Key<Settings[K]> } = {
   },
   hooks: flags("hooks", CLIS),
   notify: flags("notify", ["needsInput", "turnDone", "exited"]),
+  usage: flags("usage", ["claude", "codex"]),
 };
 const NAMES = Object.keys(KEYS) as (keyof Settings)[];
 
@@ -99,6 +101,7 @@ export function createSettingsStore(db: Db, defaults: Settings, options: Setting
     NAMES.forEach(fill);
     return settings;
   };
+  const listeners = new Set<() => void>();
   const save = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
 
   return {
@@ -114,7 +117,13 @@ export function createSettingsStore(db: Db, defaults: Settings, options: Setting
       };
       NAMES.forEach(check);
       for (const [name, value] of changes) save.run(name, JSON.stringify(value));
+      if (changes.length > 0) for (const listener of listeners) listener();
       return get();
+    },
+    /** Called after a change was stored. */
+    onChange(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }

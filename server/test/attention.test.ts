@@ -466,7 +466,7 @@ function notifying(t: TestContext, notify: Partial<Settings["notify"]> = {}, min
   const notifier = createNotifier({
     attention: base.attention,
     manager: base.manager,
-    settings: { get: () => ({ fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify }) },
+    settings: { get: () => ({ fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify, usage: { claude: true, codex: true } }) },
     push: { send: (payload, options) => void sent.push({ payload, urgency: options.urgency, topic: options.topic }) },
     settleMs: SETTLE_MS,
     minGapMs,

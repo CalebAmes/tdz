@@ -248,7 +248,7 @@ test("settings follow the configured default until they are changed", () => {
   const db = openDatabase(":memory:");
   assert.equal(createSettingsStore(db, defaultSettings(true)).get().fakeAgents, true);
   const settings = createSettingsStore(db, defaultSettings(false));
-  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false } });
+  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: true, codex: true } });
   assert.equal(settings.update({ fakeAgents: true }).fakeAgents, true);
   assert.equal(createSettingsStore(db, defaultSettings(false)).get().fakeAgents, true);
   assert.equal(status(() => settings.update({ fakeAgents: "yes" })), 400);
