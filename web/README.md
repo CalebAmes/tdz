@@ -356,8 +356,9 @@ What the server does is in `../shared/api.ts` ("Worktrees", "tmux") and
   branch there (`Session.git`; cut at 22 characters), an amber dot for uncommitted changes, WT
   for a worktree, and TMUX with the tmux session's name (`Session.tmux`). On a card they get a
   line of their own, only on cards that have any. In the desktop terminal header the marks are
-  also a menu button (WORKTREES OF THIS REPO; COPY `tmux attach -t tdz-…` for a session TDZ
-  started inside tmux); the phone has the same two items in its ⋯ menu. With marks to show,
+  also a menu button (SELECT TEXT FROM THE HISTORY for a session in tmux; WORKTREES OF THIS
+  REPO; COPY `tmux attach -t tdz-…` for a session TDZ started inside tmux); the phone has the
+  same items in its ⋯ menu. With marks to show,
   the header drops the folder, the size, the project and then the kind's tag as the pane narrows.
 - **Worktrees of a repository** (`WorktreesDialog`): from a session's menu — the repository
   the session works in, its project's for an agent on a project — and from SYSTEM → Worktrees,
@@ -523,7 +524,10 @@ app's part is to make that unmistakable without noise.
 | `tmuxKeys.ts` | The tray's tmux keys → bytes: the person's prefix key, alone or followed by one key of tmux's default table. Unit-tested. |
 | `compose/` | The compose bar; `sendPlan.ts` (what a message becomes on the wire) and `composeStore.ts` (drafts and history in localStorage) are unit-tested. |
 | `dockPrefs.ts` | Which bars show, remembered per device class (phone: both; desktop: neither until switched on in the header). |
-| `SelectSheet.tsx` | "Select text": the terminal's text as page text, for the phone's own selection and copy, with a Copy button of its own. |
+| `tmuxMouse.ts` | The mouse in a session in tmux: selecting in the browser, and what of it tmux still gets. |
+| `screenSelect.ts` | What a drag, a double and a triple click select on a screen with panes, its text, and where that text went when the screen was drawn again. Unit-tested. |
+| `clipboardOffer.ts` | Reads a text a program offers for the clipboard (OSC 52). Unit-tested. |
+| `SelectSheet.tsx` | "Select text": the terminal's text as page text, for the phone's own selection and copy, and for tmux's history on a computer, with a Copy button of its own. |
 | `selectText.ts` | Its text: terminal rows as whole lines, the word or line under a press, and that place again in the text tmux hands over. Unit-tested. |
 | `theme.ts` | Reads the terminal colours and font from the design tokens. |
 | `queries.ts` | Stops the browser terminal from answering terminal queries (the session host answers them, once). |
@@ -583,6 +587,32 @@ Things worth knowing before changing it:
   tmux gets the bytes above, and there Cmd+Left does change a number. Option with a letter still types its special character
   (`macOptionIsMeta` stays off). The page always keeps Cmd+Left and Cmd+Right from the browser,
   which would go back or forward.
+- **Selecting with the mouse in tmux works as in any terminal** (`tmuxMouse.ts`), with tmux's
+  mouse mode on or off and nothing to set up. A drag selects, a double click takes a word, a
+  triple click a line, Shift+click goes on to there; Cmd+C (Ctrl+Shift+C where there is no Cmd
+  key; Ctrl+C is the program's) or COPY in the header copies. xterm's own selection is not used
+  for this: it is off while a program tracks the mouse. tmux gets the wheel, and a click as a
+  press and a release when the button comes up without having moved. With Option held (Alt
+  elsewhere) it gets the drag, without the modifier: to resize a pane, or to select in tmux.
+  - A selection stays in the pane it began in. tmux says where the panes are (GET
+    `/api/tmux/layout`, asked as a selection begins); without an answer (an older server) it
+    runs over the whole screen.
+  - It goes with its text when tmux scrolls or draws that elsewhere. Text that has left the
+    screen is still what is copied. Typing or a plain click ends it.
+  - Blanks at the ends of lines are left out. A wrapped line is copied as one only in a pane as
+    wide as the window: there tmux lets the terminal wrap, beside another pane it does not say.
+  - tmux's history is not in the terminal, so a drag cannot go on past the screen. Held above the
+    top of its pane it offers Select text instead, which has the history; that is also in the
+    menu under the TMUX mark in the header.
+  - Sessions not in tmux keep xterm's selection. A program there that tracks the mouse itself
+    (opencode, vim) keeps its drags; Option selects all the same (Shift elsewhere). So it is
+    with a tmux started by hand in a shell, of which TDZ does not know.
+- **A program can put text on the clipboard, never read it** (OSC 52, `clipboardOffer.ts`): tmux
+  does when something is copied in its copy mode. An offer is taken only in the terminal that is
+  on screen with the focus, within a second of a key or a click there, once for each, up to
+  about 1 MB, and a note says "Copied". What was missed in the background is never taken later,
+  and a snapshot has none. Chrome and Firefox (for some seconds after a key or a click) let the
+  page write then; Safari only in a click, so there the note has a COPY button.
 - **Unicode 11 widths are switched on.** Without them emoji are one cell wide and
   every box an agent draws is crooked.
 - On phones the terminal view is pinned to the visual viewport
@@ -643,8 +673,8 @@ Things worth knowing before changing it:
   known for sessions TDZ knows to be in tmux, not for a tmux started by hand inside a shell.
   The browser gives the clipboard only to an https page, and iOS shows its own Paste bubble
   first; without it a toast says why nothing was pasted.
-- **Select text**: a long press on the terminal, SELECT TEXT in the session's menu, or the key
-  in the ··· tray opens the terminal's text as page text (the first two also once the session
+- **Select text**: a long press on the terminal, SELECT TEXT in the session's menu (for a
+  session in tmux also on a computer, under the TMUX mark), or the key in the ··· tray opens the terminal's text as page text (the first two also once the session
   has ended). A press shows the place that was pressed with its word selected (beside a word:
   the line). COPY copies the selection, or everything when nothing is selected, also where the
   phone shows no menu for a selection it did not make itself. A line the terminal wrapped is

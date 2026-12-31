@@ -28,13 +28,13 @@ export type SessionHeaderProps = {
   session: Session;
   fontSize: number;
   onFontSize: (delta: number) => void;
-  /** Copies the terminal selection; omitted when there is nothing selected or no clipboard access. */
+  /** Copies the terminal selection; omitted when there is nothing selected. */
   onCopy?: () => void;
   /** Which input bars show under the terminal, and the switch for each. */
   dock: DockPrefs & { toggle: (bar: keyof DockPrefs) => void };
   /** Phone only: the way back to the list. */
   onBack?: () => void;
-  /** Phone only, in the menu: the terminal's text, to select and copy. */
+  /** In a menu: the terminal's text, to select and copy; with a mouse only for a session in tmux, whose history the terminal does not have. */
   onSelectText: () => void;
   onRestart: () => void;
   onDelete: () => void;
@@ -127,8 +127,8 @@ function StopMenuItem({ sessionId, detaches, close }: { sessionId: string; /** i
 
 /** The command that reaches this session from a terminal on the machine, when it runs inside a tmux session of its own. */
 const attachCommandOf = (s: Session) => (s.tmux?.role === 'launch' ? tmuxAttachCommand(s.tmux.name) : null);
-/** Does the session's place have anything to offer in a menu (its repository's worktrees, a tmux command to copy)? */
-const hasPlaceItems = (s: Session) => s.git !== null || attachCommandOf(s) !== null;
+/** Does the session's place have anything to offer in a menu (its repository's worktrees; its history and a command to copy, in tmux)? */
+const hasPlaceItems = (s: Session) => s.git !== null || s.tmux !== null;
 
 /**
  * Menu items about where the session works: the worktrees of the repository it works in (its
@@ -204,8 +204,22 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         </span>
         {/* the marks are also the way to what the session's place offers: its repository's worktrees, the tmux command */}
         {hasPlaceItems(s) ? (
-          <Menu label={s.git ? 'Branch and worktrees' : 'Reach it from a terminal'} shape="wide" trigger={<SessionMarks session={s} />}>
-            {(close) => <PlaceItems session={s} close={close} onWorktrees={() => setWorktrees(true)} />}
+          <Menu label={s.git ? 'Branch and worktrees' : 'tmux session'} shape="wide" trigger={<SessionMarks session={s} />}>
+            {(close) => (
+              <>
+                {s.tmux && (
+                  <MenuItem
+                    onSelect={() => {
+                      close();
+                      onSelectText();
+                    }}
+                  >
+                    Select text from the history
+                  </MenuItem>
+                )}
+                <PlaceItems session={s} close={close} onWorktrees={() => setWorktrees(true)} />
+              </>
+            )}
           </Menu>
         ) : (
           <SessionMarks session={s} className="shead__marks" />

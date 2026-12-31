@@ -23,10 +23,12 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, WS_CLOSE_REFUSED, WS_CLOSE_UNKNOWN_SESSION } from '../../../../shared/api.ts';
 import type { TermClientMessage, TermServerMessage } from '../../../../shared/api.ts';
+import { getTmuxLayout } from '../../api.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
-import { isNewLineKey, jumpOf, jumpSequence, NEW_LINE } from './keys.ts';
+import { readOffer } from './clipboardOffer.ts';
+import { isCopyKey, isNewLineKey, jumpOf, jumpSequence, NEW_LINE } from './keys.ts';
 import { silenceQueryReplies } from './queries.ts';
 import { findPlace, PLACE_ROWS } from './scrollPlace.ts';
 import type { ScrollPlace } from './scrollPlace.ts';
@@ -37,6 +39,7 @@ import { keepCursorInView } from './cursorInView.ts';
 import type { Screen } from '../../../../shared/asking.ts';
 import { readTerminalFontFamily, readTerminalTheme, terminalFontReady } from './theme.ts';
 import { prefixBytes } from './tmuxKeys.ts';
+import { enableTmuxMouse } from './tmuxMouse.ts';
 import { enableTouchGestures } from './touchGestures.ts';
 
 export type TermLink =
@@ -124,6 +127,7 @@ export type TermHandle = {
    * screen (client coordinates), also what a press there selects (selectText.ts).
    */
   getText: (press?: { x: number; y: number }) => { text: string; spot: Span | null };
+  /** The selected text, "" for none. */
   getSelection: () => string;
   state: () => TermState;
   /** Puts the terminal on the page, filling `box`, and tells `viewer` about it from now on. */
@@ -144,6 +148,12 @@ export type TermViewer = {
   onPinch: (scale: number) => void;
   /** A long press on the terminal, in client coordinates. */
   onHold: (x: number, y: number) => void;
+  /** Selecting with the mouse in tmux went on above what is on screen; where it began, in client coordinates. */
+  onPastTop: (x: number, y: number) => void;
+  /** Ctrl+Shift+C where there is no Cmd key. */
+  onCopyKey: () => void;
+  /** A program put a text on the clipboard (OSC 52), just after the person did something here. null: it is too long. */
+  onOffer: (text: string | null) => void;
 };
 
 export type AttachOptions = { sessionId: string; fontSize: number };
@@ -162,6 +172,9 @@ const FRONT_TIMEOUT_MS = 2000;
 const HOLD_INPUT_MS = 3000;
 /** A phone reports a connection it dropped in its sleep only after the page is visible again. */
 const LOST_ASLEEP_MS = 5000;
+/** A text for the clipboard is only taken from a program this soon after a key or a click in the terminal, and only one for each. */
+const OFFER_MS = 1000;
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
 /** Smallest font used to squeeze a terminal sized by another device into our box. */
 const MIN_FOLLOW_FONT_PX = 4;
 /** Room xterm keeps free at the right edge for its scrollbar (the fit addon subtracts the same). */
@@ -444,6 +457,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
         inOrder(() => {
           if (snapshot !== snapshotNo) return;
           applyingSnapshot = false;
+          live = !background && !awaiting;
           if (place) term.scrollToLine(findPlace(place, Array.from({ length: term.buffer.active.baseY }, (_, y) => historyRow(y))));
           if (following || background) syncSize();
           else decideSize();
@@ -453,6 +467,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
       case 'front':
         if (awaiting !== 'asked') break; // it has left the screen since, and may be back
         current();
+        inOrder(() => (live = !background));
         if (stillFollowing(state.cols, state.rows, message.viewers)) break;
         update({ owner: state.owner || message.viewers <= 1, following: false });
         inOrder(decideSize);
@@ -524,6 +539,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
   let inputTransform: ((data: string) => string) | null = null;
   function sendText(text: string) {
     if (text === '') return;
+    if (!MOUSE_REPORT.test(text) && !FOCUS_REPORT.test(text)) tmuxMouse.clear(); // typing ends a selection
     if (awaiting || (state.stale && !background)) hold(text);
     else if (!background) sendInput(encoder.encode(text));
   }
@@ -545,6 +561,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
   /** Input that does not come through xterm (key bar, compose bar, gestures). Like typing, it brings the view back to the bottom. */
   function sendTyped(text: string) {
     if (!state.synced || state.exit) return;
+    noteAction();
     toBottom();
     sendText(text);
   }
@@ -629,6 +646,11 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     return jump && jumpSequence(jump, inputModes(), { editor: inEditor(), tmuxPrefix: tmux && prefixBytes(tmux.prefix) });
   }
   term.attachCustomKeyEventHandler((event) => {
+    if (!commandKey && isCopyKey(event)) {
+      if (event.type === 'keydown' && state.hasSelection) viewer?.onCopyKey();
+      event.preventDefault(); // (browsers open their developer tools with it)
+      return false;
+    }
     const bytes = ownKey(event);
     if (bytes === null) return true;
     if (event.type === 'keydown' && bytes !== '') term.input(bytes); // as if typed: through onData, and back to the bottom
@@ -636,17 +658,51 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     return false;
   });
 
+  // ---- the clipboard, offered by a program (OSC 52, see clipboardOffer.ts) ---------------------
+
+  // An agent's output must not replace what is on the clipboard behind the person's back. So an offer
+  // is taken only here, where they look and type, and only as the answer to something they just did.
+  let actedAt = -Infinity;
+  /** What is being drawn now is new, and not what was missed in the background. */
+  let live = false;
+  function noteAction() {
+    actedAt = performance.now();
+  }
+  function onOffer(data: string): boolean {
+    const offer = readOffer(data);
+    const here = viewer !== null && !background && live && state.focused && document.visibilityState === 'visible' && document.hasFocus();
+    if (!offer || !here || performance.now() - actedAt > OFFER_MS) return true;
+    actedAt = -Infinity;
+    viewer?.onOffer(offer === 'too long' ? null : offer.text);
+    return true;
+  }
+  term.parser.registerOscHandler(52, onOffer);
+  mount.addEventListener('mousedown', noteAction, true);
+  mount.addEventListener('mouseup', noteAction, true);
+  mount.addEventListener('keydown', (event) => event.metaKey || isCopyKey(event) || MODIFIER_KEYS.includes(event.key) || noteAction(), true); // (only keys a program hears of)
+
   function noteScroll() {
     const buffer = term.buffer.active;
     const scrolledUp = buffer.viewportY < buffer.baseY;
     if (scrolledUp !== state.scrolledUp) update({ scrolledUp });
   }
 
+  const tmuxMouse = enableTmuxMouse(term, mount, {
+    active: () => tmux !== null && term.buffer.active.type === 'alternate',
+    panes: () => getTmuxLayout(options.sessionId).then((layout) => layout.panes, () => null),
+    onChange: noteSelection,
+    onPastTop: (x, y) => viewer?.onPastTop(x, y),
+  });
+  function noteSelection() {
+    const hasSelection = tmuxMouse.text() !== '' || term.hasSelection();
+    if (hasSelection !== state.hasSelection) update({ hasSelection });
+  }
+
   const inputHandlers = [
     term.onData((text) => sendText(inputTransform ? inputTransform(text) : text)),
     // mouse reports in the legacy encoding arrive as "binary strings": one char per byte
     term.onBinary((binary) => sendInput(Uint8Array.from(binary, (ch) => ch.charCodeAt(0) & 0xff))),
-    term.onSelectionChange(() => update({ hasSelection: term.hasSelection() })),
+    term.onSelectionChange(noteSelection),
     term.onScroll(noteScroll),
     term.onWriteParsed(noteScroll),
   ];
@@ -684,6 +740,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
           connectionNo++;
           failMarks();
           applyingSnapshot = false;
+          live = false;
           term.options.disableStdin = false;
           term.options.cursorBlink = true;
           update({ link: 'open', synced: false, owner: false, following: state.stale && state.following, exit: null });
@@ -736,6 +793,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     inputModes,
     setTmux(next) {
       tmux = next;
+      mount.classList.toggle('term__mount--tmux', next !== null);
     },
     scrollToBottom: toBottom,
     getText(press) {
@@ -753,7 +811,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
       const { text, offset } = joinRows(rows, { row, offset: before.length });
       return { text, spot: offset === null ? null : spotAt(text, offset) };
     },
-    getSelection: () => term.getSelection(),
+    getSelection: () => tmuxMouse.text() || term.getSelection(),
     state: () => state,
     show(box, next) {
       viewer = next;
@@ -767,6 +825,8 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     hide(onOver) {
       if (!keepable || !(state.synced || state.stale) || state.exit) return false;
       gestures.stopGlide();
+      tmuxMouse.release();
+      live = false;
       term.blur(); // (the program may want to know, so before the rest)
       leftBox = state.following ? boxNow() : null;
       if (awaiting) current(); // what was typed goes to the session it was typed for
@@ -800,6 +860,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
       if (delivering.size === 0) closing?.close();
       else void Promise.race([Promise.allSettled([...delivering]), new Promise((resolve) => window.setTimeout(resolve, DELIVERY_TIMEOUT_MS))]).then(() => closing?.close());
       gestures.dispose();
+      tmuxMouse.dispose();
       stopCursorInView();
       term.textarea?.removeEventListener('focus', onFocus);
       term.textarea?.removeEventListener('blur', onBlur);

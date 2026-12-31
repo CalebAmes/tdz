@@ -24,7 +24,7 @@ import type {
 } from '../../shared/api.ts';
 import type { KbEntry, KbHit, KbSource } from '../../shared/api.ts';
 import type { PushDevice, PushInfo } from '../../shared/api.ts';
-import type { GitInfo, TmuxPane, TmuxSession, TmuxStatus, Worktree } from '../../shared/api.ts';
+import type { GitInfo, TmuxLayout, TmuxPane, TmuxSession, TmuxStatus, Worktree } from '../../shared/api.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -223,6 +223,8 @@ export type TmuxOverview = { status: TmuxStatus; sessions: TmuxSession[] };
 export const getTmux = (signal?: AbortSignal) => api<TmuxOverview>('/tmux', { signal });
 /** The pane a session in tmux shows: its text with up to `lines` of history (default: the most there is). An older server answers 404. */
 export const getTmuxPane = (sessionId: string, lines?: number) => api<TmuxPane>('/tmux/pane?session=' + id(sessionId) + (lines === undefined ? '' : '&lines=' + lines));
+/** Where the panes are on the screen of a session in tmux. An older server answers 404. */
+export const getTmuxLayout = (sessionId: string) => api<TmuxLayout>('/tmux/layout?session=' + id(sessionId));
 /** A TDZ session whose terminal is a tmux client of `name`; the one that already is, when there is one. */
 export const attachTmux = (name: string, size: { cols?: number; rows?: number } = {}) => api<Session>('/tmux/attach', { method: 'POST', body: { name, ...size }, timeoutMs: 15000 });
 /** Ends the tmux session itself, and everything running in it. */

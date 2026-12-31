@@ -12,6 +12,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     // refused (no permission, not focused): try the other way
   }
+  const focused = document.activeElement;
   const box = document.createElement('textarea');
   box.value = text;
   box.setAttribute('readonly', '');
@@ -26,5 +27,6 @@ export async function copyText(text: string): Promise<boolean> {
     copied = false;
   }
   box.remove();
+  if (focused instanceof HTMLElement && document.activeElement !== focused) focused.focus(); // (Safari puts it into the box)
   return copied;
 }

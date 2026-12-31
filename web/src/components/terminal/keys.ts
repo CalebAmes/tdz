@@ -73,6 +73,11 @@ export function isNewLineKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ct
   return event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing;
 }
 
+/** Whether a key press is Ctrl+Shift+C, which copies in the terminals of Linux and Windows. (Ctrl+C is the program's.) */
+export function isCopyKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
+  return event.key.toLowerCase() === 'c' && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey;
+}
+
 /** The Mac's keys for going by word and by line in any text: Option or Cmd with an arrow or Backspace. */
 export type JumpId = 'word-left' | 'word-right' | 'line-start' | 'line-end' | 'delete-word' | 'delete-line';
 

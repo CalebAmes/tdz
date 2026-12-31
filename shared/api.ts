@@ -728,8 +728,14 @@ export type TmuxPane = {
 /** The most lines of history GET /api/tmux/pane hands over (as many as the browser's own terminal keeps). */
 export const PANE_HISTORY_MAX = 5000;
 
+/** Where a pane's text is on the screen of a session's tmux client, in cells from the top left corner. */
+export type PaneBox = { left: number; top: number; width: number; height: number };
+/** The panes on that screen right now (of a zoomed window only the one). The lines between them and tmux's status line are in none. */
+export type TmuxLayout = { panes: PaneBox[] };
+
 //   GET  /api/tmux          → { status: TmuxStatus; sessions: TmuxSession[] }
 //   GET  /api/tmux/pane?session=<TDZ session id>&lines=<0 to PANE_HISTORY_MAX, the default>  → TmuxPane
 //                                               (409 when the session is not a running tmux client)
+//   GET  /api/tmux/layout?session=<TDZ session id>  → TmuxLayout   (409 as above)
 //   POST /api/tmux/attach   { name, cols?, rows? } → 201 Session   (or 200 with the already-running TDZ session attached to it)
 //   POST /api/tmux/kill     { name } → 204      ends the tmux session itself (and with it any TDZ session attached to it)

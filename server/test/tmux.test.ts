@@ -534,6 +534,14 @@ test("the pane a session shows, as text: its history too, wrapped lines in one p
   const some = await lines(attached.id, "&lines=10");
   assert.ok(some.length < 40 && !some.includes("row 1") && some.includes("row 200"), "no more than was asked for");
 
+  // where its panes are
+  const layout = async (id: string) => (await server.api("GET", `/tmux/layout?session=${id}`)).body.panes;
+  assert.deepEqual(await layout(attached.id), [{ left: 0, top: 0, width: 60, height: 19 }]);
+  assert.ok(tmux("split-window", "-h", "-l", "20", "-t", idOf("paned"), SH).ok);
+  assert.deepEqual(await layout(attached.id), [{ left: 0, top: 0, width: 39, height: 19 }, { left: 40, top: 0, width: 20, height: 19 }]);
+  assert.ok(tmux("resize-pane", "-Z", "-t", idOf("paned")).ok);
+  assert.deepEqual(await layout(attached.id), [{ left: 0, top: 0, width: 60, height: 19 }]);
+
   // the client goes to another session: that one's pane is what the person is looking at
   assert.ok(tmux("new-session", "-d", "-s", "elsewhere", "-c", socketDir, `echo over-here; exec ${SH}`).ok);
   const client = tmux("list-clients", "-F", "#{client_session}:#{client_name}").out.split("\n").find((line) => line.startsWith("paned:"))!.slice(6);
@@ -558,6 +566,8 @@ test("the pane a session shows, as text: its history too, wrapped lines in one p
   assert.equal((await paneOf("nobody")).status, 404);
   for (const more of ["&lines=-1", "&lines=5001", "&lines=x", "&lines=1&lines=2"]) assert.equal((await paneOf(plain.id, more)).status, 400, more);
   assert.equal((await server.api("GET", "/tmux/pane")).status, 400);
+  assert.equal((await server.api("GET", `/tmux/layout?session=${plain.id}`)).status, 409);
+  assert.equal((await server.api("GET", "/tmux/layout")).status, 400);
 });
 
 test("titles and folders come from the pane, in both roles: a program's title is shown until the shell is back, a shell is where it was taken, an agent where it was started", { skip }, async () => {
