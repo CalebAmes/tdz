@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, keySequence, tapCtrl, withCtrl } from './keys.ts';
+import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, isNewLineKey, keySequence, NEW_LINE, tapCtrl, withCtrl } from './keys.ts';
 
 const normal = { applicationCursor: false };
 const app = { applicationCursor: true };
@@ -69,4 +69,15 @@ test('sticky Ctrl: one-shot is used up by a key, locked stays', () => {
   assert.equal(afterCtrlUse('locked'), 'locked');
   assert.equal(withCtrl('c'), '\x03');
   assert.equal(withCtrl('hello'), 'hello', 'a whole word (autocorrect) goes as typed');
+});
+
+test('Shift+Enter alone is a new line, sent as Alt+Enter', () => {
+  const press = { key: 'Enter', shiftKey: true, ctrlKey: false, altKey: false, metaKey: false, isComposing: false };
+  assert.equal(NEW_LINE, '\x1b\r');
+  assert.equal(isNewLineKey(press), true);
+  assert.equal(isNewLineKey({ ...press, shiftKey: false }), false, 'plain Enter still sends');
+  assert.equal(isNewLineKey({ ...press, ctrlKey: true }), false);
+  assert.equal(isNewLineKey({ ...press, metaKey: true }), false);
+  assert.equal(isNewLineKey({ ...press, isComposing: true }), false, 'an input method is using the key');
+  assert.equal(isNewLineKey({ ...press, key: 'a' }), false);
 });
