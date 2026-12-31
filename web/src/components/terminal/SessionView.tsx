@@ -65,6 +65,7 @@ function exitLine(session: Session | undefined, exit: TermExit | null): { text: 
 /** Why the input bars cannot send right now, or null when they can. */
 function blockedReason(state: TermState | null, ended: boolean): string | null {
   if (ended) return ''; // the exit banner says so; the draft stays and goes with a restart
+  if (state?.stale) return ''; // the terminal says it is reconnecting, over its last screen
   if (state?.link === 'reconnecting') return 'Reconnecting · draft kept';
   if (state?.link !== 'open' || !state.synced) return ''; // attaching: the terminal's veil says so
   return null;
@@ -90,13 +91,15 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const navigate = useNavigate();
   const actions = useSessionActions();
   const { fontSize, bump, scale } = useTermFontSize();
-  const { mountRef, state, handle } = useAttachedTerminal(sessionId, fontSize, scale, (x, y) => openSelect({ x, y }));
+  const { boxRef, state, handle } = useAttachedTerminal(sessionId, fontSize, scale, (x, y) => openSelect({ x, y }));
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [selecting, setSelecting] = useState<Pick<SelectSheetProps, 'text' | 'spot' | 'fuller'> | null>(null);
   const desktop = useIsDesktop();
   const dock = useDockPrefs(desktop);
   const view = useRef<HTMLElement>(null);
+  /** Its terminal was kept in the background: it is simply there again, nothing unfolds. */
+  const [back] = useState(state !== null);
 
   // Opening: the view unfolds from the card or row that was pressed (SessionView.css). Looks
   // only: the terminal attaches and takes input at once, whatever the animation is doing.
@@ -112,13 +115,14 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   // Not on touch screens: focusing there pops the on-screen keyboard uninvited.
   const touchFirst = useMediaQuery('(pointer: coarse)');
   const focused = useRef(false);
-  const synced = state?.synced === true;
-  useEffect(() => {
-    if (synced && !touchFirst && !focused.current) {
+  // (stale: back from the background, and what is typed waits for the connection)
+  const shown = state?.synced === true || state?.stale === true;
+  useLayoutEffect(() => {
+    if (shown && !touchFirst && !focused.current) {
       focused.current = true;
       handle.current?.focus();
     }
-  }, [synced, touchFirst, handle]);
+  }, [shown, touchFirst, handle]);
 
   // A follower that is left alone with the session takes the size. The viewer count comes from
   // the live session list; a stale list (link down) must not trigger it.
@@ -194,7 +198,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const copy = () => void navigator.clipboard.writeText(handle.current?.getSelection() ?? '').catch(() => {});
 
   return (
-    <section className={'sview' + (typing?.active ? ' sview--typing' : '') + (dock.keys && dock.compose && !ended && !deleted ? ' sview--two-bars' : '')} aria-label={session ? 'Session ' + session.name : 'Session'} ref={view}>
+    <section className={'sview' + (back ? ' sview--back' : '') + (typing?.active ? ' sview--typing' : '') + (dock.keys && dock.compose && !ended && !deleted ? ' sview--two-bars' : '')} aria-label={session ? 'Session ' + session.name : 'Session'} ref={view}>
       {session ? (
         <SessionHeader
           session={session}
@@ -227,7 +231,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
       )}
 
       <TerminalPane
-        mountRef={mountRef}
+        boxRef={boxRef}
         state={state}
         deleted={deleted}
         character={session && characterOf(session.agent)}

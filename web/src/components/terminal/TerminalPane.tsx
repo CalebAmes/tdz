@@ -7,7 +7,8 @@ import type { TermState } from './attach.ts';
 import './Terminal.css';
 
 export type TerminalPaneProps = {
-  mountRef: RefObject<HTMLDivElement | null>;
+  /** The element the terminal is put into (useAttachedTerminal.ts). */
+  boxRef: RefObject<HTMLDivElement | null>;
   state: TermState | null;
   onTakeOver: () => void;
   /** Scrolled up into the scrollback: the way back down to the live screen. */
@@ -20,10 +21,11 @@ export type TerminalPaneProps = {
   character?: SpriteName;
 };
 
-/** The terminal's screen area: the xterm mount plus everything that can lie over it. */
-export function TerminalPane({ mountRef, state, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
+/** The terminal's screen area: the box xterm lies in plus everything that can lie over it. */
+export function TerminalPane({ boxRef, state, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
   const link = deleted ? 'unknown-session' : (state?.link ?? 'connecting');
   const gone = link === 'unknown-session' || link === 'refused';
+  const stale = !gone && state?.stale === true;
   const following = state !== null && state.following && !gone;
 
   return (
@@ -40,8 +42,14 @@ export function TerminalPane({ mountRef, state, onTakeOver, onJumpToBottom, dele
           <span className="term__chip-act">Take over</span>
         </button>
       )}
-      <div className="term">
-        <div className="term__mount" ref={mountRef} />
+      <div className={'term' + (stale ? ' term--stale' : '')}>
+        <div className="term__box" ref={boxRef} />
+
+        {stale && (
+          <p className="term__stale" role="status">
+            {state.unsent ? 'Reconnecting · what you typed was not sent' : 'Reconnecting · last screen, not live'}
+          </p>
+        )}
 
         {state?.scrolledUp && !gone && (
           <button type="button" className="term__jump" onClick={onJumpToBottom} onMouseDown={(event) => event.preventDefault()} tabIndex={-1} aria-label="Jump to the latest output">
@@ -58,7 +66,7 @@ export function TerminalPane({ mountRef, state, onTakeOver, onJumpToBottom, dele
           </p>
         )}
 
-        {!gone && link === 'reconnecting' && (
+        {!gone && !stale && link === 'reconnecting' && (
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="waiting" scale={3} />
             <strong className="term__veil-title">
@@ -68,7 +76,7 @@ export function TerminalPane({ mountRef, state, onTakeOver, onJumpToBottom, dele
             <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
           </div>
         )}
-        {!gone && link !== 'reconnecting' && !state?.synced && (
+        {!gone && !stale && link !== 'reconnecting' && !state?.synced && (
           <div className="term__veil" role="status">
             <span className="term__veil-title cursor">ATTACHING</span>
           </div>

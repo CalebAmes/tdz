@@ -33,7 +33,7 @@ export type Session = {
   lastLine: string;
   cols: number;
   rows: number;
-  /** How many browser terminals are attached right now. */
+  /** How many browser terminals show this session right now. One kept in the background (see "background" below) is not counted. */
   viewers: number;
   /** True when this session was launched with the fake agents. */
   fake: boolean;
@@ -171,7 +171,7 @@ export type ApiError = { error: string; reason?: string };
 export type EventsMessage = { t: "sessions"; sessions: Session[] };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------
-// One socket per terminal on screen.
+// One socket per terminal on screen, or kept in the background by its page.
 //  - Binary frames carry terminal bytes: server → client = output, client → server = input (keys, paste).
 //  - Text frames carry JSON control messages (below).
 // On connect the server sends a "snapshot" (the exact current screen incl. some scrollback, as a
@@ -180,13 +180,24 @@ export type EventsMessage = { t: "sessions"; sessions: Session[] };
 // far behind): always reset the terminal and apply it. For a session that is no longer running it sends the final snapshot
 // followed by "exit", and ignores input.
 // Reconnecting is just connecting again: reset the terminal and apply the new snapshot.
+//
+// A page may keep the terminals of sessions it showed before, so that going back to one is instant. It says
+// "background" when a terminal leaves the screen and "front" when it is shown again. In between the
+// socket is not a viewer: it is not counted in Session.viewers, does not own the size, cannot change it
+// ("resize" is ignored), and is sent no output. The server holds that back, up to a limit. On "front"
+// it sends what was missed followed by "front", or, when that was too much or the size changed
+// meanwhile, a snapshot instead of both. Input is accepted all the while. If the session ends in the
+// background, the rest of its output and "exit" are sent right away. A new connection always begins in front.
 export type TermServerMessage =
-  | { t: "snapshot"; cols: number; rows: number; data: string; session: Session }
+  /** `background`: this server knows the messages "background" and "front". Without it (an older server) do not send them. */
+  | { t: "snapshot"; cols: number; rows: number; data: string; session: Session; background?: true }
   /** The terminal size changed. `yours` = this socket is the one that set it. Others must render at this size, not their own. */
   | { t: "resize"; cols: number; rows: number; yours: boolean }
   | { t: "exit"; exitCode: number | null; signal: string | null }
   /** Answer to a client "mark": every input frame sent before that mark has been handed to the session. */
   | { t: "marked"; id: number }
+  /** Answer to a client "front": all that was missed in the background has been sent. `viewers` is Session.viewers by now, this one included. */
+  | { t: "front"; viewers: number }
   | { t: "error"; message: string };
 
 export type TermClientMessage =
@@ -197,7 +208,11 @@ export type TermClientMessage =
   | { t: "ping" }
   /** Send after input frames to learn when they have reached the session (answered with "marked", same id).
    *  Not answered if the session has ended or the socket drops first — treat a missing answer as "not delivered". */
-  | { t: "mark"; id: number };
+  | { t: "mark"; id: number }
+  /** This terminal is no longer on screen, but is kept to be shown again (see above). */
+  | { t: "background" }
+  /** It is on screen again. Answered with "front" or a snapshot. */
+  | { t: "front" };
 
 export const MIN_COLS = 20;
 export const MAX_COLS = 500;

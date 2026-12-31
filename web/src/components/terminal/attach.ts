@@ -1,6 +1,13 @@
 // Binds one xterm.js terminal on the page to one session on the server (/ws/term/:id).
-// No React in here: the component in TerminalPane.tsx owns the DOM node and the lifetime,
-// this module owns the terminal, the socket and the rules for who decides the size.
+// No React in here: this module owns the terminal, its element, the socket and the rules for who
+// decides the size. useAttachedTerminal.ts puts it on the page (show) and takes it off (hide).
+//
+// Off the page a terminal can stay attached, "in the background" (keptTerminals.ts decides which
+// ones). The server then counts it as no viewer and holds its output back, so it costs nothing;
+// its element is not in the document, for which xterm pauses drawing. Back on the page, what it
+// showed last is there in the first frame, and what it missed arrives a moment later. A connection
+// lost meanwhile is made again only then; until it is there the last screen stays, marked as such
+// ("stale"). What is typed before the terminal is current again is held, and sent then.
 //
 // Size rule (see shared/api.ts): one viewer sets the terminal size, the others follow it.
 //  - "owner": we fit the terminal to our box and tell the server when that size changes.
@@ -21,6 +28,8 @@ import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
 import { isNewLineKey, jumpOf, jumpSequence, NEW_LINE } from './keys.ts';
 import { silenceQueryReplies } from './queries.ts';
+import { findPlace, PLACE_ROWS } from './scrollPlace.ts';
+import type { ScrollPlace } from './scrollPlace.ts';
 import { joinRows, spotAt } from './selectText.ts';
 import type { Span } from './selectText.ts';
 import type { SendStep } from './compose/sendPlan.ts';
@@ -43,6 +52,14 @@ export type TermState = {
   link: TermLink;
   /** The current connection has delivered its snapshot: what is on screen is the real thing. */
   synced: boolean;
+  /**
+   * The connection was lost while nobody was looking (in the background, or the page itself was
+   * hidden), and is being made again: the screen shows what it showed last. A connection lost before
+   * the person's eyes is not covered up like that: then the terminal says RECONNECTING.
+   */
+  stale: boolean;
+  /** While stale: something was typed, and is not sent because the connection took too long. */
+  unsent: boolean;
   /** This terminal decides the size. */
   owner: boolean;
   /** It is shown at a size another device chose (and the person can take over). False while that is still being worked out. */
@@ -108,18 +125,28 @@ export type TermHandle = {
    */
   getText: (press?: { x: number; y: number }) => { text: string; spot: Span | null };
   getSelection: () => string;
+  state: () => TermState;
+  /** Puts the terminal on the page, filling `box`, and tells `viewer` about it from now on. */
+  show: (box: HTMLElement, viewer: TermViewer) => void;
+  /**
+   * Takes it off the page and keeps it attached in the background, until show() or dispose().
+   * `onOver` is called when there is nothing left to keep: the session ended or is gone. False when
+   * it cannot be kept: it has no screen to come back to yet, the session is over, or the server
+   * is too old to know about it (a terminal there would go on counting as a viewer).
+   */
+  hide: (onOver: () => void) => boolean;
   dispose: () => void;
 };
 
-export type AttachOptions = {
-  sessionId: string;
-  fontSize: number;
+export type TermViewer = {
   onState: (state: TermState) => void;
   /** A pinch on the terminal ended at this scale. */
-  onPinch?: (scale: number) => void;
+  onPinch: (scale: number) => void;
   /** A long press on the terminal, in client coordinates. */
-  onHold?: (x: number, y: number) => void;
+  onHold: (x: number, y: number) => void;
 };
+
+export type AttachOptions = { sessionId: string; fontSize: number };
 
 const SCROLLBACK = 5000;
 /** Wait this long after the last layout change before asking the server to resize: every resize makes the agent repaint everything. */
@@ -129,6 +156,12 @@ const PING_MS = 30_000;
 const DELIVERY_TIMEOUT_MS = 4000;
 /** A follower that sees it is the only viewer left waits this long before taking the size (viewer counts flicker while pages load and reconnect). */
 const ALONE_CLAIM_MS = 1000;
+/** Back in front, the server answers at once. A connection that is silent for this long is taken to be dead. */
+const FRONT_TIMEOUT_MS = 2000;
+/** Keys typed before the terminal is current are held for this long; later than that they would land in who knows what. */
+const HOLD_INPUT_MS = 3000;
+/** A phone reports a connection it dropped in its sleep only after the page is visible again. */
+const LOST_ASLEEP_MS = 5000;
 /** Smallest font used to squeeze a terminal sized by another device into our box. */
 const MIN_FOLLOW_FONT_PX = 4;
 /** Room xterm keeps free at the right edge for its scrollbar (the fit addon subtracts the same). */
@@ -145,7 +178,23 @@ function cellSize(term: Terminal): CellSize | null {
   return cell && cell.width > 0 && cell.height > 0 ? cell : null;
 }
 
-export function attachTerminal(mount: HTMLElement, options: AttachOptions): TermHandle {
+/** The terminal saying that it got or lost the focus, and where the mouse is: nothing anybody typed. */
+const FOCUS_REPORT = /^\x1b\[[IO]$/;
+const MOUSE_REPORT = /^\x1b\[(<|M)/;
+
+export function attachTerminal(options: AttachOptions): TermHandle {
+  const mount = document.createElement('div');
+  mount.className = 'term__mount';
+  let viewer: TermViewer | null = null;
+  /** Set while in the background: whom to tell that there is nothing left to keep. */
+  let background: (() => void) | null = null;
+  /** Back in front, but the server has not yet sent what was missed (or is only about to be asked for it): the size is not ours to decide. */
+  let awaiting: false | 'soon' | 'asked' = false;
+  /** The server knows "background" and "front". */
+  let keepable = false;
+  /** The box and font of a terminal that left following another device's size; as long as they are the same it goes on following without a look at the size. */
+  let leftBox: string | null = null;
+  let stopWaiting = () => {};
   let disposed = false;
   let opened = false; // term.open() has run (it waits for the font)
   let fontSize = options.fontSize;
@@ -164,10 +213,10 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
   // so the bytes are decoded here, by one streaming decoder per snapshot, and written as text.
   let decoder = new TextDecoder();
 
-  let state: TermState = { link: 'connecting', synced: false, owner: false, following: false, cols: 80, rows: 24, exit: null, error: null, hasSelection: false, scrolledUp: false, focused: false };
+  let state: TermState = { link: 'connecting', synced: false, stale: false, unsent: false, owner: false, following: false, cols: 80, rows: 24, exit: null, error: null, hasSelection: false, scrolledUp: false, focused: false };
   function update(patch: Partial<TermState>) {
     state = { ...state, ...patch };
-    if (!disposed) options.onState(state);
+    if (!disposed) viewer?.onState(state);
   }
 
   const term = new Terminal({
@@ -244,6 +293,11 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
   /** Bring the terminal on the page in line with who owns the size. Safe to call at any time. */
   function syncSize() {
     if (disposed || !opened || !state.synced || applyingSnapshot) return;
+    if (background || awaiting) {
+      // Not laid out, or not ours to decide yet. What the server sends is drawn for the session's own size.
+      if (term.cols !== state.cols || term.rows !== state.rows) term.resize(state.cols, state.rows);
+      return;
+    }
     if (state.owner && !state.exit) {
       const want = fittedSize();
       if (!want) return;
@@ -286,6 +340,17 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     syncSize();
   }
 
+  const boxNow = () => [mount.clientWidth, mount.clientHeight, fontSize].join(' ');
+  /**
+   * Back in front, with someone else still setting the size and nothing changed on either side:
+   * then the bar that says so stays as it is, instead of going for the moment of decideSize().
+   */
+  function stillFollowing(cols: number, rows: number, viewers: number): boolean {
+    const same = leftBox !== null && state.following && viewers > 1 && cols === state.cols && rows === state.rows && leftBox === boxNow();
+    leftBox = null;
+    return same;
+  }
+
   function noteViewers(count: number) {
     if (count > 1 || !state.following) {
       window.clearTimeout(aloneTimer);
@@ -296,6 +361,58 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     }
   }
 
+  // ---- in the background and back ----------------------------------------------------------
+
+  /** Asks for what was missed. */
+  function askForMissed() {
+    awaiting = 'soon';
+    // xterm draws again once the browser has told it that it is visible, right after the next frame. A
+    // snapshot before that would leave the screen empty for a frame. (A hidden tab has no frames.)
+    const ask = () => {
+      stopWaiting();
+      const timer = window.setTimeout(() => socket?.reconnect(), FRONT_TIMEOUT_MS);
+      stopWaiting = () => window.clearTimeout(timer);
+      send({ t: 'front' });
+      awaiting = 'asked';
+    };
+    const observer = new IntersectionObserver(ask);
+    const timer = window.setTimeout(ask, 100);
+    stopWaiting = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+    observer.observe(mount);
+  }
+
+  /** The screen is (or is about to be) the current one. */
+  function current() {
+    stopWaiting();
+    awaiting = false;
+    window.clearTimeout(holdTimer);
+    holdTimer = undefined;
+    for (const text of held.splice(0)) socket?.send(encoder.encode(text));
+  }
+
+  /** Is the connection that was just lost one that nobody watched? Then what it showed stays up. */
+  let visibleSince = -Infinity;
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') visibleSince = performance.now();
+  };
+  document.addEventListener('visibilitychange', onVisibility); // (before the socket's own: that one reconnects on the same event)
+  function lostUnseen(): boolean {
+    if (!state.synced) return state.stale;
+    return background !== null || awaiting !== false || document.visibilityState === 'hidden' || performance.now() - visibleSince < LOST_ASLEEP_MS;
+  }
+
+  const historyRow = (y: number) => term.buffer.active.getLine(y)?.translateToString(true) ?? '';
+  /** Where the view is scrolled up to, or null at the bottom. */
+  function scrollPlace(): ScrollPlace | null {
+    const { viewportY: top, baseY } = term.buffer.active;
+    if (top >= baseY) return null;
+    const rows = Array.from({ length: Math.min(PLACE_ROWS, baseY - top) }, (_, i) => historyRow(top + i));
+    return { top, above: baseY - top, rows };
+  }
+
   // ---- server messages ---------------------------------------------------------------------
 
   function onControl(message: TermServerMessage) {
@@ -303,6 +420,7 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     switch (message.t) {
       case 'snapshot': {
         requested = null;
+        keepable = message.background === true;
         // Alone on this session, the size is ours. (state.owner is only still set here when the
         // server resends a snapshot on the same connection; a new connection starts undecided.)
         const owner = state.owner || message.session.viewers <= 1;
@@ -313,8 +431,12 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
         const snapshot = ++snapshotNo;
         applyingSnapshot = true;
         decoder = new TextDecoder();
-        update({ synced: true, owner, following: false, cols, rows, error: null });
+        const following = stillFollowing(cols, rows, message.session.viewers);
+        let place: ScrollPlace | null = null;
+        if (awaiting !== 'soon') current(); // (else it answers an earlier time in front)
+        update({ synced: true, stale: false, unsent: false, owner, following, cols, rows, error: null });
         inOrder(() => {
+          place = scrollPlace();
           term.reset();
           term.resize(cols, rows);
         });
@@ -322,17 +444,28 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
         inOrder(() => {
           if (snapshot !== snapshotNo) return;
           applyingSnapshot = false;
-          decideSize();
+          if (place) term.scrollToLine(findPlace(place, Array.from({ length: term.buffer.active.baseY }, (_, y) => historyRow(y))));
+          if (following || background) syncSize();
+          else decideSize();
         });
         break;
       }
+      case 'front':
+        if (awaiting !== 'asked') break; // it has left the screen since, and may be back
+        current();
+        if (stillFollowing(state.cols, state.rows, message.viewers)) break;
+        update({ owner: state.owner || message.viewers <= 1, following: false });
+        inOrder(decideSize);
+        break;
       case 'resize':
         requested = null;
-        update({ cols: message.cols, rows: message.rows, owner: message.yours, following: !message.yours && !state.exit && !applyingSnapshot });
+        update({ cols: message.cols, rows: message.rows, owner: message.yours && !background, following: !message.yours && !state.exit && !applyingSnapshot });
         inOrder(syncSize); // the server sends this at the exact point in the output where the size changes
         break;
       case 'exit':
         failMarks();
+        if (background) return background();
+        current();
         term.options.disableStdin = true;
         term.options.cursorBlink = false;
         update({ exit: { exitCode: message.exitCode, signal: message.signal }, following: false });
@@ -390,7 +523,24 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
   }
   let inputTransform: ((data: string) => string) | null = null;
   function sendText(text: string) {
-    if (text !== '') sendInput(encoder.encode(text));
+    if (text === '') return;
+    if (awaiting || (state.stale && !background)) hold(text);
+    else if (!background) sendInput(encoder.encode(text));
+  }
+  /** Typed before the terminal is current again; in the order it was typed, see current(). */
+  const held: string[] = [];
+  let holdTimer: number | undefined;
+  function hold(text: string) {
+    if (MOUSE_REPORT.test(text)) return; // meant for what is on screen now
+    if (state.unsent) return; // the beginning is lost, the rest alone would be something else
+    held.push(text);
+    if (FOCUS_REPORT.test(text) || holdTimer !== undefined) return;
+    holdTimer = window.setTimeout(giveUpHeld, HOLD_INPUT_MS);
+  }
+  function giveUpHeld() {
+    window.clearTimeout(holdTimer);
+    holdTimer = undefined;
+    if (held.splice(0).some((text) => !FOCUS_REPORT.test(text))) update({ unsent: true });
   }
   /** Input that does not come through xterm (key bar, compose bar, gestures). Like typing, it brings the view back to the bottom. */
   function sendTyped(text: string) {
@@ -501,8 +651,9 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     term.onWriteParsed(noteScroll),
   ];
 
-  const gestures = enableTouchGestures(term, mount, { sendInput: sendTyped, onPinch: (scale) => options.onPinch?.(scale), onHold: (x, y) => options.onHold?.(x, y) });
+  const gestures = enableTouchGestures(term, mount, { sendInput: sendTyped, onPinch: (scale) => viewer?.onPinch(scale), onHold: (x, y) => viewer?.onHold(x, y) });
   let stopCursorInView = () => {};
+  const startCursorInView = () => keepCursorInView(term, mount, () => cellSize(term)?.height ?? 0);
   let softKeyboard = true;
   const onFocus = () => update({ focused: true });
   const onBlur = () => update({ focused: false });
@@ -523,7 +674,7 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     term.textarea?.addEventListener('focus', onFocus);
     term.textarea?.addEventListener('blur', onBlur);
     applySoftKeyboard();
-    stopCursorInView = keepCursorInView(term, mount, () => cellSize(term)?.height ?? 0);
+    stopCursorInView = startCursorInView();
 
     socket = openLiveSocket({
       path: '/ws/term/' + encodeURIComponent(options.sessionId),
@@ -535,19 +686,24 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
           applyingSnapshot = false;
           term.options.disableStdin = false;
           term.options.cursorBlink = true;
-          update({ link: 'open', synced: false, owner: false, following: false, exit: null });
+          update({ link: 'open', synced: false, owner: false, following: state.stale && state.following, exit: null });
         } else if (status === 'retrying') {
           connectionNo++;
           failMarks();
-          update({ link: 'reconnecting', synced: false, owner: false, following: false });
+          const stale = lostUnseen();
+          stopWaiting();
+          awaiting = false;
+          applyingSnapshot = false;
+          update({ link: 'reconnecting', synced: false, stale, owner: false, following: stale && state.following });
         }
       },
       onMessage,
       shouldRetry(event) {
-        if (event.code === WS_CLOSE_UNKNOWN_SESSION) update({ link: 'unknown-session', synced: false, following: false });
-        else if (event.code === WS_CLOSE_REFUSED) update({ link: 'refused', synced: false, following: false });
+        if (event.code === WS_CLOSE_UNKNOWN_SESSION) update({ link: 'unknown-session', synced: false, stale: false, following: false });
+        else if (event.code === WS_CLOSE_REFUSED) update({ link: 'refused', synced: false, stale: false, following: false });
         // An ended session has nothing more to say: its final screen simply stays.
         else return state.exit === null;
+        background?.();
         return false;
       },
     });
@@ -598,8 +754,42 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
       return { text, spot: offset === null ? null : spotAt(text, offset) };
     },
     getSelection: () => term.getSelection(),
+    state: () => state,
+    show(box, next) {
+      viewer = next;
+      box.append(mount);
+      if (opened) stopCursorInView = startCursorInView();
+      if (!background) return;
+      background = null;
+      if (state.synced && socket?.wake()) askForMissed();
+      else socket?.wake();
+    },
+    hide(onOver) {
+      if (!keepable || !(state.synced || state.stale) || state.exit) return false;
+      gestures.stopGlide();
+      term.blur(); // (the program may want to know, so before the rest)
+      leftBox = state.following ? boxNow() : null;
+      if (awaiting) current(); // what was typed goes to the session it was typed for
+      else giveUpHeld();
+      viewer = null;
+      background = onOver;
+      window.clearTimeout(resizeTimer);
+      window.clearTimeout(aloneTimer);
+      aloneTimer = undefined;
+      requested = null;
+      stopCursorInView();
+      mount.remove();
+      update({ owner: false, error: null });
+      syncSize();
+      if (state.synced) send({ t: 'background' });
+      socket?.rest(state.synced); // a connection still being made is not worth finishing
+      return true;
+    },
     dispose() {
       disposed = true;
+      stopWaiting();
+      window.clearTimeout(holdTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(pingTimer);
       window.clearTimeout(resizeTimer);
       window.clearTimeout(aloneTimer);
@@ -615,6 +805,7 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
       term.textarea?.removeEventListener('blur', onBlur);
       for (const handler of inputHandlers) handler.dispose();
       term.dispose();
+      mount.remove();
     },
   };
 }

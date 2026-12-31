@@ -386,6 +386,8 @@ export type TermClient = {
   waitForOutput(pattern: RegExp | string): Promise<void>;
   type(text: string): void;
   resize(cols: number, rows: number): void;
+  /** Off the page's screen, or on it again. */
+  tell(where: "background" | "front"): void;
   closed: Promise<{ code: number; reason: string }>;
   close(): Promise<void>;
 };
@@ -422,6 +424,7 @@ export async function openTerm(server: { origin: string }, sessionId: string): P
     },
     type: (text) => ws.send(Buffer.from(text)),
     resize: (cols, rows) => ws.send(JSON.stringify({ t: "resize", cols, rows })),
+    tell: (where) => ws.send(JSON.stringify({ t: where })),
     async close() {
       ws.close();
       await closed;

@@ -19,7 +19,7 @@ const create = async (body: Record<string, unknown> = {}): Promise<Session> => (
 before(async () => {
   hosts = createFakeHosts();
   // Tiny limits so the slow-viewer path can be reached with a few megabytes.
-  server = await startTestServer({ host: hosts.api, term: { highWaterBytes: 64 * 1024, lowWaterBytes: 1024 } });
+  server = await startTestServer({ host: hosts.api, term: { highWaterBytes: 64 * 1024, lowWaterBytes: 1024, missedBytes: 1000 } });
   project = join(server.dataDir, "project");
   mkdirSync(project);
 });
@@ -279,6 +279,100 @@ test("a viewer that cannot keep up is resynced with a fresh snapshot; others are
   assert.equal(fast.messages.filter((m) => m.t === "snapshot").length, 1);
   assert.equal((await server.api("GET", `/sessions/${session.id}`)).body.status, "running");
   await Promise.all([slow.close(), fast.close()]);
+});
+
+test("a terminal in the background is no viewer; back in front it gets what it missed, once", async () => {
+  const session = await create();
+  const fake = fakeOf(session.id);
+  const viewers = async () => (await server.api("GET", `/sessions/${session.id}`)).body.viewers;
+  const kept = await openTerm(server, session.id);
+  assert.equal((await kept.waitFor("snapshot")).background, true);
+  kept.resize(100, 30);
+  await kept.waitFor("resize");
+
+  kept.tell("background");
+  await until(async () => (await viewers()) === 0, "nobody to be counted");
+  fake.print("missed ");
+  fake.print("this");
+  kept.type("a delivery's last step");
+  await until(() => fake.input === "a delivery's last step", "input from the background");
+  assert.equal(kept.output(), "", "nothing is sent meanwhile");
+
+  // a second device is alone with the session, and what the first asks for in the background is ignored
+  const other = await openTerm(server, session.id);
+  assert.equal((await other.waitFor("snapshot")).session.viewers, 1);
+  kept.resize(50, 20);
+
+  kept.tell("front");
+  assert.deepEqual(await kept.waitFor("front"), { t: "front", viewers: 2 });
+  assert.equal(kept.output(), "missed this");
+  fake.print(", and on");
+  await kept.waitForOutput("missed this, and on");
+  assert.deepEqual([fake.state.cols, fake.state.rows], [100, 30]);
+  assert.equal(kept.messages.filter((m) => m.t === "snapshot").length, 1);
+
+  // the size was "its own" before; that ended with the background
+  const seen = kept.messages.length;
+  kept.tell("background");
+  await until(async () => (await viewers()) === 1, "only the other to be counted");
+  other.resize(100, 30);
+  assert.equal((await other.waitFor("resize")).yours, true);
+  kept.tell("front");
+  await kept.waitFor("front", seen);
+  assert.ok(!kept.messages.slice(seen).some((m) => m.t === "resize"));
+  await Promise.all([kept.close(), other.close()]);
+});
+
+test("back in front after a new size or too much output, a terminal gets a snapshot instead", async () => {
+  const session = await create();
+  const fake = fakeOf(session.id);
+  const kept = await openTerm(server, session.id);
+  const other = await openTerm(server, session.id);
+  await kept.waitFor("snapshot");
+  await other.waitFor("snapshot");
+
+  kept.tell("background");
+  await until(async () => (await server.api("GET", `/sessions/${session.id}`)).body.viewers === 1, "the background");
+  other.resize(70, 20);
+  await other.waitFor("resize");
+  let seen = kept.messages.length;
+  kept.tell("front");
+  const resized = await kept.waitFor("snapshot", seen);
+  assert.deepEqual([resized.cols, resized.rows, resized.session.viewers], [70, 20, 2]);
+
+  kept.tell("background");
+  await until(async () => (await server.api("GET", `/sessions/${session.id}`)).body.viewers === 1, "the background again");
+  fake.print("x".repeat(600));
+  fake.print("y".repeat(600));
+  fake.print("the end");
+  await other.waitForOutput("the end");
+  seen = kept.messages.length;
+  assert.equal(kept.output(), "");
+  kept.tell("front");
+  assert.match((await kept.waitFor("snapshot", seen)).data, /the end$/);
+  assert.equal(kept.output(), "");
+  fake.print(" and on");
+  await kept.waitForOutput(" and on");
+  assert.equal(kept.output(), " and on");
+  assert.ok(!kept.messages.some((m) => m.t === "front"), "one answer, not two");
+  await Promise.all([kept.close(), other.close()]);
+});
+
+test("a session that ends while its terminal is in the background: the rest of its output, then the exit", async () => {
+  const session = await create();
+  const fake = fakeOf(session.id);
+  const kept = await openTerm(server, session.id);
+  await kept.waitFor("snapshot");
+  kept.tell("background");
+  await until(async () => (await server.api("GET", `/sessions/${session.id}`)).body.viewers === 0, "the background");
+  fake.print("last words");
+  fake.exit(3);
+  assert.deepEqual(await kept.waitFor("exit"), { t: "exit", exitCode: 3, signal: null });
+  assert.equal(kept.output(), "last words");
+  kept.tell("front"); // it crossed the exit on the way: nothing more to say
+  await server.api("DELETE", `/sessions/${session.id}`);
+  assert.equal((await kept.closed).code, WS_CLOSE_UNKNOWN_SESSION);
+  assert.ok(!kept.messages.some((m) => m.t === "front" || m.t === "error"));
 });
 
 test("closing the server closes the sockets but not the sessions", async () => {

@@ -3,6 +3,10 @@
 // Every viewer gets a host connection of its own. The host guarantees, per connection, that a
 // snapshot and the output after it fit together exactly, so a viewer is simply: one snapshot,
 // then that connection's output, forwarded as is. Viewers cannot disturb each other or the session.
+//
+// A terminal its page keeps in the background ("background" / "front", see shared/api.ts) is no
+// viewer meanwhile, and its output is held back here: a page need not parse what nobody sees, and
+// a busy session in the background would slow down typing in the one on screen.
 import type { RawData, WebSocket } from "ws";
 import { WS_CLOSE_UNKNOWN_SESSION } from "../../../shared/api.ts";
 import type { Session, TermServerMessage } from "../../../shared/api.ts";
@@ -16,6 +20,8 @@ export type TermHubOptions = {
   highWaterBytes?: number;
   /** …until it has caught up to this, when it gets a fresh snapshot and the stream again. */
   lowWaterBytes?: number;
+  /** Output held back for a terminal in the background. More than this is dropped, and it gets a fresh snapshot when it is back in front. */
+  missedBytes?: number;
   /** Told about every chunk of input a browser sends to a live session (typing answers "the agent needs you"). */
   onInput?: (sessionId: string, chunk: Buffer) => void;
   log?: (message: string) => void;
@@ -24,13 +30,17 @@ export type TermHubOptions = {
 const HIGH_WATER_BYTES = 4 * 1024 * 1024;
 const LOW_WATER_BYTES = 256 * 1024;
 const DRAIN_CHECK_MS = 100;
+/** About what a snapshot with a long scrollback weighs: beyond that, replaying the output costs the page more than a new screen. */
+const MISSED_BYTES = 256 * 1024;
 
 type Viewer = {
   ws: WebSocket;
   sessionId: string;
   link: HostLink | null;
-  /** True while what was sent to the browser adds up to the current screen (a snapshot, then all output since). */
+  /** True while what was sent to the browser adds up to the current screen (a snapshot, then all output since); in the background, together with `missed`. */
   synced: boolean;
+  /** Set while the terminal is in the background: the output it has not been sent. */
+  missed: { chunks: Buffer[]; bytes: number } | null;
   /** The size this viewer was last told. */
   cols: number;
   rows: number;
@@ -55,6 +65,7 @@ export type TermHub = { accept(ws: WebSocket, sessionId: string): void; close():
 export function createTermHub(manager: SessionManager, options: TermHubOptions = {}): TermHub {
   const highWater = options.highWaterBytes ?? HIGH_WATER_BYTES;
   const lowWater = options.lowWaterBytes ?? LOW_WATER_BYTES;
+  const maxMissed = options.missedBytes ?? MISSED_BYTES;
   const log = options.log ?? (() => {});
   const viewers = new Map<string, Set<Viewer>>();
   /** Per session, the viewer whose resize request was the most recent: the size is "theirs". */
@@ -66,19 +77,32 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
   }
 
   function sendSnapshot(viewer: Viewer, snapshot: { cols: number; rows: number; data: string }, session: Session) {
-    send(viewer, { t: "snapshot", cols: snapshot.cols, rows: snapshot.rows, data: snapshot.data, session });
+    send(viewer, { t: "snapshot", cols: snapshot.cols, rows: snapshot.rows, data: snapshot.data, session, background: true });
     viewer.cols = snapshot.cols;
     viewer.rows = snapshot.rows;
   }
 
-  /** Asks the host for the screen; from the moment it is sent, output is forwarded again. */
+  /** Asks the host for the screen; from the moment it is sent, output is forwarded again. In the background that waits for "front". */
   function sync(viewer: Viewer) {
+    if (viewer.missed) return;
     viewer.link?.snapshot((snapshot) => {
       const session = manager.find(viewer.sessionId);
       if (!session || viewer.done) return;
       sendSnapshot(viewer, snapshot, session);
       viewer.synced = true;
     });
+  }
+
+  /** What the browser has is no longer the current screen, nor on the way to it: it needs a snapshot. */
+  function outOfSync(viewer: Viewer) {
+    viewer.synced = false;
+    if (viewer.missed) viewer.missed = { chunks: [], bytes: 0 };
+  }
+
+  function sendMissed(viewer: Viewer) {
+    if (!viewer.missed) return;
+    if (isOpen(viewer)) for (const chunk of viewer.missed.chunks) viewer.ws.send(chunk, { binary: true });
+    viewer.missed = { chunks: [], bytes: 0 };
   }
 
   /** The session is over for this viewer: the last screen (unless the browser already shows it), then "exit". */
@@ -88,6 +112,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
     if (!session) return viewer.ws.close(WS_CLOSE_UNKNOWN_SESSION, "unknown session");
     // Our own host connection may report the exit a moment before the manager's does; don't send a record that contradicts it.
     const exit = viewer.exit ?? { exitCode: session.exitCode, signal: session.signal };
+    sendMissed(viewer); // (nothing, when not synced)
     if (!viewer.synced) {
       const last = manager.finalSnapshot(session.id) ?? { cols: session.cols, rows: session.rows, data: "" };
       const ended: Session = session.status === "starting" || session.status === "running" ? { ...session, status: "exited", ...exit } : session;
@@ -103,6 +128,12 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
 
   function onOutput(viewer: Viewer, chunk: Buffer) {
     if (!viewer.synced || !isOpen(viewer)) return;
+    if (viewer.missed) {
+      viewer.missed.chunks.push(chunk);
+      viewer.missed.bytes += chunk.length;
+      if (viewer.missed.bytes > maxMissed) outOfSync(viewer);
+      return;
+    }
     if (viewer.ws.bufferedAmount <= highWater) return viewer.ws.send(chunk, { binary: true });
     // The browser is not keeping up (slow phone, huge output). Queueing without bound would eat
     // the server's memory, so this viewer skips ahead: drop its stream now, resend the screen
@@ -129,7 +160,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       if (manager.livesInTmux(viewer.sessionId)) {
         const link = viewer.link;
         viewer.link = null;
-        viewer.synced = false;
+        outOfSync(viewer);
         link?.close();
         return start(viewer, true);
       }
@@ -138,6 +169,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       return;
     }
     if (state.cols === viewer.cols && state.rows === viewer.rows) return;
+    if (viewer.missed) return outOfSync(viewer); // the program repaints everything anyway
     // The host reports a resize at its exact place in the output, so the browser switches size in step with the repaint.
     if (viewer.synced) sendSize(viewer, state.cols, state.rows);
   }
@@ -155,7 +187,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
     if (link.state.cols !== cols || link.state.rows !== rows) return link.resize(cols, rows); // everyone hears through onState
     // Already that size, so the host will say nothing — but whose size it is has changed.
     for (const other of viewers.get(viewer.sessionId) ?? []) {
-      if (other.synced) sendSize(other, cols, rows);
+      if (other.synced && !other.missed) sendSize(other, cols, rows);
     }
   }
 
@@ -168,7 +200,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       return finish(viewer);
     }
     viewer.link = link;
-    viewer.synced = false;
+    outOfSync(viewer);
     link.onOutput((chunk) => onOutput(viewer, chunk));
     link.onState((state) => onState(viewer, state));
     link.onClose(() => {
@@ -176,7 +208,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       // The host went away without reporting an exit. Ask again: the manager works out whether
       // the session is lost (then this ends with "exit") or still there (then we carry on).
       viewer.link = null;
-      if (manager.livesInTmux(viewer.sessionId)) viewer.synced = false; // (should it be over, its last screen is the pane's, not what this client showed)
+      if (manager.livesInTmux(viewer.sessionId)) outOfSync(viewer); // (should it be over, its last screen is the pane's, not what this client showed)
       start(viewer, true);
     });
     sync(viewer);
@@ -227,18 +259,41 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       if (viewer.pendingInput.length < 1000) viewer.pendingInput.push(id);
       return;
     }
+    if (t === "background") return toBackground(viewer);
+    if (t === "front") return toFront(viewer);
     if (t !== "resize") return send(viewer, { t: "error", message: "unknown message" });
     if (typeof cols !== "number" || typeof rows !== "number" || !Number.isFinite(cols) || !Number.isFinite(rows)) {
       return send(viewer, { t: "error", message: "resize needs cols and rows" });
     }
-    if (viewer.done) return;
+    if (viewer.done || viewer.missed) return;
     const size = { cols: clampCols(cols), rows: clampRows(rows) };
     if (viewer.link) resize(viewer, size.cols, size.rows);
     else viewer.wantedSize = size;
   }
 
   function countViewers(sessionId: string) {
-    manager.setViewers(sessionId, viewers.get(sessionId)?.size ?? 0);
+    let inFront = 0;
+    for (const viewer of viewers.get(sessionId) ?? []) if (!viewer.missed) inFront++;
+    manager.setViewers(sessionId, inFront);
+    return inFront;
+  }
+
+  function toBackground(viewer: Viewer) {
+    if (viewer.missed || viewer.done) return;
+    viewer.missed = { chunks: [], bytes: 0 };
+    viewer.wantedSize = null;
+    if (sizeOwner.get(viewer.sessionId) === viewer) sizeOwner.delete(viewer.sessionId);
+    countViewers(viewer.sessionId);
+  }
+
+  function toFront(viewer: Viewer) {
+    if (viewer.done) return; // it has been told how the session ended
+    sendMissed(viewer);
+    viewer.missed = null;
+    const inFront = countViewers(viewer.sessionId);
+    if (viewer.synced) return send(viewer, { t: "front", viewers: inFront });
+    // Otherwise a snapshot answers. Without a host connection it comes once there is one (attach), and after a jam once that is over (onOutput).
+    if (!viewer.drainTimer) sync(viewer);
   }
 
   function leave(viewer: Viewer) {
@@ -266,7 +321,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
     accept(ws, sessionId) {
       ws.on("error", () => {}); // a close always follows
       if (!manager.find(sessionId)) return ws.close(WS_CLOSE_UNKNOWN_SESSION, "unknown session");
-      const viewer: Viewer = { ws, sessionId, link: null, synced: false, cols: 0, rows: 0, exit: null, done: false, wantedSize: null, pendingInput: [], pendingBytes: 0, drainTimer: null };
+      const viewer: Viewer = { ws, sessionId, link: null, synced: false, missed: null, cols: 0, rows: 0, exit: null, done: false, wantedSize: null, pendingInput: [], pendingBytes: 0, drainTimer: null };
       let set = viewers.get(sessionId);
       if (!set) viewers.set(sessionId, (set = new Set()));
       set.add(viewer);
