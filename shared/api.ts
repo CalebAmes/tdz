@@ -117,6 +117,8 @@ export type Settings = {
   hooks: Record<CliName, boolean>;
   /** Which events notify the person (in the app, as browser notifications, and as push messages to subscribed devices). */
   notify: { needsInput: boolean; turnDone: boolean; exited: boolean };
+  /** Whether TDZ may ask this CLI how much of its limits is used. See "Usage". */
+  usage: Record<UsageCli, boolean>;
 };
 
 export type CreateSessionInput = {
@@ -180,9 +182,10 @@ export type ApiError = { error: string; reason?: string };
 // Errors: 4xx/5xx with ApiError. 404 unknown id, 400 bad input, 409 wrong state.
 
 // ---- WebSocket: /ws/events --------------------------------------------------------------------
-// Server → client only, JSON text frames. Sent on connect and whenever anything in the list changes
-// (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session).
-export type EventsMessage = { t: "sessions"; sessions: Session[] };
+// Server → client only, JSON text frames. "sessions" is sent on connect and whenever anything in the list changes
+// (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session),
+// "usage" on connect and whenever anything in it changes (see "Usage").
+export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------
 // One socket per terminal on screen, or kept in the background by its page.
@@ -739,3 +742,69 @@ export type TmuxLayout = { panes: PaneBox[] };
 //   GET  /api/tmux/layout?session=<TDZ session id>  → TmuxLayout   (409 as above)
 //   POST /api/tmux/attach   { name, cols?, rows? } → 201 Session   (or 200 with the already-running TDZ session attached to it)
 //   POST /api/tmux/kill     { name } → 204      ends the tmux session itself (and with it any TDZ session attached to it)
+
+// =================================================================================================
+// Usage: how much of its limits each account has used
+//
+// The server asks the CLIs themselves and never touches a login: "claude -p /usage" and "codex app-server"
+// (account/rateLimits/read), each a short-lived process that uses no tokens. One at a time, at low priority, and never
+// while no page is connected to /ws/events. With one connected: every 10 minutes, after an agent's turn when the reading is
+// over 5 minutes old, when the panel is opened and it is over 2, and when a limit has reset. After a failure the pauses grow.
+// What a CLI prints is not kept or logged; only the cleaned reading below is stored, the last one per account.
+// With the stand-in agents on, the stand-ins are asked and the numbers are made up (Usage.fake).
+
+export type UsageCli = Exclude<CliName, "opencode">;
+
+export type UsageLimit = {
+  /** What it limits, in words made from the CLI's own: "Session", "Week, all models", "5 hours". */
+  name: string;
+  /** Used, 0-100; null when the CLI did not say. Out of date as soon as resetsAt has passed. */
+  percent: number | null;
+  resetsAt: string | null;
+  /** The CLI's own judgment; null when it gives none. */
+  severity: "normal" | "warning" | "critical" | null;
+  /** The CLI marks it as the one to show when there is room for one. */
+  active: boolean;
+};
+
+export type UsageCredits =
+  /** Paid use beyond the limits in this billing period, in the currency's minor unit (cents). `cap` null: none was reported. */
+  | { kind: "spent"; amount: number; cap: number | null; currency: string }
+  /** What is left to use; `amount` as the CLI writes it. */
+  | { kind: "left"; amount: string | null; unlimited: boolean };
+
+export type UsageReading = {
+  /** When it was read. */
+  at: string;
+  plan: string | null;
+  /** In the CLI's order. Empty: it reported none. */
+  limits: UsageLimit[];
+  credits: UsageCredits | null;
+};
+
+export type UsageProblem = {
+  /** "no-limits": signed in in a way that has none to show (an API key). "failed": anything else; the last reading is kept. */
+  kind: "not-found" | "signed-out" | "no-limits" | "failed";
+  /** For "failed": what happened, in words that follow the CLI's name ("did not answer within 25 s"). */
+  detail: string | null;
+};
+
+export type UsageAccount = {
+  id: string;
+  cli: UsageCli;
+  name: string;
+  /** The last good reading; null when there is none. */
+  reading: UsageReading | null;
+  /** Why the latest try gave no reading; null when it did, or when nothing was tried yet. */
+  problem: UsageProblem | null;
+  /** It is being read, or next in line. */
+  checking: boolean;
+};
+
+/** Accounts of a CLI whose switch (Settings.usage) is off are left out. */
+export type Usage = { fake: boolean; accounts: UsageAccount[] };
+
+//   GET    /api/usage                → Usage
+//   POST   /api/usage/read           { refresh?: boolean } → Usage     the panel was opened: reads what is over 2 minutes old.
+//                                      With refresh: reads every account now. Answers at once (`checking`); the readings follow
+//                                      on /ws/events.

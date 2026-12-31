@@ -16,6 +16,7 @@ import { InlineApp } from './inline.ts';
 import { createRng } from './ipsum.ts';
 import { runOneShot } from './oneshot.ts';
 import { restoreTerminal } from './term.ts';
+import { printClaudeUsage, runCodexAppServer } from './usage.ts';
 
 const EXIT_FAILURE = 1;
 const EXIT_USAGE = 2;
@@ -141,6 +142,10 @@ async function main(argv: string[]): Promise<number> {
     case 'version':
       console.log(versionText(flavor));
       return 0;
+    case 'usage':
+      return printClaudeUsage(parsed.json);
+    case 'app-server':
+      return runCodexAppServer();
     case 'run':
       break;
   }

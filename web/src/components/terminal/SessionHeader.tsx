@@ -7,6 +7,7 @@ import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
 import { stopOnlyDetaches, tmuxAttachCommand } from '../../lib/tmux.ts';
+import { WARN_PERCENT } from '../../lib/usage.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { AgentTag } from '../AgentTag.tsx';
 import { characterOf } from '../characters.ts';
@@ -17,6 +18,7 @@ import { Sprite } from '../Sprite.tsx';
 import { StatusLight } from '../StatusLight.tsx';
 import { StopButton, stopWords, useStopPhase, useStopQuestion } from '../StopButton.tsx';
 import { useToast } from '../Toaster.tsx';
+import { UsageLine, UsageSheet, useUsageLine } from '../usage/UsageSheet.tsx';
 import { ViewerCount } from '../ViewerCount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
 import { copyText } from '../archive/copyText.ts';
@@ -179,6 +181,8 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const actions = useSessionActions();
   const [renaming, setRenaming] = useState(false);
   const [worktrees, setWorktrees] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const { line: usage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
   const folder = sessionFolder(s);
@@ -242,11 +246,17 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
       </>
     );
   } else {
+    // Only when it is worth knowing: how much is left for this very session. It sits inside the menu's button, so it moves nothing.
+    const own = usage.find((u) => u.cli === s.agent && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
     tools = (
       <>
         <span className="shead__spacer" />
         <ViewerCount count={s.viewers} />
-        <Menu label="Session actions" trigger={iconButton('M5 12h.01M12 12h.01M19 12h.01')}>
+        <Menu
+          label={'Session actions' + (own ? '. Usage: ' + own.words : '')}
+          trigger={iconButton('M5 12h.01M12 12h.01M19 12h.01')}
+          badge={own && <span className={'shead__usage mono unum unum--' + (own.tone === 'high' ? 'high' : 'warn')}>{own.figure}</span>}
+        >
           {(close) => (
             <>
               <div className="menu__note">
@@ -258,6 +268,19 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 </span>
                 <SessionMarks session={s} />
               </div>
+              {usage.length > 0 && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    setUsageOpen(true);
+                  }}
+                >
+                  Usage
+                  <span className="shead__usage-line">
+                    <UsageLine line={usage} fake={usageFake} />
+                  </span>
+                </MenuItem>
+              )}
               <div className="menu__note">
                 <span>TEXT SIZE</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
@@ -340,6 +363,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         {tools}
       </header>
       {/* (beside the header, not in it: the header's compact button sizes are not for a dialog) */}
+      {usageOpen && <UsageSheet onClose={() => setUsageOpen(false)} />}
       {worktrees && <WorktreesDialog dir={s.project ?? folder} onClose={() => setWorktrees(false)} />}
     </>
   );

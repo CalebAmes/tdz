@@ -34,6 +34,7 @@ answered on plain stdout and the program exits.
 |---|---|
 | `claude` / `claude "prompt"` | interactive, optionally with a first prompt |
 | `claude -p "prompt"` | one-shot: prints the answer only |
+| `claude -p "/usage"` | prints made-up limits; with `--output-format stream-json` as the real one does (see "Usage") |
 | `claude -c` | continue the latest conversation of this folder |
 | `claude -r [id]` | resume by id; without an id, pick from a list |
 | `--model <name>`, `--dangerously-skip-permissions`, `--version`, `--help` | |
@@ -53,6 +54,7 @@ dialog takes arrows + Enter, the numbers 1-3, or Esc for "no".
 | `codex` / `codex "prompt"` | interactive |
 | `codex exec "prompt"` | one-shot: answer on stdout, progress on stderr |
 | `codex resume [--last] [id]` | resume by id, the latest, or pick from a list |
+| `codex app-server` | answers `initialize` and `account/rateLimits/read` with made-up limits (see "Usage") |
 | `-m, --model <name>`, `--full-auto` (never asks), `--version`, `--help` | |
 | `-c, --config key=value` | config overrides (repeatable); `notify=[…]` is run (see "Hooks") |
 
@@ -114,6 +116,24 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 
 `write` is the only thing that ever writes outside the state folder.
 
+### Usage
+
+What `claude -p "/usage"` and `codex app-server` say is picked by `FAKE_AGENT_USAGE`, or, without it,
+by the first line of the file `usage` in the state folder, which can be changed while TDZ runs. It is one word for
+both, or one each: `claude=high,codex=hang`.
+
+| word | effect |
+|---|---|
+| `normal` | a session limit, a weekly one and one for a single model; for codex 5 hours and a week (the default) |
+| `high` | close to the limits, one of them critical; paid credits on top |
+| `past` | the reset time of the first limit is over |
+| `partial` | fields missing, null or unknown |
+| `none` | no limits in the answer |
+| `api-key` | signed in with an API key, which has no limits |
+| `signed-out` | nobody is signed in |
+| `broken` | output that is cut off |
+| `hang` | never answers and ignores a polite end |
+
 ### Exit codes
 
 0 normal · 1 crash, or nothing to resume · 2 bad usage · 130 left with Ctrl-C (or SIGINT) ·
@@ -127,6 +147,7 @@ back first: raw mode off, cursor shown, bracketed paste off, alternate screen le
 | `FAKE_AGENT_SPEED` | speed multiplier: `2` is twice as fast, `0.5` half as fast, `0` or `instant` removes all delays (for tests) |
 | `FAKE_AGENT_SEED` | any text; the same seed gives the same answers, tool calls and permission questions |
 | `FAKE_AGENT_HOME` | where sessions are saved; default `data/fake-agent` at the top of the TDZ repository |
+| `FAKE_AGENT_USAGE` | which made-up limits to show (see "Usage") |
 | `NO_COLOR` | when set, no colours (bold, dim and inverse remain) |
 
 ## Sessions
@@ -153,6 +174,7 @@ and times. Resuming prints the saved transcript and carries on in the same file.
 | `src/live.ts`, `src/inline.ts` | the inline UI shared by claude and codex |
 | `src/flavors/claude.ts`, `codex.ts` | their looks ("skins" for the inline UI) |
 | `src/flavors/opencode.ts` | the full-screen UI |
+| `src/usage.ts` | the made-up limits of `/usage` and `app-server` |
 | `src/oneshot.ts` | plain output for `-p` / `exec` / `run` |
 
 ## Checks

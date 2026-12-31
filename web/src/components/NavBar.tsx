@@ -7,6 +7,7 @@ import { useDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
 import { hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
 import { Misprint } from './Misprint.tsx';
 import { Sprite } from './Sprite.tsx';
+import { UsageWidget } from './usage/UsageWidget.tsx';
 import './NavBar.css';
 
 export type NavItem = { to: string; label: string; jp: string; icon: ReactNode };
@@ -73,6 +74,7 @@ export function NavBar() {
           </li>
         ))}
       </ul>
+      {desktop && <UsageWidget />}
       <div className="nav__foot mono">
         <button
           type="button"

@@ -277,6 +277,23 @@
   font-size: 0.8125rem;
 }
 
+/* phone: how full the session's own limit is, under the menu's dots, and all of it in the menu */
+.shead__usage {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.shead__usage-line {
+  display: flex;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+
 /* phone: the header is the only bar on screen, so it carries the safe area */
 @media (max-width: 899px) {
   .shead {
@@ -284,6 +301,17 @@
     padding: var(--safe-t) var(--safe-r) 0 var(--safe-l);
     border-left: 0;
     border-bottom-color: var(--c);
+  }
+  /* held sideways the menu is taller than the screen: it scrolls */
+  .shead .menu__sheet {
+    max-height: calc(var(--vv-h, 100dvh) - var(--thead-h) - var(--safe-t));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .shead .menu__item,
+  .shead .menu__note {
+    flex: none;
   }
   .shead .light__label {
     letter-spacing: 0.08em;

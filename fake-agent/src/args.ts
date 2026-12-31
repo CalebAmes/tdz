@@ -36,6 +36,10 @@ export type Parsed =
   | { kind: 'run'; options: RunOptions }
   | { kind: 'help' }
   | { kind: 'version' }
+  /** claude -p /usage: how much of the limits is used (see usage.ts). */
+  | { kind: 'usage'; json: boolean }
+  /** codex app-server: questions and answers as lines of JSON (see usage.ts). */
+  | { kind: 'app-server' }
   | { kind: 'error'; message: string };
 
 export const VERSION = '0.1.0';
@@ -122,8 +126,9 @@ const SPECS: Record<Flavor, FlagSpec> = {
       '-h': 'help', '--help': 'help', '-v': 'version', '--version': 'version', '--model': 'model',
       '-p': 'print', '--print': 'print', '-c': 'continue', '--continue': 'continue',
       '-r': 'resume', '--resume': 'resume', '--dangerously-skip-permissions': 'auto', '--settings': 'settings', '--add-dir': 'addDir',
+      '--output-format': 'format', '--verbose': 'verbose', '--no-session-persistence': 'unsaved', '--safe-mode': 'safe',
     },
-    kinds: { ...COMMON_KINDS, print: 'bool', continue: 'bool', resume: 'optional', auto: 'bool', settings: 'value', addDir: 'list' },
+    kinds: { ...COMMON_KINDS, print: 'bool', continue: 'bool', resume: 'optional', auto: 'bool', settings: 'value', addDir: 'list', format: 'value', verbose: 'bool', unsaved: 'bool', safe: 'bool' },
   },
   codex: {
     names: {
@@ -165,6 +170,7 @@ export function parseArgs(flavor: Flavor, argv: string[]): Parsed {
   if (flavor === 'claude') {
     options.oneShot = flags.has('print');
     options.prompt = joined(positionals);
+    if (options.oneShot && options.prompt === '/usage') return { kind: 'usage', json: flags.get('format') === 'stream-json' };
     const id = flags.get('resume');
     if (typeof id === 'string') options.resume = { kind: 'id', id };
     else if (id === true) options.resume = { kind: 'pick' };
@@ -174,6 +180,7 @@ export function parseArgs(flavor: Flavor, argv: string[]): Parsed {
     }
   } else if (flavor === 'codex') {
     const [command, ...rest] = positionals;
+    if (command === 'app-server') return { kind: 'app-server' };
     if (command === 'exec' || command === 'e') {
       options.oneShot = true;
       options.prompt = joined(rest);
@@ -220,7 +227,8 @@ const USAGE: Record<Flavor, string[]> = {
     'Fake Claude Code: starts an interactive session, or answers once with -p.',
     '',
     'Options:',
-    '  -p, --print                      answer the prompt (argument or stdin) and exit',
+    '  -p, --print                      answer the prompt (argument or stdin) and exit; "/usage" prints made-up limits',
+    '  --output-format <format>         with -p "/usage": "stream-json" prints lines of JSON (other answers stay plain text)',
     '  -c, --continue                   continue the most recent conversation in this folder',
     '  -r, --resume [sessionId]         resume a conversation; without an id, pick from a list',
     '  --model <model>                  model name to show',
@@ -234,6 +242,7 @@ const USAGE: Record<Flavor, string[]> = {
     'Usage: codex [options] [prompt]',
     '       codex exec [options] [prompt]      answer the prompt (argument or stdin) and exit',
     '       codex resume [--last] [sessionId]  resume a session; without an id, pick from a list',
+    '       codex app-server                   answer initialize and account/rateLimits/read on stdin with made-up limits',
     '',
     'Fake Codex CLI.',
     '',
@@ -273,6 +282,6 @@ export function helpText(flavor: Flavor): string {
     '',
     'Environment: FAKE_AGENT_SPEED (2 = twice as fast, 0 or "instant" = no delays),',
     '  FAKE_AGENT_SEED (same seed, same answers), FAKE_AGENT_HOME (where sessions are saved),',
-    '  NO_COLOR (no colors).',
+    '  FAKE_AGENT_USAGE (which made-up limits; see the README), NO_COLOR (no colors).',
   ].join('\n');
 }

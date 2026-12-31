@@ -195,4 +195,13 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
       store.run(typed ? 1 : 0, madeName, number, s.id);
     }
   },
+  // 9: the last usage reading of each account ("Usage" in shared/api.ts), so that a restarted server has something to show.
+  (db) => {
+    db.exec(`
+      CREATE TABLE usage_readings (
+        account TEXT PRIMARY KEY,
+        reading TEXT NOT NULL      -- a UsageReading as JSON: only what TDZ understood, never what the CLI printed
+      );
+    `);
+  },
 ];

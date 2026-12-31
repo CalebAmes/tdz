@@ -23,7 +23,7 @@ import type {
   TextFile,
 } from '../../shared/api.ts';
 import type { KbEntry, KbHit, KbSource } from '../../shared/api.ts';
-import type { PushDevice, PushInfo } from '../../shared/api.ts';
+import type { PushDevice, PushInfo, Usage } from '../../shared/api.ts';
 import type { GitInfo, TmuxLayout, TmuxPane, TmuxSession, TmuxStatus, Worktree } from '../../shared/api.ts';
 
 export class ApiError extends Error {
@@ -238,3 +238,8 @@ export const addPushDevice = (subscription: PushSubscriptionJSON, label: string)
 export const removePushDevice = (deviceId: string) => api<void>('/push/subscriptions/' + id(deviceId), { method: 'DELETE' });
 /** Sends the test message to one device, or to all of them. The server answers once the push services took it (or refused). */
 export const sendTestPush = (deviceId?: string) => api<void>('/push/test', { method: 'POST', body: deviceId ? { id: deviceId } : {}, timeoutMs: 20000 });
+
+// ---- usage ----
+export const getUsage = (signal?: AbortSignal) => api<Usage>('/usage', { signal });
+/** Somebody is looking: what is not fresh is read again, with `refresh` everything. The readings follow over the events socket. */
+export const readUsage = (refresh: boolean) => api<Usage>('/usage/read', { method: 'POST', body: { refresh } });

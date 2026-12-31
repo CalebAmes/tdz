@@ -299,7 +299,7 @@ test("fs/dirs completes folder names and nothing else", async () => {
 });
 
 test("settings and unknown paths", async () => {
-  assert.deepEqual((await server.api("GET", "/settings")).body, { fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false } });
+  assert.deepEqual((await server.api("GET", "/settings")).body, { fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: true, codex: true } });
   assert.equal((await server.api("PATCH", "/settings", { fakeAgents: 1 })).status, 400);
   assert.equal((await server.api("GET", "/nope")).status, 404);
 });

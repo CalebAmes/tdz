@@ -130,7 +130,7 @@
     flex-direction: column;
     gap: 2px;
     padding: var(--sp-3) 0;
-    flex: 1;
+    flex: 1 0 auto; /* in a low window the usage above the foot gives way first (Usage.css) */
   }
   .nav__link {
     flex-direction: row;
