@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 import type { Delivery } from '../attach.ts';
 import { usePress } from '../keybar/usePress.ts';
 import type { HistoryEntry } from './composeStore.ts';
@@ -30,6 +30,8 @@ export type ComposeBarProps = {
   onCtrlChar: (ch: string) => void;
   /** How much taller than one line the box is now, in px (the terminal makes room without resizing). */
   onGrow: (px: number) => void;
+  /** Set while the box is there: puts text into it, at the caret when the box has the focus, else at the end (the Paste key). */
+  insert: RefObject<((text: string) => void) | null>;
 };
 
 const PROSE_KEY = 'tdz.compose.prose';
@@ -72,7 +74,7 @@ const NOTICE_TEXT: Record<Exclude<SendState, 'idle' | 'sending'>, Omit<ComposeNo
  * (see sendPlan.ts). The primary input on phones; optional on desktop. The draft and the
  * sent messages are kept per session (useComposeDraft.ts).
  */
-export function ComposeBar({ sessionId, agent, blocked, onSend, isAsking, onNotice, enterSends, ctrlArmed, onCtrlChar, onGrow }: ComposeBarProps) {
+export function ComposeBar({ sessionId, agent, blocked, onSend, isAsking, onNotice, enterSends, ctrlArmed, onCtrlChar, onGrow, insert }: ComposeBarProps) {
   const draft = useComposeDraft(sessionId);
   const { text, history } = draft;
   const [state, setState] = useState<SendState>('idle');
@@ -164,6 +166,20 @@ export function ComposeBar({ sessionId, agent, blocked, onSend, isAsking, onNoti
     }
   }, [text, onGrow]);
   useEffect(() => () => onGrow(0), [onGrow]);
+
+  const caret = useRef<number | null>(null);
+  useImperativeHandle(insert, () => (added: string) => {
+    const el = box.current;
+    const [from, to] = el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : [text.length, text.length];
+    recall.current = -1;
+    caret.current = from + added.length;
+    setText(text.slice(0, from) + added + text.slice(to));
+  });
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    box.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [text]);
 
   // With the sticky Ctrl on, the next character typed goes to the terminal as a control key.
   const ctrl = useRef({ ctrlArmed, onCtrlChar });

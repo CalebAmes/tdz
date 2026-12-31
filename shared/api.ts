@@ -688,6 +688,19 @@ export type TmuxSession = {
   byTdz: boolean;
 };
 
+/** The pane a session's tmux client shows right now. A client's own screen has none of what scrolled off, nor how the program in the pane takes a paste. */
+export type TmuxPane = {
+  /** Plain text: what scrolled off, then what is visible. A line tmux wrapped is one line. */
+  text: string;
+  /** The program in the pane asked for bracketed paste. null: this tmux cannot say. (A tmux client itself always asks for it.) */
+  bracketedPaste: boolean | null;
+};
+
+/** The most lines of history GET /api/tmux/pane hands over (as many as the browser's own terminal keeps). */
+export const PANE_HISTORY_MAX = 5000;
+
 //   GET  /api/tmux          → { status: TmuxStatus; sessions: TmuxSession[] }
+//   GET  /api/tmux/pane?session=<TDZ session id>&lines=<0 to PANE_HISTORY_MAX, the default>  → TmuxPane
+//                                               (409 when the session is not a running tmux client)
 //   POST /api/tmux/attach   { name, cols?, rows? } → 201 Session   (or 200 with the already-running TDZ session attached to it)
 //   POST /api/tmux/kill     { name } → 204      ends the tmux session itself (and with it any TDZ session attached to it)

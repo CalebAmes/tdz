@@ -513,10 +513,11 @@ app's part is to make that unmistakable without noise.
 | `tmuxKeys.ts` | The tray's tmux keys → bytes: the person's prefix key, alone or followed by one key of tmux's default table. Unit-tested. |
 | `compose/` | The compose bar; `sendPlan.ts` (what a message becomes on the wire) and `composeStore.ts` (drafts and history in localStorage) are unit-tested. |
 | `dockPrefs.ts` | Which bars show, remembered per device class (phone: both; desktop: neither until switched on in the header). |
-| `SelectSheet.tsx` | "Select text": the terminal's text as page text, for the phone's own selection and copy. |
+| `SelectSheet.tsx` | "Select text": the terminal's text as page text, for the phone's own selection and copy, with a Copy button of its own. |
+| `selectText.ts` | Its text: terminal rows as whole lines, the word or line under a press, and that place again in the text tmux hands over. Unit-tested. |
 | `theme.ts` | Reads the terminal colours and font from the design tokens. |
 | `queries.ts` | Stops the browser terminal from answering terminal queries (the session host answers them, once). |
-| `touchGestures.ts` | Finger scrolling (scrollback, or wheel reports / PgUp-PgDn for full-screen programs) and pinch for the font size; xterm.js 6 has none. |
+| `touchGestures.ts` | Finger scrolling (scrollback, or wheel reports / PgUp-PgDn for full-screen programs), pinch for the font size, and the long press; xterm.js 6 has none. Unit-tested on the long press. |
 | `cursorInView.ts` | Keeps the cursor line visible while the keyboard or a grown compose box covers the terminal's lower part. |
 | `estimate.ts` | Guesses the terminal size before it exists, so a new session starts at the right size. |
 
@@ -600,16 +601,36 @@ Things worth knowing before changing it:
   the history records it as sent. Drafts and history are kept per session in localStorage (`tdz.compose`); a
   pick from the history keeps the draft it replaces (flagged "draft"); a restart takes
   both along.
-- **Key bar**: Esc ↑ ↓ ⏎ Ctrl Tab ← → ^C ⇧Tab / ^D, more in the ··· tray (PgUp PgDn Home
+- **Key bar**: Esc ↑ ↓ ⏎ Paste Ctrl Tab ← → ^C ⇧Tab / ^D, more in the ··· tray (PgUp PgDn Home
   End ⌫ Del, Select text; in a tmux client also tmux's own keys, see "Worktrees and tmux"). Keys fire on release (a drag scrolls the bar instead), never
   take the focus, and arrows and ⌫ repeat when held. Ctrl is sticky: it applies to the next
   key, from the bar, the compose box or the terminal; a double tap locks it.
 - **Direct typing**: a tap on the terminal does not raise the keyboard (its text field
   gets `inputmode="none"`); the keyboard key in the bar does, and then typing goes straight
   into the terminal (an accent line under the screen) until the keyboard goes away.
+- **Paste** (touch screens) puts the clipboard into the message box when that is showing, else
+  into the program as a paste (`planPaste` in `sendPlan.ts`): in brackets when the program
+  asked for them, with nothing in the text that could end the paste, and never with an Enter.
+  Several lines are not sent to a program that did not ask for brackets: each would run. A tmux
+  client asks for them always, whatever runs in the pane, so tmux itself is asked
+  (`bracketedPaste` in GET `/api/tmux/pane`; a tmux too old to say counts as no). That is only
+  known for sessions TDZ knows to be in tmux, not for a tmux started by hand inside a shell.
+  The browser gives the clipboard only to an https page, and iOS shows its own Paste bubble
+  first; without it a toast says why nothing was pasted.
+- **Select text**: a long press on the terminal, SELECT TEXT in the session's menu, or the key
+  in the ··· tray opens the terminal's text as page text (the first two also once the session
+  has ended). A press shows the place that was pressed with its word selected (beside a word:
+  the line). COPY copies the selection, or everything when nothing is selected, also where the
+  phone shows no menu for a selection it did not make itself. A line the terminal wrapped is
+  one line. A tmux client is on the alternate screen and has only the visible rows, so for a
+  session in tmux the view opens with those at once and takes the pane's text with up to 5000
+  lines of history (GET `/api/tmux/pane`) when it comes: never under a selection being
+  made, and not when what was pressed is not in it (tmux's status line, another pane). Without
+  an answer (an older server) it stays with what it has.
 - **Gestures on the terminal**: drag to scroll; in full-screen programs a drag sends
   mouse-wheel reports when the program turned mouse tracking on, else PgUp/PgDn. Pinch
-  changes the font size (the same setting as A−/A+).
+  changes the font size (the same setting as A−/A+). A finger held still for half a second
+  opens Select text; one that moved, a second finger, or a finger that stops a glide does not.
 - **Held sideways with the keyboard up** there may be a hundred pixels left between the
   browser's bars and the keyboard (Chrome on an iPhone). Then (`@media (max-height: 500px)`
   with `html[data-keyboard]`, in `SessionView.css`) the header goes and the dock becomes

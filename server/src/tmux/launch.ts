@@ -60,6 +60,9 @@ const NOT_PASSED = new Set(["TERM", "TMUX", "TMUX_PANE"]);
 /** tmux capture-pane for a pane's screen with its colours, wrapped lines joined, and some of what scrolled off. */
 export const captureArgs = (paneId: string) => ["capture-pane", "-p", "-e", "-J", "-S", `-${SCREEN_HISTORY_LINES}`, "-t", paneId];
 
+/** The same as plain text, with `lines` of what scrolled off: for reading and copying. */
+export const textArgs = (paneId: string, lines: number) => ["capture-pane", "-p", "-J", "-S", String(-lines), "-t", paneId];
+
 /**
  * Writes the script that runs `file args…` inside tmux — in `cwd`, with the session's environment
  * — and leaves its exit status and last screen in the session directory. Returns the script's path.

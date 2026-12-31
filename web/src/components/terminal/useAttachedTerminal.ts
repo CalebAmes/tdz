@@ -16,18 +16,18 @@ export type AttachedTerminal = {
  * Everything (socket, observers, xterm) is released on unmount; under React StrictMode's
  * mount-unmount-mount the first attach is disposed before it ever opens a socket.
  */
-export function useAttachedTerminal(sessionId: string, fontSize: number, onPinch: (scale: number) => void): AttachedTerminal {
+export function useAttachedTerminal(sessionId: string, fontSize: number, onPinch: (scale: number) => void, onHold: (x: number, y: number) => void): AttachedTerminal {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handle = useRef<TermHandle | null>(null);
   const [state, setState] = useState<TermState | null>(null);
   const initialFontSize = useRef(fontSize);
-  const pinch = useRef(onPinch);
-  pinch.current = onPinch;
+  const gestures = useRef({ onPinch, onHold });
+  gestures.current = { onPinch, onHold };
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-    const attached = attachTerminal(mount, { sessionId, fontSize: initialFontSize.current, onState: setState, onPinch: (scale) => pinch.current(scale) });
+    const attached = attachTerminal(mount, { sessionId, fontSize: initialFontSize.current, onState: setState, onPinch: (scale) => gestures.current.onPinch(scale), onHold: (x, y) => gestures.current.onHold(x, y) });
     handle.current = attached;
     return () => {
       handle.current = null;

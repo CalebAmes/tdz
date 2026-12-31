@@ -16,6 +16,8 @@ export type KeyBarProps = {
   /** Typing straight into the terminal (phones): the keyboard key shows it and toggles it. Omitted on desktop. */
   typing?: DirectTyping;
   onSelectText: () => void;
+  /** Paste from the clipboard (phones; a keyboard has its own way). Omitted: no such key. */
+  onPaste?: () => void;
   /** Nothing can be sent right now (session ended, link down). */
   disabled: boolean;
   /**
@@ -52,11 +54,12 @@ type KeyDef = { id: KeyId; label: ReactNode; name: string };
  * The row, in order of need: what answers an agent's question (a choice list: arrows, Enter,
  * Esc) comes first and fits even a 320px screen; rarer keys are further along.
  */
-const MAIN_KEYS: (KeyDef | 'ctrl')[] = [
+const MAIN_KEYS: (KeyDef | 'ctrl' | 'paste')[] = [
   { id: 'esc', label: 'Esc', name: 'Escape' },
   { id: 'up', label: ICONS.up, name: 'Up' },
   { id: 'down', label: ICONS.down, name: 'Down' },
   { id: 'enter', label: ICONS.enter, name: 'Enter' },
+  'paste',
   'ctrl',
   { id: 'tab', label: 'Tab', name: 'Tab' },
   { id: 'left', label: ICONS.left, name: 'Left' },
@@ -115,8 +118,8 @@ function CtrlKey({ state, onCtrl, disabled }: { state: CtrlState; onCtrl: () => 
   );
 }
 
-function ActionKey({ className, label, title, pressed, onPress, onClickOnly }: { className: string; label: ReactNode; title: string; pressed?: boolean; onPress: () => void; onClickOnly?: boolean }) {
-  const press = usePress({ onPress, onClickOnly });
+function ActionKey({ className, label, title, pressed, onPress, onClickOnly, disabled }: { className: string; label: ReactNode; title: string; pressed?: boolean; onPress: () => void; onClickOnly?: boolean; disabled?: boolean }) {
+  const press = usePress({ onPress, onClickOnly, disabled });
   return (
     <button type="button" className={'kkey ' + className} aria-label={title} title={title} aria-pressed={pressed} {...press}>
       {label}
@@ -129,7 +132,7 @@ function ActionKey({ className, label, title, pressed, onPress, onClickOnly }: {
  * keyboard toggle and the "more" key stay put at its ends. More keys open in a tray above the
  * row, over the terminal, so opening it does not resize the terminal.
  */
-export function KeyBar({ onKey, ctrl, onCtrl, typing, onSelectText, disabled, tmux }: KeyBarProps) {
+export function KeyBar({ onKey, ctrl, onCtrl, typing, onSelectText, onPaste, disabled, tmux }: KeyBarProps) {
   const [more, setMore] = useState(false);
   // tmux's scroll (copy) mode was entered from here and, as far as this bar knows, not left:
   // the same key then offers the way out. Typed keys are not seen here, so it is a reminder, not a fact.
@@ -163,9 +166,12 @@ export function KeyBar({ onKey, ctrl, onCtrl, typing, onSelectText, disabled, tm
         />
       )}
       <div className="keybar__scroll">
-        {MAIN_KEYS.map((def) =>
-          def === 'ctrl' ? <CtrlKey key="ctrl" state={ctrl} onCtrl={onCtrl} disabled={disabled} /> : <Key key={def.id} def={def} onKey={sendKey} disabled={disabled} />,
-        )}
+        {MAIN_KEYS.map((def) => {
+          if (def === 'ctrl') return <CtrlKey key="ctrl" state={ctrl} onCtrl={onCtrl} disabled={disabled} />;
+          // (on the click: a browser hands over the clipboard only inside a user gesture)
+          if (def === 'paste') return onPaste && <ActionKey key="paste" className="" label="Paste" title="Paste from the clipboard" onPress={onPaste} onClickOnly disabled={disabled} />;
+          return <Key key={def.id} def={def} onKey={sendKey} disabled={disabled} />;
+        })}
       </div>
       <ActionKey className={'kkey--more' + (more ? ' kkey--on' : '')} label={ICONS.more} title={more ? 'Fewer keys' : 'More keys'} pressed={more} onPress={() => setMore((m) => !m)} />
       {more && (

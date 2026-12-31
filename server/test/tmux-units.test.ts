@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromeFromOptions, chromeOf } from "../src/tmux/chrome.ts";
 import { createTmux } from "../src/tmux/index.ts";
-import { DETAILS_FORMAT, PANES_FORMAT, parseDetails, parseIds, parsePanes } from "../src/tmux/list.ts";
+import { DETAILS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes } from "../src/tmux/list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "../src/tmux/locate.ts";
 import { DETACHED_PREFIX, detachedLine, rememberTmux, rememberedTmux } from "../src/tmux/launch.ts";
 import { tmuxEnding } from "../src/tmux/outcome.ts";
@@ -224,4 +224,12 @@ test("what TDZ notes of a tmux session it started is read back only when it is w
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the clients of tmux: process, pane shown, and bracketed paste - which an older tmux leaves out", () => {
+  assert.deepEqual(parseClients("4711 %3 1\n4712 %12 0\r\n4713 %4 \n\n4714  1\nno server running on /tmp/x\n"), [
+    { pid: 4711, pane: "%3", bracketedPaste: true },
+    { pid: 4712, pane: "%12", bracketedPaste: false },
+    { pid: 4713, pane: "%4", bracketedPaste: null },
+  ]);
 });

@@ -9,11 +9,17 @@
 //        which in an agent moves through its prompt history instead.
 //  - two fingers pinch to change the font size. While pinching the screen is only scaled
 //    (cheap, and the session is not resized); the new size is applied once, at the end.
+//  - one finger held still opens the text for selecting (onHold): xterm.js draws its own
+//    selection with mouse events, which a finger does not produce.
 // A tap is left alone: xterm focuses itself (and with a mouse-tracking program, clicks).
 import type { Terminal } from '@xterm/xterm';
 
 /** A drag shorter than this is a tap, not a scroll. */
 const TAP_SLOP_PX = 6;
+/** A finger this long on one spot is a long press (as long as the phone's own)… */
+const HOLD_MS = 500;
+/** …and one that wandered this far from where it went down is not. */
+const HOLD_SLOP_PX = 10;
 /** Per-frame slowdown of the glide, and the speed (px per ms) under which it stops. */
 const GLIDE_FRICTION = 0.94;
 const GLIDE_MIN_SPEED = 0.05;
@@ -27,6 +33,8 @@ export type GestureOptions = {
   sendInput: (data: string) => void;
   /** A pinch ended at this scale (1 = unchanged). */
   onPinch: (scale: number) => void;
+  /** One finger was held still here. It is still down; the rest of its touch does nothing. */
+  onHold: (clientX: number, clientY: number) => void;
 };
 
 type Mode = 'scrollback' | 'wheel' | 'pages';
@@ -40,6 +48,7 @@ export type TouchGestures = {
 export function enableTouchGestures(term: Terminal, surface: HTMLElement, options: GestureOptions): TouchGestures {
   let lastY = 0;
   let lastTime = 0;
+  let startX = 0;
   let startY = 0;
   let dragging = false;
   let mode: Mode = 'scrollback';
@@ -47,6 +56,9 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
   let speed = 0; // px per ms, positive = finger moving down = towards older output
   let glide = 0;
   let pinch: { startDistance: number; scale: number } | null = null;
+  let holdTimer: number | undefined;
+  let touching = false;
+  let held = false; // this touch was a long press: nothing more comes of it
 
   function screenElement(): HTMLElement | null {
     return term.element?.querySelector<HTMLElement>('.xterm-screen') ?? null;
@@ -123,6 +135,11 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
   }
 
   function onStart(event: TouchEvent) {
+    touching = true;
+    window.clearTimeout(holdTimer);
+    if (held && event.touches.length > 1) return;
+    held = false;
+    const gliding = glide !== 0;
     stopGlide();
     if (event.touches.length === 2) {
       dragging = false;
@@ -131,14 +148,24 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
     }
     const touch = event.touches[0];
     if (event.touches.length !== 1 || !touch) return;
+    startX = touch.clientX;
     startY = lastY = touch.clientY;
     lastTime = event.timeStamp;
     dragging = false;
     pendingPx = 0;
     speed = 0;
+    if (gliding) return; // the finger that catches a glide is there to stop it
+    holdTimer = window.setTimeout(() => {
+      held = true;
+      options.onHold(startX, startY);
+    }, HOLD_MS);
   }
 
   function onMove(event: TouchEvent) {
+    if (held) {
+      if (event.cancelable) event.preventDefault();
+      return;
+    }
     if (pinch) {
       if (event.cancelable) event.preventDefault();
       if (event.touches.length === 2 && pinch.startDistance > 0) {
@@ -149,8 +176,10 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
     }
     const touch = event.touches[0];
     if (event.touches.length !== 1 || !touch) return;
+    if (Math.hypot(touch.clientX - startX, touch.clientY - startY) >= HOLD_SLOP_PX) window.clearTimeout(holdTimer);
     if (!dragging && Math.abs(touch.clientY - startY) < TAP_SLOP_PX) return;
     if (!dragging) {
+      window.clearTimeout(holdTimer);
       dragging = true;
       mode = currentMode();
     }
@@ -164,6 +193,12 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
   }
 
   function onEnd(event: TouchEvent) {
+    touching = event.touches.length > 0;
+    window.clearTimeout(holdTimer);
+    if (held) {
+      if (event.cancelable) event.preventDefault(); // or a click follows, on what lies under the finger by now
+      return;
+    }
     if (pinch) {
       if (event.touches.length > 0) return; // wait for the last finger
       const { scale } = pinch;
@@ -180,6 +215,7 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
       const dt = now - previous;
       previous = now;
       speed *= GLIDE_FRICTION;
+      glide = 0;
       if (Math.abs(speed) < GLIDE_MIN_SPEED) return;
       scrollBy(speed * dt, lastY);
       glide = requestAnimationFrame(step);
@@ -187,19 +223,29 @@ export function enableTouchGestures(term: Terminal, surface: HTMLElement, option
     glide = requestAnimationFrame(step);
   }
 
+  /** Android reports a long press as a right click, for which xterm.js takes the focus (and so raises the keyboard). */
+  function onContextMenu(event: Event) {
+    if (!touching) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   surface.addEventListener('touchstart', onStart, { passive: true });
   surface.addEventListener('touchmove', onMove, { passive: false });
   surface.addEventListener('touchend', onEnd);
   surface.addEventListener('touchcancel', onEnd);
+  surface.addEventListener('contextmenu', onContextMenu, true);
   return {
     stopGlide,
     dispose() {
+      window.clearTimeout(holdTimer);
       stopGlide();
       showPinch(1);
       surface.removeEventListener('touchstart', onStart);
       surface.removeEventListener('touchmove', onMove);
       surface.removeEventListener('touchend', onEnd);
       surface.removeEventListener('touchcancel', onEnd);
+      surface.removeEventListener('contextmenu', onContextMenu, true);
     },
   };
 }

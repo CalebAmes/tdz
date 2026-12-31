@@ -21,6 +21,8 @@ import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
 import { isNewLineKey, jumpOf, jumpSequence, NEW_LINE } from './keys.ts';
 import { silenceQueryReplies } from './queries.ts';
+import { joinRows, spotAt } from './selectText.ts';
+import type { Span } from './selectText.ts';
 import type { SendStep } from './compose/sendPlan.ts';
 import { keepCursorInView } from './cursorInView.ts';
 import type { Screen } from '../../../../shared/asking.ts';
@@ -100,8 +102,11 @@ export type TermHandle = {
   /** Whether this terminal is a tmux client, and its prefix key as tmux names it (null: not known). */
   setTmux: (tmux: { prefix: string | null } | null) => void;
   scrollToBottom: () => void;
-  /** The scrollback and the screen as plain text, for selecting on a phone. */
-  getText: () => string;
+  /**
+   * The scrollback and the screen as plain text, for selecting on a phone; with a place on the
+   * screen (client coordinates), also what a press there selects (selectText.ts).
+   */
+  getText: (press?: { x: number; y: number }) => { text: string; spot: Span | null };
   getSelection: () => string;
   dispose: () => void;
 };
@@ -112,6 +117,8 @@ export type AttachOptions = {
   onState: (state: TermState) => void;
   /** A pinch on the terminal ended at this scale. */
   onPinch?: (scale: number) => void;
+  /** A long press on the terminal, in client coordinates. */
+  onHold?: (x: number, y: number) => void;
 };
 
 const SCROLLBACK = 5000;
@@ -494,7 +501,7 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
     term.onWriteParsed(noteScroll),
   ];
 
-  const gestures = enableTouchGestures(term, mount, { sendInput: sendTyped, onPinch: (scale) => options.onPinch?.(scale) });
+  const gestures = enableTouchGestures(term, mount, { sendInput: sendTyped, onPinch: (scale) => options.onPinch?.(scale), onHold: (x, y) => options.onHold?.(x, y) });
   let stopCursorInView = () => {};
   let softKeyboard = true;
   const onFocus = () => update({ focused: true });
@@ -575,17 +582,20 @@ export function attachTerminal(mount: HTMLElement, options: AttachOptions): Term
       tmux = next;
     },
     scrollToBottom: toBottom,
-    getText() {
+    getText(press) {
       const buffer = term.buffer.active;
-      const lines: string[] = [];
+      const rows: { text: string; wrapped: boolean }[] = [];
       for (let y = 0; y < buffer.length; y++) {
         const line = buffer.getLine(y);
-        if (!line) continue;
-        // a wrapped row continues the line above it
-        if (line.isWrapped && lines.length > 0) lines[lines.length - 1] += line.translateToString(true);
-        else lines.push(line.translateToString(true));
+        rows.push({ text: line?.translateToString(true) ?? '', wrapped: line?.isWrapped ?? false });
       }
-      return lines.join('\n').replace(/\s+$/, '');
+      const screen = press && term.element?.querySelector('.xterm-screen')?.getBoundingClientRect();
+      if (!screen) return { text: joinRows(rows).text, spot: null };
+      const cell = (at: number, size: number, count: number) => clamp(Math.floor((at / size) * count), 0, count - 1);
+      const row = buffer.viewportY + cell(press.y - screen.top, screen.height, term.rows);
+      const before = buffer.getLine(row)?.translateToString(false, 0, cell(press.x - screen.left, screen.width, term.cols)) ?? '';
+      const { text, offset } = joinRows(rows, { row, offset: before.length });
+      return { text, spot: offset === null ? null : spotAt(text, offset) };
     },
     getSelection: () => term.getSelection(),
     dispose() {

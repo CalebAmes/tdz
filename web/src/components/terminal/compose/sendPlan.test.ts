@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUBMIT_DELAY_MS, cleanMessage, isShortAnswer, planSend } from './sendPlan.ts';
+import { SUBMIT_DELAY_MS, cleanMessage, isShortAnswer, planPaste, planSend } from './sendPlan.ts';
 
 const bracketed = { bracketedPaste: true, submit: true };
 const enterAfterPaste = { delayMs: SUBMIT_DELAY_MS, data: '\r', guard: true };
@@ -61,4 +61,17 @@ test('escape and other control characters are dropped, typed or pasted', () => {
   assert.equal(planSend('\x1bn', bracketed)[0]?.data, 'n');
   assert.equal(cleanMessage('keep\ttabs\nand lines\n\n  '), 'keep\ttabs\nand lines');
   assert.equal(cleanMessage('  leading spaces stay'), '  leading spaces stay');
+});
+
+test('the Paste key: a paste and no Enter, whatever is copied', () => {
+  assert.deepEqual(planPaste('git status\n', true), [{ delayMs: 0, data: '\x1b[200~git status\x1b[201~' }]);
+  assert.deepEqual(planPaste('git status\n', false), [{ delayMs: 0, data: 'git status' }], 'the line break at the end is not an Enter');
+  assert.deepEqual(planPaste('y', true), [{ delayMs: 0, data: '\x1b[200~y\x1b[201~' }], 'also a short one is a paste, not a key');
+  assert.deepEqual(planPaste('one\r\ntwo\n\n', true), [{ delayMs: 0, data: '\x1b[200~one\rtwo\x1b[201~' }]);
+  assert.deepEqual(planPaste('a\x1b[201~\rrm x', true), [{ delayMs: 0, data: '\x1b[200~a[201~\rrm x\x1b[201~' }], 'the text cannot end the paste itself');
+  assert.deepEqual(planPaste(' \n', true), []);
+});
+
+test('the Paste key: several lines are not sent to a program that would run them', () => {
+  for (const text of ['one\ntwo', 'one\rtwo', 'one\r\ntwo\n']) assert.equal(planPaste(text, false), null);
 });

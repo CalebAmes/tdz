@@ -8,16 +8,16 @@
 // it land on another session. TDZ looks the name up itself, in a list asked for at that moment,
 // by plain string equality, and aims at tmux's own id for the session ("$12"), which holds nothing
 // but digits.
-import type { TmuxStatus } from "../../../shared/api.ts";
+import type { TmuxPane, TmuxStatus } from "../../../shared/api.ts";
 import { STOP_STEP_MS } from "../../../host/src/protocol.ts";
 import { run } from "../child.ts";
 import type { RunResult } from "../child.ts";
 import { terminalEnv } from "../sessions/command.ts";
 import { DEFAULT_CHROME, chromeFromOptions, chromeOf } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
-import { captureArgs, clientFlags, saveFinalScreen } from "./launch.ts";
+import { captureArgs, clientFlags, saveFinalScreen, textArgs } from "./launch.ts";
 import type { KnownTmux, TmuxClient } from "./launch.ts";
-import { DETAILS_FORMAT, IDS_FORMAT, PANES_FORMAT, parseDetails, parseIds, parsePanes } from "./list.ts";
+import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes } from "./list.ts";
 import type { ListedSession, Pane } from "./list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "./locate.ts";
 import type { Located } from "./locate.ts";
@@ -25,6 +25,9 @@ import { growTree, signalTree } from "./process-tree.ts";
 import type { Tree } from "./process-tree.ts";
 
 const COMMAND_TIMEOUT_MS = 2000;
+const OUTPUT_MAX_BYTES = 1024 * 1024;
+/** Room for a pane's text with its history: the most lines asked for, on a wide terminal. */
+const PANE_TEXT_MAX_BYTES = 4 * OUTPUT_MAX_BYTES;
 /** The session list is asked for by every open browser tab every few seconds; one round of tmux processes serves them all for this long. */
 const LIST_CACHE_MS = 1000;
 /** Sessions whose details are asked for at the same moment. */
@@ -89,10 +92,10 @@ export function createTmux(deps: TmuxDeps) {
    * Runs a tmux command. Throws when tmux is not available. "-u": names and paths are UTF-8
    * whatever the server's locale says. Every argument is fixed text or one of tmux's own ids.
    */
-  async function tmux(args: readonly string[]): Promise<RunResult> {
+  async function tmux(args: readonly string[], maxBytes = OUTPUT_MAX_BYTES): Promise<RunResult> {
     const file = await path();
     if (file === null) throw new TmuxFailure(located.path === null ? located.reason : "tmux is not available");
-    const result = await run(file, ["-u", ...args], { env, timeoutMs: COMMAND_TIMEOUT_MS, maxBytes: 1024 * 1024 });
+    const result = await run(file, ["-u", ...args], { env, timeoutMs: COMMAND_TIMEOUT_MS, maxBytes });
     // Uninstalled since it was found: say so from now on, and look again later.
     if (result.problem === "was not found") located = { path: null, reason: `${file} is gone` };
     return result;
@@ -158,6 +161,28 @@ export function createTmux(deps: TmuxDeps) {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The pane a client shows, with up to `lines` of its history; null when tmux has no such client
+   * (any more). Asked by the client's process and not by the session it was started on: a client can
+   * be switched to another session, and what counts is what the person is looking at.
+   */
+  async function paneOf(clientPid: number, lines: number): Promise<TmuxPane | null> {
+    const clients = await tmux(["list-clients", "-F", CLIENTS_FORMAT]);
+    if (clients.code !== 0) {
+      if (notThere(clients)) return null;
+      throw new TmuxFailure(reasonOf(clients));
+    }
+    const shown = parseClients(clients.stdout).find((client) => client.pid === clientPid);
+    if (!shown) return null;
+    const captured = await tmux(textArgs(shown.pane, lines), PANE_TEXT_MAX_BYTES);
+    if (captured.code !== 0) {
+      if (notThere(captured)) return null;
+      throw new TmuxFailure(reasonOf(captured));
+    }
+    if (captured.truncated) throw new TmuxFailure("the pane holds too much text"); // what is missing would be the latest output
+    return { text: captured.stdout, bracketedPaste: shown.bracketedPaste };
   }
 
   async function killById(id: string): Promise<void> {
@@ -264,6 +289,7 @@ export function createTmux(deps: TmuxDeps) {
     has,
     end,
     chrome,
+    paneOf,
 
     /** What to remember of a session TDZ has just started: its id and the processes in its panes. Null while tmux does not have it (yet) or cannot say. */
     async identify(name: string): Promise<KnownTmux | null> {

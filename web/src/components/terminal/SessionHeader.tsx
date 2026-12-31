@@ -33,6 +33,8 @@ export type SessionHeaderProps = {
   dock: DockPrefs & { toggle: (bar: keyof DockPrefs) => void };
   /** Phone only: the way back to the list. */
   onBack?: () => void;
+  /** Phone only, in the menu: the terminal's text, to select and copy. */
+  onSelectText: () => void;
   onRestart: () => void;
   onDelete: () => void;
 };
@@ -168,7 +170,7 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
  * The bar above a terminal. Desktop shows everything in a row; the phone gets a slim bar
  * (back, light, name) with the rest behind a menu, so the terminal keeps the screen.
  */
-export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onRestart, onDelete }: SessionHeaderProps) {
+export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
   const desktop = useIsDesktop();
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
@@ -243,6 +245,14 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 <span>TEXT SIZE</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
               </div>
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  onSelectText();
+                }}
+              >
+                Select text
+              </MenuItem>
               <MenuItem
                 onSelect={() => {
                   close();

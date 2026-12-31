@@ -16,6 +16,8 @@
   padding: var(--safe-t) calc(var(--sp-2) + var(--safe-r)) 0 calc(var(--sp-3) + var(--safe-l));
   border-bottom: 1px solid var(--line-bright);
   background: var(--bg-1);
+  -webkit-user-select: none; /* a selection being dragged stays in the text */
+  user-select: none;
 }
 .selsheet__title {
   font-family: var(--font-label);
@@ -53,6 +55,14 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.selsheet__btn--copy {
+  min-width: 88px; /* COPY, COPY ALL, COPIED: one width, so nothing moves under the finger */
+}
+.selsheet__btn--copy[data-pressed] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-0);
+}
 .selsheet__btn--done {
   border-color: var(--accent);
   background: var(--accent);
@@ -67,9 +77,9 @@
   overscroll-behavior: contain;
   color: var(--term-fg);
   font-family: var(--font-mono);
-  font-size: var(--term-font-size);
   line-height: 1.35;
-  white-space: pre;
+  white-space: pre-wrap; /* a long line breaks on the screen as in the terminal, and is copied as one */
+  overflow-wrap: anywhere;
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;

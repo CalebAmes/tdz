@@ -1,5 +1,6 @@
 // /api/tmux — see "tmux" in shared/api.ts.
 import { Router } from "express";
+import { PANE_HISTORY_MAX } from "../../../shared/api.ts";
 import type { Session, TmuxSession } from "../../../shared/api.ts";
 import { isDir } from "../disk.ts";
 import { ApiFailure, badInput, notFound, wrongState } from "../errors.ts";
@@ -62,6 +63,16 @@ export function tmuxRouter(tmux: TmuxService, manager: SessionManager, home: str
       });
     }
     res.json({ status, sessions });
+  });
+
+  router.get("/pane", async (req, res) => {
+    const { session, lines = String(PANE_HISTORY_MAX) } = req.query;
+    if (typeof session !== "string") throw badInput("the id of a session is required");
+    if (typeof lines !== "string" || !/^\d{1,5}$/.test(lines) || Number(lines) > PANE_HISTORY_MAX) throw badInput(`lines must be a number from 0 to ${PANE_HISTORY_MAX}`);
+    const client = manager.tmuxClient(session);
+    const pane = client === null ? null : await asked(tmux.paneOf(client, Number(lines)));
+    if (pane === null) throw wrongState("the session is not a running tmux client");
+    res.json(pane);
   });
 
   router.post("/attach", async (req, res) => {
