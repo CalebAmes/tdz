@@ -37,7 +37,7 @@ type Viewer = {
   ws: WebSocket;
   sessionId: string;
   link: HostLink | null;
-  /** True while what was sent to the browser adds up to the current screen (a snapshot, then all output since) — in the background, together with `missed`. */
+  /** True while what was sent to the browser adds up to the current screen (a snapshot, then all output since); in the background, together with `missed`. */
   synced: boolean;
   /** Set while the terminal is in the background: the output it has not been sent. */
   missed: { chunks: Buffer[]; bytes: number } | null;

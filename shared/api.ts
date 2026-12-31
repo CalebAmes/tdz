@@ -185,7 +185,7 @@ export type EventsMessage = { t: "sessions"; sessions: Session[] };
 // "background" when a terminal leaves the screen and "front" when it is shown again. In between the
 // socket is not a viewer: it is not counted in Session.viewers, does not own the size, cannot change it
 // ("resize" is ignored), and is sent no output. The server holds that back, up to a limit. On "front"
-// it sends what was missed followed by "front" — or, when that was too much or the size changed
+// it sends what was missed followed by "front", or, when that was too much or the size changed
 // meanwhile, a snapshot instead of both. Input is accepted all the while. If the session ends in the
 // background, the rest of its output and "exit" are sent right away. A new connection always begins in front.
 export type TermServerMessage =
