@@ -138,11 +138,9 @@ The terminal takes the focus and its row is scrolled into view. The router runs 
 transitions (`main.tsx`), so the next key already goes to the new session. The keys show beside the
 list's heading while the pointer or the focus is in the list, on devices that have a Cmd key.
 
-- **The order stands while the presses follow each other.** The list sorts by who needs the
-  person, so it can change between two presses, and following it could go back and forth between
-  two sessions. `lib/sessionWalk.ts` keeps the order of the first press until ten seconds pass
-  without another one, or a session is opened some other way. Sessions that start meanwhile come
-  last.
+- **The order stands while the presses follow each other.** `lib/sessionWalk.ts` keeps the order
+  of the first press until ten seconds pass without another one, or a session is opened some other
+  way. Sessions that start meanwhile come last.
 - **Where Cmd with an arrow already means something it is left alone** (`arrowsTaken()` in
   `lib/shortcuts.ts`): in text fields, and while a dialog or a menu is open. xterm's own hidden
   text field does not count as one.
@@ -439,9 +437,9 @@ app's part is to make that unmistakable without noise.
   "needs-input" is NEEDS YOU, with the hook's message as a second line ("Claude needs your
   permission to use Bash"; "asking on its screen" when the knowledge comes from the screen
   and there are no words); "turn-done" is YOUR TURN. Both win over anything read off the
-  clock, count how long they have stood once that is a minute ("NEEDS YOU 4m"), and sort to
-  the top of every list: needs-you first (longest wait on top), then your-turn, then the
-  rest. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
+  clock and count how long they have stood once that is a minute ("NEEDS YOU 4m"). They do
+  not move the session: a live one keeps its place in every list, the most recently started
+  on top (`sortSessions`), so it is found where it was. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
   weaker. The Zone's header counts them ("2 NEED YOU", "1 YOUR TURN", "1 quiet"). The words
   are on the card (two lines), in the Sessions list's row (two lines, all of it in the
   tooltip) and, on desktop, in the terminal's header, where the session's labels step aside

@@ -2,7 +2,7 @@
 
 All small.
 
-1. A tmux-launched session in the "detached" fallback that NEEDS YOU is listed below the TMUX section with the ended sessions (its toast, title count and header are right). It should sort to the top.
+1. A tmux-launched session in the "detached" fallback that NEEDS YOU is listed below the TMUX section with the ended sessions (its toast, title count and header are right). It should be listed with the live ones.
 2. If the tmux session behind a detached card has ended and you press RE-ATTACH from that session's own page (with no list open), TDZ starts a brand-new session in the same folder instead of saying that the old one ended.
 3. After renaming a TDZ tmux session (prefix-$), the name TDZ shows — and the "tmux attach -t …" copy action — catch up only when some page next shows the tmux list.
 4. A session that leaves a read-only folder inside its own session data folder cannot be deleted from TDZ until that folder is made writable (the server answers "internal error").

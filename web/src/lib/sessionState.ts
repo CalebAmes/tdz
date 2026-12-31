@@ -203,27 +203,21 @@ export function runSeconds(session: Session, now: number): number {
 
 const isAlive = (s: Session) => s.status === 'running' || s.status === 'starting';
 
-/** Where a session stands in the list: those that need the person, those whose turn is over, the other live ones, the ended ones. */
+/** Where a session stands in the list: the live ones, the detached ones whose agent wants something, the other ended ones. */
 function rank(session: Session): number {
-  const kind = liveAttention(session)?.kind;
-  if (kind === 'needs-input') return 0;
-  if (kind === 'turn-done') return 1;
-  return isAlive(session) ? 2 : 3;
+  if (isAlive(session)) return 0;
+  return liveAttention(session) ? 1 : 2;
 }
 
 /**
- * Dashboard order: sessions that need the person first (the one waiting longest on top), then
- * those that finished their turn (longest first), then the other live ones and the ended ones,
- * each with the most recent first.
+ * The order of every list: the live sessions, the most recently started first, then the ended
+ * ones, the most recently ended first. A live session keeps its place whatever its agent does:
+ * agents ask and finish all the time, and rows that move for it cannot be found again. That it
+ * needs the person is said on its row, in the counts and in the notices.
  */
 export function sortSessions(sessions: readonly Session[]): Session[] {
   const recency = (s: Session) => (isAlive(s) ? ms(s.createdAt) : (ms(s.exitedAt) ?? ms(s.createdAt))) ?? 0;
-  const askedAt = (s: Session) => ms(s.attention?.at ?? null) ?? 0;
-  return [...sessions].sort((a, b) => {
-    const byRank = rank(a) - rank(b);
-    if (byRank !== 0) return byRank;
-    return rank(a) < 2 ? askedAt(a) - askedAt(b) : recency(b) - recency(a);
-  });
+  return [...sessions].sort((a, b) => rank(a) - rank(b) || recency(b) - recency(a));
 }
 
 /** "/home/kai/code/x" -> "~/code/x" when home is "/home/kai"; unchanged when home is unknown. */
