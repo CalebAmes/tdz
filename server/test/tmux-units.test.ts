@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromeFromOptions, chromeOf } from "../src/tmux/chrome.ts";
 import { createTmux } from "../src/tmux/index.ts";
-import { DETAILS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes, parsePanesShown } from "../src/tmux/list.ts";
+import { DETAILS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parseLayout, parsePanes, parsePanesShown } from "../src/tmux/list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "../src/tmux/locate.ts";
 import { DETACHED_PREFIX, detachedLine, rememberTmux, rememberedTmux } from "../src/tmux/launch.ts";
 import { tmuxEnding } from "../src/tmux/outcome.ts";
@@ -244,4 +244,25 @@ test("the clients of tmux: process, pane shown, and bracketed paste - which an o
     { pid: 4712, pane: "%12", bracketedPaste: false },
     { pid: 4713, pane: "%4", bracketedPaste: null },
   ]);
+});
+
+test("where the panes are on a client's screen: side by side, one zoomed, floating, with a status line and titles, in a window larger than the client", () => {
+  const split = "0d24,78x36,0,0{39x36,0,0,0,38x36,40,0[38x18,40,0,1,38x17,40,19,2]}";
+  const text = [
+    `4711 on bottom off , ${split}`,
+    "4712 2 top off , c01f,78x36,0,0,2",
+    `4713 off bottom top , ${split}`,
+    `4714 off bottom bottom , ${split}`,
+    "4715 on bottom off , d026,78x36,0,0{39x36,0,0,0,38x36,40,0,1,39x9,4,2,3}<39x9,4,2,3>\r",
+    "4716 on top  10,5 c01d,200x60,0,0,0", // (an older tmux has no titles)
+    "no server running on /tmp/x",
+  ].join("\n");
+  const boxes = (pid: number) => parseLayout(pid, text)?.map(({ left, top, width, height }) => [left, top, width, height]);
+  assert.deepEqual(boxes(4711), [[0, 0, 39, 36], [40, 0, 38, 18], [40, 19, 38, 17]]);
+  assert.deepEqual(boxes(4712), [[0, 2, 78, 36]]);
+  assert.deepEqual(boxes(4713), [[0, 1, 39, 35], [40, 1, 38, 17], [40, 19, 38, 17]]);
+  assert.deepEqual(boxes(4714), [[0, 0, 39, 35], [40, 0, 38, 18], [40, 19, 38, 16]]);
+  assert.deepEqual(boxes(4715), [[0, 0, 39, 36], [40, 0, 38, 36], [4, 2, 39, 9]]);
+  assert.deepEqual(boxes(4716), [[-10, -4, 200, 60]]);
+  assert.equal(parseLayout(471, text), null);
 });

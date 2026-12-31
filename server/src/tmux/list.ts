@@ -7,6 +7,9 @@
 // whatever it contains, so a folder name cannot plant a row and a name cannot pose as another's.
 // The id is also what every later command is aimed at — never a name (see index.ts).
 
+import type { PaneBox } from "../../../shared/api.ts";
+import { chromeOf } from "./chrome.ts";
+
 export const IDS_FORMAT = "#{session_id}";
 /**
  * The fields are told apart by what they cannot hold: a session name has no line break (tmux refuses
@@ -61,6 +64,39 @@ export function parseClients(text: string): Client[] {
     const match = /^(\d{1,9}) (%\d{1,9}) ([01]?)\r?$/.exec(line);
     return match ? [{ pid: Number(match[1]), pane: match[2]!, bracketedPaste: match[3] === "" ? null : match[3] === "1" }] : [];
   });
+}
+
+/**
+ * Where on a client's screen the panes of its window are, from list-clients -F LAYOUT_FORMAT: tmux's own
+ * description of the window ("0d24,78x36,0,0{39x36,0,0,0,38x36,40,0,1}"), the rows its status line takes, and
+ * which part of the window shows when the client is smaller than it. All of it numbers and fixed words.
+ */
+export const LAYOUT_FORMAT = "#{client_pid} #{status} #{status-position} #{pane-border-status} #{window_offset_x},#{window_offset_y} #{window_visible_layout}";
+
+/** The panes of the client with this process; null when it is not in the answer. Of panes that overlap (floating ones) the one on top comes last. */
+export function parseLayout(clientPid: number, text: string): PaneBox[] | null {
+  for (const line of text.split("\n")) {
+    const match = /^(\d{1,9}) (on|off|[2-5]) (top|bottom) (off|top|bottom)? (\d*),(\d*) [0-9a-f]{4},\d+x(\d+),\d+,\d+(\S*)\r?$/.exec(line);
+    if (!match || Number(match[1]) !== clientPid) continue;
+    const [, , status, position, border, offsetX, offsetY, height] = match;
+    const left = -Number(offsetX);
+    const top = chromeOf(status!, position!).top - Number(offsetY);
+    const boxes = new Map<string, PaneBox>();
+    // (a pane has a fifth number, its id; a group of panes has brackets there. A lone pane is the whole description.)
+    for (const [, w, h, x, y, id] of line.matchAll(/(\d+)x(\d+),(\d+),(\d+),(\d+)/g)) {
+      const box = { left: left + Number(x), top: top + Number(y), width: Number(w), height: Number(h) };
+      // the title of a pane at the window's edge takes a row of the pane; elsewhere it is on the line between two
+      if (border === "top" && y === "0") {
+        box.top += 1;
+        box.height -= 1;
+      }
+      if (border === "bottom" && Number(y) + Number(h) === Number(height)) box.height -= 1;
+      boxes.delete(id!); // a floating pane is described twice, the second time in the order they lie
+      boxes.set(id!, box);
+    }
+    return [...boxes.values()];
+  }
+  return null;
 }
 
 /** The pane each client shows, from list-clients -F PANES_SHOWN_FORMAT: its running command, its folder and its title. */

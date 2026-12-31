@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { attachTerminal } from './attach.ts';
-import type { TermHandle, TermState } from './attach.ts';
+import type { TermHandle, TermState, TermViewer } from './attach.ts';
 import { keptTerminals } from './keptTerminals.ts';
 
 export type AttachedTerminal = {
@@ -18,20 +18,27 @@ export type AttachedTerminal = {
  * xterm) is released. A session whose terminal is still there gets that one, before the first paint.
  * Under React StrictMode's mount-unmount-mount the first attach is disposed before it ever opens a socket.
  */
-export function useAttachedTerminal(sessionId: string, fontSize: number, onPinch: (scale: number) => void, onHold: (x: number, y: number) => void): AttachedTerminal {
+export function useAttachedTerminal(sessionId: string, fontSize: number, on: Omit<TermViewer, 'onState'>): AttachedTerminal {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const handle = useRef<TermHandle | null>(null);
   const [state, setState] = useState<TermState | null>(() => keptTerminals.peek(sessionId)?.state() ?? null);
   const initialFontSize = useRef(fontSize);
-  const gestures = useRef({ onPinch, onHold });
-  gestures.current = { onPinch, onHold };
+  const latest = useRef(on);
+  latest.current = on;
 
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box) return;
     const attached = keptTerminals.take(sessionId) ?? attachTerminal({ sessionId, fontSize: initialFontSize.current });
     handle.current = attached;
-    attached.show(box, { onState: setState, onPinch: (scale) => gestures.current.onPinch(scale), onHold: (x, y) => gestures.current.onHold(x, y) });
+    attached.show(box, {
+      onState: setState,
+      onPinch: (scale) => latest.current.onPinch(scale),
+      onHold: (x, y) => latest.current.onHold(x, y),
+      onPastTop: (x, y) => latest.current.onPastTop(x, y),
+      onCopyKey: () => latest.current.onCopyKey(),
+      onOffer: (text) => latest.current.onOffer(text),
+    });
     setState(attached.state());
     return () => {
       handle.current = null;

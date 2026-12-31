@@ -33,6 +33,21 @@
   background-color: var(--term-bg);
 }
 
+/* selecting with the mouse in tmux is ours (tmuxMouse.ts): xterm would show the arrow of a program that has the mouse */
+.term__mount--tmux .xterm.enable-mouse-events:not(.xterm-cursor-pointer) {
+  cursor: text;
+}
+.term__picked {
+  position: absolute;
+  inset: 0;
+  z-index: 4; /* over the text, under the field that takes the keys */
+  pointer-events: none;
+}
+.term__picked div {
+  position: absolute;
+  background: var(--term-selection);
+}
+
 /* ---- back to the live screen from the scrollback ---- */
 .term__jump {
   position: absolute;

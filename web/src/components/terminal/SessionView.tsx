@@ -10,13 +10,14 @@ import { insetFrom, takeOrigin } from '../../lib/openFrom.ts';
 import { deriveDisplay, describeEnding, detachedReason, endedInTmuxWithoutCode, isTmuxDetached } from '../../lib/sessionState.ts';
 import { useSession, useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
+import { copyText } from '../archive/copyText.ts';
 import { characterOf } from '../characters.ts';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
 import { DeleteWarning } from '../SessionCard.tsx';
 import { endingLook, lookOf } from '../sessionLook.ts';
 import type { SessionLook } from '../sessionLook.ts';
 import { Sprite } from '../Sprite.tsx';
-import { useToast } from '../Toaster.tsx';
+import { useToaster } from '../Toaster.tsx';
 import { useTmuxPrefix } from '../tmux/useTmuxPrefix.ts';
 import { SelectSheet } from './SelectSheet.tsx';
 import type { SelectSheetProps } from './SelectSheet.tsx';
@@ -41,6 +42,10 @@ export type SessionViewProps = {
 };
 
 const ENDING_WORD = { done: 'EXITED', stopped: 'STOPPED', killed: 'KILLED', failed: 'EXITED' } as const;
+
+/** How long the note stays that a program copied something, and the button when the browser wants a click for it. */
+const COPIED_MS = 1500;
+const OFFERED_MS = 12_000;
 
 /**
  * The banner under an ended session's final screen: "EXITED · code 3", "STOPPED · SIGHUP",
@@ -94,7 +99,8 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const navigate = useNavigate();
   const actions = useSessionActions();
   const { fontSize, bump, scale } = useTermFontSize();
-  const { boxRef, state, handle } = useAttachedTerminal(sessionId, fontSize, scale, (x, y) => openSelect({ x, y }));
+  const { boxRef, state, handle } = useAttachedTerminal(sessionId, fontSize, { onPinch: scale, onHold: (x, y) => openSelect({ x, y }), onPastTop: offerHistory, onCopyKey: () => void copy(), onOffer: (text) => void takeOffer(text) });
+  const { notify, show } = useToaster();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [selecting, setSelecting] = useState<Pick<SelectSheetProps, 'text' | 'spot' | 'fuller'> | null>(null);
@@ -147,7 +153,6 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   // about what became of the tmux session.
   const lastKnown = useRef(session);
   if (session) lastKnown.current = session;
-  const notify = useToast();
   const leftTmux = deleted ? (lastKnown.current?.tmux?.role === 'attach' ? lastKnown.current.tmux.name : null) : null;
   useEffect(() => {
     if (leftTmux === null) return;
@@ -178,7 +183,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   function openSelect(press?: { x: number; y: number }) {
     const term = handle.current;
     if (!term || state?.link === 'unknown-session' || state?.link === 'refused') return;
-    if (touchFirst && document.activeElement instanceof HTMLElement) document.activeElement.blur(); // the keyboard goes: room to read
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // a phone's keyboard goes: room to read; with a real one, what is copied is this text's
     const fuller = inTmux && !ended ? getTmuxPane(sessionId).then((pane) => tidyText(pane.text)).catch(() => null) : undefined;
     setSelecting({ ...term.getText(press), fuller });
   }
@@ -197,8 +202,30 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
     if (await actions.remove(sessionId)) navigate(listPath, { replace: true });
   }
 
-  const canCopy = state?.hasSelection === true && typeof navigator.clipboard?.writeText === 'function';
-  const copy = () => void navigator.clipboard.writeText(handle.current?.getSelection() ?? '').catch(() => {});
+  const focusTerminal = () => touchFirst || handle.current?.focus();
+
+  async function copy() {
+    if (!(await copyText(handle.current?.getSelection() ?? ''))) notify('Could not copy: the browser did not allow it');
+    focusTerminal();
+  }
+
+  /** What a program put on the clipboard. Browsers differ in when they let a page do that: Safari only in a click, so then there is one to make. */
+  async function takeOffer(text: string | null) {
+    if (text === null) return notify('Too long for the clipboard: not copied');
+    const copied = () => show({ key: 'offer', tone: 'info', text: 'Copied', ms: COPIED_MS });
+    if (await copyText(text)) return copied();
+    const again = async () => {
+      if (await copyText(text)) copied();
+      else notify('Could not copy: the browser did not allow it');
+      focusTerminal();
+    };
+    show({ key: 'offer', tone: 'info', text: 'Your browser copies this only on a click', action: { label: 'Copy', onSelect: () => void again() }, ms: OFFERED_MS });
+  }
+
+  /** Selecting reached the top of the screen; what is above it is in tmux's history. */
+  function offerHistory(x: number, y: number) {
+    show({ key: 'history', tone: 'info', text: 'To select from further up, open the history as text', action: { label: 'Open', onSelect: () => openSelect({ x, y }) } });
+  }
 
   return (
     <section className={'sview' + (back ? ' sview--back' : '') + (typing?.active ? ' sview--typing' : '') + (dock.keys && dock.compose && !ended && !deleted ? ' sview--two-bars' : '')} aria-label={session ? 'Session ' + sessionLabel(session) : 'Session'} ref={view}>
@@ -207,7 +234,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
           session={session}
           fontSize={fontSize}
           onFontSize={bump}
-          onCopy={canCopy ? copy : undefined}
+          onCopy={state?.hasSelection ? () => void copy() : undefined}
           dock={{
             ...dock,
             toggle(bar) {
@@ -295,7 +322,10 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
         />
       )}
 
-      {selecting !== null && <SelectSheet {...selecting} fontSize={fontSize} onClose={() => setSelecting(null)} />}
+      {selecting !== null && <SelectSheet {...selecting} fontSize={fontSize} onClose={() => {
+            setSelecting(null);
+            focusTerminal();
+          }} />}
 
       {confirmingDelete && session && (
         <ConfirmDialog title="Delete session" confirmLabel="Delete" onCancel={() => setConfirmingDelete(false)} onConfirm={() => void remove()}>

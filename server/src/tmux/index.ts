@@ -8,7 +8,7 @@
 // it land on another session. TDZ looks the name up itself, in a list asked for at that moment,
 // by plain string equality, and aims at tmux's own id for the session ("$12"), which holds nothing
 // but digits.
-import type { TmuxPane, TmuxStatus } from "../../../shared/api.ts";
+import type { PaneBox, TmuxPane, TmuxStatus } from "../../../shared/api.ts";
 import { STOP_STEP_MS } from "../../../host/src/protocol.ts";
 import { run } from "../child.ts";
 import type { RunResult } from "../child.ts";
@@ -17,7 +17,7 @@ import { DEFAULT_CHROME, chromeFromOptions, chromeOf } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
 import { captureArgs, clientFlags, saveFinalScreen, textArgs } from "./launch.ts";
 import type { KnownTmux, TmuxClient } from "./launch.ts";
-import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, parseClients, parseDetails, parseIds, parsePanes, parsePanesShown } from "./list.ts";
+import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, LAYOUT_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, parseClients, parseDetails, parseIds, parseLayout, parsePanes, parsePanesShown } from "./list.ts";
 import type { ListedSession, Pane, ShownPane } from "./list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "./locate.ts";
 import type { Located } from "./locate.ts";
@@ -185,6 +185,14 @@ export function createTmux(deps: TmuxDeps) {
     return { text: captured.stdout, bracketedPaste: shown.bracketedPaste };
   }
 
+  /** Where the panes are on a client's screen (one short tmux command); null when tmux has no such client (any more). */
+  async function layoutOf(clientPid: number): Promise<PaneBox[] | null> {
+    const result = await tmux(["list-clients", "-F", LAYOUT_FORMAT]);
+    if (result.code === 0) return parseLayout(clientPid, result.stdout);
+    if (notThere(result)) return null;
+    throw new TmuxFailure(reasonOf(result));
+  }
+
   /**
    * What the pane of each tmux client shows now (title, command, folder), by the client's process:
    * one short tmux command, however many there are. Empty when no tmux server runs. Throws when tmux cannot say.
@@ -301,6 +309,7 @@ export function createTmux(deps: TmuxDeps) {
     end,
     chrome,
     paneOf,
+    layoutOf,
     panesShown,
 
     /** What to remember of a session TDZ has just started: its id and the processes in its panes. Null while tmux does not have it (yet) or cannot say. */

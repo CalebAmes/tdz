@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { copyText } from '../archive/copyText.ts';
 import { useToast } from '../Toaster.tsx';
 import { usePress } from './keybar/usePress.ts';
@@ -46,6 +47,7 @@ export function SelectSheet({ text, spot, fuller, fontSize, onClose }: SelectShe
   const [picked, setPicked] = useState('');
   const [copied, setCopied] = useState(false);
   const notify = useToast();
+  const touchFirst = useMediaQuery('(pointer: coarse)');
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -117,6 +119,20 @@ export function SelectSheet({ text, spot, fuller, fontSize, onClose }: SelectShe
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  // With a keyboard Esc closes it, before anything under it hears the key.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      close.current();
+    }
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
   // A tap on the button may take the selection away before its click arrives: what counts is what was selected as the finger came down.
   const atPress = useRef<{ text: string; range: Range | null } | null>(null);
   const press = usePress({
@@ -136,7 +152,7 @@ export function SelectSheet({ text, spot, fuller, fontSize, onClose }: SelectShe
     <div className="selsheet" role="dialog" aria-label="Select text">
       <header className="selsheet__head">
         <span className="selsheet__title">Select text</span>
-        <span className="selsheet__hint">long-press to select</span>
+        <span className="selsheet__hint">{touchFirst ? 'long-press to select' : 'drag to select, Esc to close'}</span>
         <span
           onPointerDownCapture={() => {
             atPress.current = { text: picked, range: selectedIn(body.current)?.cloneRange() ?? null };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, isNewLineKey, jumpOf, jumpSequence, keySequence, NEW_LINE, tapCtrl, withCtrl } from './keys.ts';
+import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, isCopyKey, isNewLineKey, jumpOf, jumpSequence, keySequence, NEW_LINE, tapCtrl, withCtrl } from './keys.ts';
 
 const normal = { applicationCursor: false };
 const app = { applicationCursor: true };
@@ -80,6 +80,15 @@ test('Shift+Enter alone is a new line, sent as Alt+Enter', () => {
   assert.equal(isNewLineKey({ ...press, metaKey: true }), false);
   assert.equal(isNewLineKey({ ...press, isComposing: true }), false, 'an input method is using the key');
   assert.equal(isNewLineKey({ ...press, key: 'a' }), false);
+});
+
+test('Ctrl+Shift+C copies, plain Ctrl+C is left to the program', () => {
+  const press = { key: 'C', shiftKey: true, ctrlKey: true, altKey: false, metaKey: false };
+  assert.equal(isCopyKey(press), true);
+  assert.equal(isCopyKey({ ...press, key: 'c' }), true, 'with Caps Lock');
+  assert.equal(isCopyKey({ ...press, shiftKey: false, key: 'c' }), false);
+  assert.equal(isCopyKey({ ...press, ctrlKey: false, metaKey: true }), false);
+  assert.equal(isCopyKey({ ...press, key: 'v' }), false);
 });
 
 test('Option or Cmd alone with an arrow or Backspace is a jump', () => {
