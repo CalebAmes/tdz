@@ -134,7 +134,8 @@ phone's tab bar has nothing to fold.
 
 On the Sessions page (desktop) Cmd+Down opens the next live session and Cmd+Up the previous one,
 in the order of the list and around its ends. Ended sessions and the rows under TMUX are skipped.
-The new terminal takes the focus and its row is scrolled into view. The keys show beside the
+The terminal takes the focus and its row is scrolled into view. The router runs without React's
+transitions (`main.tsx`), so the next key already goes to the new session. The keys show beside the
 list's heading while the pointer or the focus is in the list, on devices that have a Cmd key.
 
 - **The order stands while the presses follow each other.** The list sorts by who needs the
@@ -503,10 +504,12 @@ app's part is to make that unmistakable without noise.
 | File | What it does |
 |---|---|
 | `attach.ts` | Binds one xterm.js terminal to `/ws/term/:id`: snapshot, live output, input, reconnect, and who owns the size. No React. |
-| `useAttachedTerminal.ts` | Keeps an attachment alive for as long as a component is mounted. |
+| `useAttachedTerminal.ts` | Puts a session's terminal into a component for as long as that is mounted: the one kept in the background, or a new one. |
+| `keptTerminals.ts` | The terminals that stay attached in the background after their session left the screen: which ones, and how many. Unit-tested. |
+| `scrollPlace.ts` | Finds the place someone had scrolled up to again when a snapshot has replaced the text. Unit-tested. |
 | `SessionView.tsx` | Header + terminal + exit banner + the input bars under the terminal. |
 | `useDirectTyping.ts` | Phones: whether a tap on the terminal raises the keyboard, and the key bar's switch for typing straight into it. |
-| `SessionHeader.tsx`, `TerminalPane.tsx` | The bar above, and the screen area with its overlays (RECONNECTING, size chip, not found, jump to latest). |
+| `SessionHeader.tsx`, `TerminalPane.tsx` | The bar above, and the screen area with its overlays (RECONNECTING, the last screen while it reconnects, size chip, not found, jump to latest). |
 | `SessionDock.tsx` | The input bars: key bar and compose bar, and the sticky Ctrl they share. |
 | `keybar/` | The key bar (`KeyBar.tsx`) and the press handling of its keys (`usePress.ts`: no focus stealing, hold to repeat, long press; `pressGuard.ts`: one tap fires one key, whatever is under the finger afterwards — unit-tested). |
 | `keys.ts` | Key → bytes, as xterm sends them (cursor key mode, Ctrl forms), the Option and Cmd jumps, and the sticky Ctrl. Unit-tested. |
@@ -532,6 +535,22 @@ Things worth knowing before changing it:
   makes agents repaint everything, so resizes are debounced and never sent when
   nothing would change. For the same reason the Sessions page does not open a
   session by itself when one appears; it only picks one when you arrive.
+- **Going back to a session shows it at once.** The 8 terminals used last stay attached in the
+  background (3 on a touch screen, where memory is short), also while another page is open;
+  `keptTerminals.ts` lets the one unused the longest go first. Only the terminal is kept, not the
+  view around it: the compose draft, Select text and the dock are made anew for each session. A
+  session that ends in the background is let go, and loads when it is opened again.
+- **A terminal in the background is no viewer and costs nothing.** The page tells the server
+  ("background" and "front" in `../shared/api.ts`), which then does not count it and holds its
+  output back, so a busy session does not slow down typing in another. Its element is out of the
+  document, for which xterm pauses drawing. On "front" the server sends what was missed (up to
+  256 KB) or a snapshot; until that is there the terminal shows its last screen, holds what is
+  typed, and decides nothing about the size. Then the size rules above apply as on attach. An older
+  server does not announce that it knows this, and the terminal is disposed as it leaves the screen.
+- **A connection lost while nobody looked** (in the background; a phone asleep) is made again when
+  the terminal is looked at, under its last screen with a RECONNECTING line (`TermState.stale`).
+  Keys typed meanwhile are held for three seconds; after that the line says they were not sent.
+  One lost before the person's eyes still says RECONNECTING over the whole terminal.
 - **Every connection starts from a snapshot** and the server may send another at any
   time. The terminal is reset and the snapshot applied; output is only written on
   top of a snapshot of the same connection.
@@ -687,7 +706,8 @@ and the SYSTEM page shows them all.
     busy and idle, nor for the guess that a quiet one may be waiting); a deleted session is wiped off and the rest step into the gap
     (`useLingering` + `.is-leaving`, `useFlip`);
   - the terminal unfolds from the card or row that opened it (`lib/openFrom.ts`,
-    `SessionView.css`); it attaches and takes input at once, whatever the animation does;
+    `SessionView.css`), except one kept in the background, which is just there; it attaches and
+    takes input at once, whatever the animation does;
   - buttons settle back into register when let go; a button whose action is still under
     way shows marching stripes (`<Button busy>`) instead of a spinner; dialogs are laid on
     and lifted off in decelerating steps, a sheet is fed up from the bottom edge on phones;

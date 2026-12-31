@@ -24,6 +24,13 @@ export type LiveSocket = {
   send: (data: string | Uint8Array<ArrayBuffer>) => boolean;
   /** Drop the current connection, if any, and connect again right away. */
   reconnect: () => void;
+  /**
+   * From now until wake() a lost connection is not made again (for a terminal in the background).
+   * The current one stays when `keep` is set, else it is dropped.
+   */
+  rest: (keep: boolean) => void;
+  /** Ends the rest: connects if there is no connection. True when the one from before is still there. */
+  wake: () => boolean;
   /** Stop for good and release everything. */
   close: () => void;
 };
@@ -42,6 +49,7 @@ function socketUrl(path: string): string {
 export function openLiveSocket(options: LiveSocketOptions): LiveSocket {
   let ws: WebSocket | null = null;
   let stopped = false;
+  let resting = false;
   let delay = BACKOFF_MIN_MS;
   let timer: number | undefined;
   let hiddenAt: number | null = null;
@@ -73,6 +81,7 @@ export function openLiveSocket(options: LiveSocketOptions): LiveSocket {
         return;
       }
       options.onStatus('retrying');
+      if (resting) return;
       timer = window.setTimeout(connect, delay);
       delay = Math.min(delay * 2, BACKOFF_MAX_MS);
     });
@@ -91,12 +100,12 @@ export function openLiveSocket(options: LiveSocketOptions): LiveSocket {
     drop();
     delay = BACKOFF_MIN_MS;
     options.onStatus('retrying');
-    connect();
+    if (!resting) connect();
   }
 
   // Do not sit out a backoff when there is a good reason to think it will work now.
   function retryNowIfWaiting() {
-    if (!stopped && !ws) {
+    if (!stopped && !resting && !ws) {
       delay = BACKOFF_MIN_MS;
       connect();
     }
@@ -128,6 +137,17 @@ export function openLiveSocket(options: LiveSocketOptions): LiveSocket {
       return true;
     },
     reconnect,
+    rest(keep) {
+      resting = true;
+      window.clearTimeout(timer);
+      if (!keep) drop();
+    },
+    wake() {
+      resting = false;
+      if (ws) return true;
+      retryNowIfWaiting();
+      return false;
+    },
     close() {
       stopped = true;
       window.clearTimeout(timer);

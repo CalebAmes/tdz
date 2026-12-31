@@ -16,8 +16,8 @@
 
 /* Opening: unfolded in a few held steps from the card or row that was pressed (--open-from,
    set by SessionView.tsx), or from a slit across the middle when it was opened some other way.
-   No clip stays once it is open. */
-[data-fx='full'] .sview {
+   No clip stays once it is open. One whose terminal was kept in the background is just there. */
+[data-fx='full'] .sview:not(.sview--back) {
   animation: sview-open 220ms steps(4, end) backwards;
 }
 @keyframes sview-open {

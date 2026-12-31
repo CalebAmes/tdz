@@ -1,5 +1,5 @@
-/* The screen area of a session view. xterm is mounted into .term__mount and sized by
-   attach.ts; the veils and the error line lie on top of it, the size bar sits above it. */
+/* The screen area of a session view. xterm is mounted into .term__mount, which attach.ts makes,
+   puts into .term__box and sizes; the veils and the error line lie on top of it, the size bar sits above it. */
 .term {
   position: relative;
   flex: 1;
@@ -7,6 +7,10 @@
   min-height: 0;
   overflow: hidden;
   background: var(--term-bg);
+}
+.term__box {
+  position: absolute;
+  inset: 0;
 }
 /* The mount is taller than the box by --term-overlap (SessionView.css: the phone keyboard, a
    grown compose box) and sits on the box's bottom edge: what covers the terminal pushes its
@@ -113,6 +117,36 @@
   background: rgb(var(--bg-1-rgb) / 0.96);
   color: var(--red);
   font-size: var(--fs-micro);
+}
+
+/* ---- the last screen, while the connection is made again: not live, and it shows ---- */
+/* Usually that takes a few dozen milliseconds. Only a wait one can notice is worth a look of its own. */
+.term--stale .term__box {
+  animation: term-stale 1ms 300ms forwards;
+}
+@keyframes term-stale {
+  to { filter: grayscale(0.8) opacity(0.55); }
+}
+.term__stale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--amber);
+  background: var(--bg-1);
+  color: var(--amber);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: term-stale-note 1ms 300ms backwards;
+}
+@keyframes term-stale-note {
+  from { visibility: hidden; }
 }
 
 /* ---- veils: attaching, reconnecting, gone ---- */

@@ -21,9 +21,12 @@ import { applyFxMode, readFxMode } from './hooks/useFx.tsx';
 // Set the effects switch before the first paint.
 applyFxMode(readFxMode());
 
+// Without transitions a new address is drawn within the event that asked for it. As a transition it
+// would come a moment later, and keys typed right after switching sessions would still go to the
+// terminal that was left.
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter useTransitions={false}>
       <App />
     </BrowserRouter>
   </StrictMode>,
