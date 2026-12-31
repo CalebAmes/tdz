@@ -104,9 +104,9 @@ test("names lose invisible characters; a name with nothing visible falls back to
   assert.equal(tricky.body.name, "gnp.exe ok");
   const blank = await server.api("POST", "/sessions", { profileId: "shell", cwd: project, name: "\u200B\u202E \u0000" });
   assert.equal(blank.status, 201);
-  assert.equal(blank.body.name, "shell · my project");
+  assert.match(blank.body.name, /^shell · my project( \d+)?$/); // (a number: other tests' sessions there may still run)
   assert.equal((await server.api("PATCH", `/sessions/${blank.body.id}`, { name: "re\u2066named\u2069\n" })).body.name, "renamed");
-  assert.equal((await server.api("PATCH", `/sessions/${blank.body.id}`, { name: "\u200B" })).status, 400);
+  assert.equal((await server.api("PATCH", `/sessions/${blank.body.id}`, { name: "\u200B" })).body.name, blank.body.name, "nothing visible: no name of the person's any more");
 
   const profile = await server.api("POST", "/profiles", { name: "\u202Eevil\u0001 twin", agent: "custom", command: "x" });
   assert.equal(profile.body.name, "evil twin");
@@ -179,7 +179,9 @@ test("rename, stop, kill, restart, delete — and their wrong-state answers", as
   assert.ok(existsSync(dir));
 
   assert.equal((await server.api("PATCH", `/sessions/${s.id}`, { name: "night shift" })).body.name, "night shift");
-  assert.equal((await server.api("PATCH", `/sessions/${s.id}`, { name: "" })).status, 400);
+  const unnamed = (await server.api("PATCH", `/sessions/${s.id}`, { name: "" })).body;
+  assert.deepEqual([unnamed.name, unnamed.named], [s.name, false], "taken away again: the made-up name is back");
+  await server.api("PATCH", `/sessions/${s.id}`, { name: "night shift" });
   assert.equal((await server.api("PATCH", `/sessions/${s.id}`, {})).status, 400);
 
   // running: no restart, no delete

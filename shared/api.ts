@@ -13,13 +13,27 @@ export type SessionStatus =
 
 export type Session = {
   id: string;
+  /** The name the person typed (`named`), else the one the server made up from the command and the folder: "claude · neon-market",
+   *  with a number when another live session had the same one at its start ("claude · neon-market 2"; it keeps its number).
+   *  A plain shell's follows `folder`, and gets its number anew there.
+   *  What to call a session in the UI is not this alone: see shared/session-name.ts. */
   name: string;
+  /** True when the person typed the name. */
+  named: boolean;
+  /** What the program in the session says it is about, from its terminal title: one clean line of at most 80 characters, without the
+   *  mark an agent puts in front. Null when there is none, or when it only repeats the folder, the program or the machine
+   *  (server/src/sessions/title.ts). Changes at most about once a second. An ended session keeps its last one. */
+  title: string | null;
   agent: AgentKind;
   /** The command line as it was launched (after fake-agent substitution). Empty for a plain login shell. */
   command: string;
   /** Profile it was started from, if that still exists. */
   profileId: string | null;
+  /** The folder it was started in: what a restart starts in again. */
   cwd: string;
+  /** Where the shell is now, when that is another folder than `cwd`: for a plain shell in tmux, and for a tmux session TDZ is
+   *  attached to while a shell is what its pane shows. Known within some seconds. Null otherwise (agents, shells outside tmux). */
+  folder: string | null;
   status: SessionStatus;
   exitCode: number | null;
   signal: string | null;
@@ -46,7 +60,7 @@ export type Session = {
    *  the screen when its wording is gone. Kept across TDZ restarts, and also while a tmux-launched session is shown as
    *  detached (it is still running in tmux and its hooks still reach TDZ). See "Signals". */
   attention: Attention | null;
-  /** Git facts about where the session works (its project if it has one, else its folder), refreshed every so often; null when
+  /** Git facts about where the session works (its project if it has one, else `folder`, else `cwd`), refreshed every so often; null when
    *  that is not in a repository. */
   git: { branch: string | null; dirty: boolean; worktree: boolean } | null;
   /** For an agent started "on a project": the folder it was told to work in (TDZ_PROJECT), else null. */
@@ -147,10 +161,10 @@ export type ApiError = { error: string; reason?: string };
 //   GET    /api/sessions                 → Session[]            (newest first)
 //   POST   /api/sessions                 CreateSessionInput → 201 Session
 //   GET    /api/sessions/:id             → Session
-//   PATCH  /api/sessions/:id             { name } → Session
+//   PATCH  /api/sessions/:id             { name } → Session   (an empty name takes a typed one away)
 //   POST   /api/sessions/:id/stop        → Session   polite stop: hang-up, then terminate, then kill
 //   POST   /api/sessions/:id/kill        → Session   kill now
-//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/name
+//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd and typed name
 //                                                    (allowed only when the old one is not running)
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
 //   GET    /api/profiles                 → Profile[]
@@ -167,7 +181,7 @@ export type ApiError = { error: string; reason?: string };
 
 // ---- WebSocket: /ws/events --------------------------------------------------------------------
 // Server → client only, JSON text frames. Sent on connect and whenever anything in the list changes
-// (status, name, viewers, size; lastOutputAt/lastLine at most about once a second per session).
+// (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session).
 export type EventsMessage = { t: "sessions"; sessions: Session[] };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------

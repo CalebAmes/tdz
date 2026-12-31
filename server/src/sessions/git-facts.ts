@@ -12,7 +12,7 @@ export type GitFactsDeps = {
   /** The folders to look at now: one per live session. */
   live: () => { id: string; dir: string }[];
   /** Called with each answer; the receiver decides whether it is news. */
-  found: (id: string, facts: GitFacts) => void;
+  found: (id: string, facts: GitFacts, dir: string) => void;
 };
 
 /** How long a starting session waits for its first git facts. */
@@ -29,7 +29,7 @@ export function createGitFacts(deps: GitFactsDeps) {
     round ??= (async () => {
       for (const { id, dir } of deps.live()) {
         try {
-          deps.found(id, await deps.facts(dir));
+          deps.found(id, await deps.facts(dir), dir);
         } catch {
           // git timed out or is missing: no news
         }

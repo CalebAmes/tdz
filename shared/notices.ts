@@ -2,8 +2,10 @@
 // notifications (made by the app while its tab is in the background) and Web Push messages (made by
 // the server) — and one tag per session, so that a device that gets both shows one, not two.
 //
-// Imported by the server and the web app: no dependencies, erasable TypeScript only.
+// Imported by the server and the web app: no dependencies outside this folder, erasable TypeScript only.
 import type { Session } from "./api.ts";
+import { sessionByline, sessionName } from "./session-name.ts";
+import type { NamedSession } from "./session-name.ts";
 
 /** The events Settings.notify chooses between. */
 export type NoticeEvent = "needs-input" | "turn-done" | "exited";
@@ -22,7 +24,7 @@ export type PushPayload = Notice & { sessionId: string };
 
 export const TEST_NOTICE: Notice = { title: "TDZ", body: "Test — notifications reach this device.", tag: "tdz-test", url: "/system" };
 
-type NoticeSession = Pick<Session, "id" | "name" | "status" | "exitCode" | "signal" | "attention">;
+type NoticeSession = Pick<Session, "id" | "status" | "exitCode" | "signal" | "attention"> & NamedSession;
 
 /** How a session ended, in a word or two. */
 function endedBody(session: NoticeSession): string {
@@ -34,11 +36,14 @@ function endedBody(session: NoticeSession): string {
 
 export function noticeFor(session: NoticeSession, event: NoticeEvent): Notice {
   const message = session.attention?.kind === event ? session.attention.message : "";
+  const name = sessionName(session);
+  const byline = sessionByline(session);
   const text: Record<NoticeEvent, () => [title: string, body: string]> = {
-    "needs-input": () => [`${session.name} needs you`, message || "It is asking something."],
-    "turn-done": () => [`${session.name} — your turn`, message || "It finished its turn."],
-    exited: () => [`${session.name} ended`, endedBody(session)],
+    "needs-input": () => [`${name} needs you`, message || "It is asking something."],
+    "turn-done": () => [`${name} — your turn`, message || "It finished its turn."],
+    exited: () => [`${name} ended`, endedBody(session)],
   };
   const [title, body] = text[event]();
-  return { title, body, tag: `tdz-${session.id}`, url: `/sessions/${session.id}` };
+  // called by its title, it says in the body which agent it is, and where
+  return { title, body: byline === null ? body : `${byline}: ${body}`, tag: `tdz-${session.id}`, url: `/sessions/${session.id}` };
 }

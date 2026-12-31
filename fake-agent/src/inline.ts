@@ -18,6 +18,7 @@ import type { Choice } from './select.ts';
 import { SelectList } from './select.ts';
 import type { Key } from './term.ts';
 import { ansi, restoreTerminal, Tty } from './term.ts';
+import { terminalTitle } from './title.ts';
 
 export interface InputState {
   layout: InputLayout;
@@ -64,6 +65,8 @@ export interface InlineSkin {
 export type Item = (width: number) => string[];
 
 const SPINNER_MS = 120;
+/** The mark in the title moves once per this many steps of the spinner. */
+const TITLE_EVERY = 8;
 const TOOL_MS = 450;
 const RESIZE_SETTLE_MS = 60;
 const INPUT_MAX_ROWS = 8;
@@ -106,6 +109,8 @@ export class InlineApp implements TurnView {
   /** The turn in progress, if any. */
   private turn: { abort: AbortController; started: number; spinner: NodeJS.Timeout } | null = null;
   private frame = 0;
+  /** The prompt being answered; it joins the conversation when its turn is over. */
+  private asked: string | null = null;
   private mode = 0;
   private notice: string | null = null;
   private quitArmed: NodeJS.Timeout | null = null;
@@ -218,6 +223,7 @@ export class InlineApp implements TurnView {
       }
       if (turn.outcome === 'interrupted') this.print((width) => [...this.skin.interrupted(width), '']);
     }
+    this.draw();
     if (this.options.prompt !== null) await this.submit(this.options.prompt);
   }
 
@@ -270,7 +276,10 @@ export class InlineApp implements TurnView {
   }
 
   private draw(): void {
-    if (!this.closed) this.live.render(this.compose());
+    if (this.closed) return;
+    this.live.render(this.compose());
+    const { flavor, cwd, session } = this.conversation;
+    this.tty.title(terminalTitle(flavor, { topic: session.turns[0]?.prompt ?? this.asked, cwd, frame: this.turn && !this.menu ? Math.floor(this.frame / TITLE_EVERY) : null }));
   }
 
   /**
@@ -409,11 +418,13 @@ export class InlineApp implements TurnView {
 
   private async submit(prompt: string): Promise<void> {
     this.print((width) => [...this.skin.echo(prompt, width), '']);
+    this.asked = prompt;
     const turn = this.startTurn();
     try {
       const result = await this.conversation.ask(prompt, this, turn.abort.signal);
       if (result.exitCode !== null) this.quit(result.exitCode);
     } finally {
+      this.asked = null;
       this.endTurn();
     }
   }

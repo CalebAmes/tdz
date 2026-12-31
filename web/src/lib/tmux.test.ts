@@ -105,3 +105,18 @@ test('the status line names the tmux in use, or says why there is none', () => {
   assert.equal(tmuxStatusLine(none), 'tmux is not available — tmux was not found on the PATH of /bin/zsh');
   assert.equal(tmuxStatusLine({ ...none, reason: null }), "tmux is not available — it was not found on your login shell's PATH");
 });
+
+test('a row that stands for a TDZ session is called what the session is called, with the tmux name in small', () => {
+  const launched = (id: string, over: object) => ({ id, name: 'claude · app', named: false, title: null, tmux: { name: 'tdz-' + id, role: 'launch' as const }, ...over });
+  const known = [
+    launched('a', { title: 'Fix the login' }),
+    launched('b', { name: 'claude · app 2' }),
+    launched('c', { name: 'mine', named: true, title: 'Fix the login' }),
+    { id: 'w1', name: 'tmux · work', named: false, title: null, tmux: { name: 'work', role: 'attach' as const } },
+    { id: 'w2', name: 'tmux · api', named: false, title: 'Write the tests', tmux: { name: 'api', role: 'attach' as const } },
+  ];
+  const list = [...['a', 'b', 'c'].map((id) => tm({ name: 'tdz-' + id, byTdz: true, sessionId: id })), tm({ name: 'work', sessionId: 'w1' }), tm({ name: 'api', sessionId: 'w2' }), tm({ name: 'zed' })];
+  const { rows, mirrored } = tmuxView(list, NOW, null, known);
+  assert.deepEqual(mirrored.map((r) => [r.name, r.byline]), [['Fix the login', 'claude · app · tdz-a'], ['claude · app 2', 'tdz-b'], ['mine', 'tdz-c']]);
+  assert.deepEqual(rows.map((r) => [r.name, r.byline]), [['Write the tests', 'api'], ['work', ''], ['zed', '']]);
+});

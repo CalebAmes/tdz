@@ -9,6 +9,9 @@ const ago = (seconds: number) => new Date(loadedAt - seconds * 1000).toISOString
 const base: Session = {
   id: 'sample',
   name: 'sample',
+  named: true,
+  title: null,
+  folder: null,
   agent: 'claude',
   command: 'claude',
   profileId: null,
@@ -48,7 +51,7 @@ export const SAMPLE_SESSIONS: Session[] = [
   },
   { ...base, id: 'sample-turn', name: 'price-watch', agent: 'codex', cwd: '~/agents/neon', createdAt: ago(1900), lastOutputAt: ago(40), lastLine: '› ', attention: { kind: 'turn-done', source: 'hook', at: ago(40), message: '' } },
   // nobody said anything: it has only been quiet for a while
-  { ...base, id: 'sample-waiting', name: 'long-think', agent: 'opencode', cwd: '~/srv/ramen-api', createdAt: ago(760), lastOutputAt: ago(252), lastLine: 'Thinking…' },
+  { ...base, id: 'sample-waiting', name: 'opencode · ramen-api 2', named: false, title: 'Broth price rounding is off by one yen', agent: 'opencode', cwd: '~/srv/ramen-api', createdAt: ago(760), lastOutputAt: ago(252), lastLine: 'Thinking…' },
   // a window onto a tmux session that was there before: STOP reads DETACH; and one that let go of it — nothing ended
   { ...base, id: 'sample-tmux', name: 'tmux · work', agent: 'shell', command: '', cwd: '~/code/neon-market', createdAt: ago(420), lastOutputAt: ago(12), lastLine: 'kai@mac neon-market %', git: { branch: 'main', dirty: false, worktree: false }, tmux: { name: 'work', role: 'attach' } },
   {

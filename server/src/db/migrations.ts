@@ -1,6 +1,8 @@
 // Schema history. Never edit a step that has shipped — add a new one at the end.
+import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { AgentKind } from "../../../shared/api.ts";
+import { cleanName } from "../names.ts";
 
 type BuiltinProfile = { id: string; name: string; agent: AgentKind; command: string };
 
@@ -161,5 +163,36 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
         seen       INTEGER NOT NULL DEFAULT 0  -- the question was also seen on the session's screen (then the screen ends it)
       );
     `);
+  },
+  // 8: names, titles and where a shell is. `name` stays what it was (the typed name, else the made-up one), and it is now known which of the two it is.
+  // Nobody wrote that down for the sessions there are, so: a name equal to what TDZ would have made up for that session
+  // is taken to be made up; any other was typed, and goes on being shown as before.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sessions ADD COLUMN named INTEGER NOT NULL DEFAULT 0;   -- the person typed the name
+      ALTER TABLE sessions ADD COLUMN made_name TEXT NOT NULL DEFAULT ''; -- what TDZ made up; shown when no name is typed
+      ALTER TABLE sessions ADD COLUMN number INTEGER NOT NULL DEFAULT 1;  -- from 2: put behind made_name, for sessions alive at the same time with the same one
+      ALTER TABLE sessions ADD COLUMN title TEXT;                         -- the last useful terminal title; NULL: none
+      ALTER TABLE sessions ADD COLUMN folder TEXT;                        -- where its shell is now; NULL: in cwd, or not known
+    `);
+    type Old = { id: string; name: string; original_command: string; profile_id: string | null; cwd: string; status: string; last_line: string; tmux_name: string | null; tmux_role: string | null };
+    const profiles = new Map((db.prepare("SELECT id, name FROM profiles").all() as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+    const store = db.prepare("UPDATE sessions SET named = ?, made_name = ?, number = ? WHERE id = ?");
+    const alive = new Map<string, number>();
+    for (const s of db.prepare("SELECT * FROM sessions ORDER BY created_at, id").all() as Old[]) {
+      // The label a name begins with: the profile's name (today's, or the one it shipped with) or the command's first word.
+      const word = /^[^\s'"\\$`;&|<>(){}*?!#~=]+(?=\s|$)/.exec(s.original_command)?.[0];
+      const label = s.original_command === "" ? "shell" : word ? basename(word) : "custom";
+      const labels = [profiles.get(s.profile_id ?? ""), BUILTIN_PROFILES.find((p) => p.id === s.profile_id)?.name, label].filter((text) => text !== undefined);
+      const made = s.tmux_role === "attach" ? [`tmux · ${s.tmux_name}`] : labels.map((text) => `${text} · ${basename(s.cwd) || s.cwd}`);
+      const possible = made.map((name) => cleanName(name).slice(0, 100));
+      const typed = !possible.includes(s.name);
+      const madeName = typed ? possible[0]! : s.name;
+      // Two that run now and are called the same: the later one is number 2 from here on.
+      const lives = s.status === "starting" || s.status === "running" || (s.tmux_role === "launch" && s.last_line.startsWith("detached — still running in tmux"));
+      const number = lives && !typed ? (alive.get(madeName) ?? 0) + 1 : 1;
+      if (lives && !typed) alive.set(madeName, number);
+      store.run(typed ? 1 : 0, madeName, number, s.id);
+    }
   },
 ];

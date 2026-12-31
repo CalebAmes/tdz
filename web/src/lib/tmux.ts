@@ -2,6 +2,8 @@
 // that is a tmux client is called. Plain TypeScript (no browser or React imports); tmux.test.ts.
 // (Whether such a session is "detached" is a matter of its state: isTmuxDetached in sessionState.ts.)
 import type { Session, TmuxSession, TmuxStatus } from '../../../shared/api.ts';
+import { sessionByline, sessionName } from '../../../shared/session-name.ts';
+import type { NamedSession } from '../../../shared/session-name.ts';
 import { displayPath, formatQuiet, isTmuxDetached } from './sessionState.ts';
 
 /** STOP on this session only detaches: it is a window onto a tmux session that was there before. */
@@ -14,6 +16,10 @@ export function tmuxAttachCommand(name: string): string {
 
 export type TmuxRow = {
   session: TmuxSession;
+  /** What the row is called: tmux's name for it or, where it stands for a TDZ session that has a better one, that session's. */
+  name: string;
+  /** What goes small with that: the made-up name of a session called by its title, and tmux's name when `name` is another; "" for neither. */
+  byline: string;
   /** "3 windows", "1 window" */
   windows: string;
   /** "2 clients", "1 client", or "" when nobody is attached */
@@ -51,7 +57,7 @@ const count = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 const ACTIVE_MS = 60_000;
 
 /** What this needs to know of TDZ's own sessions (status and last line: to tell a detached one). */
-type Known = Pick<Session, 'id' | 'tmux'> & Partial<Pick<Session, 'status' | 'lastLine'>>;
+type Known = Pick<Session, 'id' | 'tmux'> & Partial<Pick<Session, 'status' | 'lastLine'>> & Partial<NamedSession>;
 
 function rowOf(session: TmuxSession, now: number, home: string | null, known: readonly Known[]): TmuxRow {
   const at = Date.parse(session.activityAt);
@@ -59,8 +65,12 @@ function rowOf(session: TmuxSession, now: number, home: string | null, known: re
   // (the TDZ session on it: the one the server named when it made this list — which may be a few
   // seconds old — or the one that IS this tmux session; what that session is doing is known live)
   const own = known.find((s) => s.id === session.sessionId) ?? known.find((s) => s.tmux?.role === 'launch' && s.tmux.name === session.name);
+  // a window onto somebody's tmux session, with nothing better than "tmux · work" to call it, stays "work"
+  const called = own?.name !== undefined && (own.tmux?.role === 'launch' || own.named || own.title) ? { ...own, name: own.name } : null;
   return {
     session,
+    name: called ? sessionName(called) : session.name,
+    byline: called ? [called.tmux?.role === 'launch' ? sessionByline(called) : null, session.name].filter(Boolean).join(' · ') : '',
     windows: count(session.windows, 'window'),
     clients: session.clients > 0 ? count(session.clients, 'client') : '',
     where: displayPath(session.cwd, home),

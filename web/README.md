@@ -55,6 +55,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | The live session list, fed by `/ws/events`, with an HTTP fallback | `src/stores/sessions.tsx` |
 | busy / idle / needs you / your turn / quiet / dead / lost, derived from what the server reports; the order of the lists; the counts (unit-tested) | `src/lib/sessionState.ts` |
 | How each of those states is drawn (light, sprite animation, colour), when a card gets an ink wipe, how long an arrival plays (unit-tested) | `src/components/sessionLook.ts` |
+| What a session is called: a typed name, else the title its program set with the made-up name in small, else the made-up name; the folder shown with it (unit-tested here) | `../shared/session-name.ts` |
 | Stop, kill, restart, delete, rename, with error toasts | `src/hooks/useSessionActions.ts` |
 | Telling the person a session wants them: the tab's count and dot, toasts with GO, browser notifications, the tick (see "Signals") | `src/components/signals/SignalWatcher.tsx`, `src/lib/notify.ts` (unit-tested), `src/lib/favicon.ts`, `src/lib/tick.ts` |
 | Push: what stands in a device's way (unit-tested), subscribing, the service worker | `src/lib/push.ts`, `src/components/signals/pushClient.ts`, `public/sw.js` |
@@ -302,7 +303,7 @@ never "edit", which is why the editor's address can start with that word).
   as they are, without EDIT; images directly; anything else is a download.
 - **The tab is named after the document** ("Deploy — Archive · TDZ"): a page calls
   `usePageTitle` (`src/hooks/usePageTitle.ts`) and App, the one writer of `document.title`,
-  puts the section behind it.
+  puts the section behind it. An open session does the same with what it is called.
 - **Editing** is the app's one file editor (`components/editor/FileEditor.tsx`) given the
   document's load and save calls, a `preview` (the same renderer, fed the draft) and the polled
   modification time. Only .md, .html and .txt can be created or saved; a new document may start
@@ -368,6 +369,14 @@ What the server does is in `../shared/api.ts` ("Worktrees", "tmux") and
   reason, and only then is REMOVE ANYWAY… offered — a second question, red under caution
   stripes, that says what will be lost, before `force=1` is sent. The main checkout has no
   REMOVE. Branches are never deleted. The list is read again every 5 s while the dialog is open.
+- **What a session is called** (`../shared/session-name.ts`, used wherever one is named). The main
+  line is a name the person typed; without one, the title the agent gives its terminal
+  (`Session.title`; the server cleans it and drops one that says nothing new); without either, the
+  name TDZ made up. Under a title the made-up name goes in small, on the line of the folder, so a row
+  or card is as tall with a title as without: nothing moves when one comes or changes. In the header
+  it is a second line within the same height. Emptying the name box takes a typed name away.
+  A plain shell in tmux shows the folder it is in now (`Session.folder`), and its made-up name and
+  branch follow; `Session.cwd` stays the one it was started in.
 - **TMUX** (`TmuxSessions`): the tmux sessions on the server's machine (`GET /api/tmux`, every
   3 s while the page is visible; an unchanged answer redraws nothing), between TDZ's live
   sessions and its ended ones, on the Sessions page and on the Zone (cards on desktop, rows on

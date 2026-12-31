@@ -14,6 +14,7 @@ export const ansi = {
   eraseLine: '\x1b[K',
   /** Clear the visible screen and the scrollback, cursor to the top left. */
   clearAll: '\x1b[2J\x1b[3J\x1b[H',
+  title: (text: string): string => '\x1b]0;' + text.replace(/[\x00-\x1f\x7f-\x9f]/g, '') + '\x07',
   up: (n: number): string => (n > 0 ? '\x1b[' + n + 'A' : ''),
   right: (n: number): string => (n > 0 ? '\x1b[' + n + 'C' : ''),
   /** Absolute cursor position; row and col are zero-based. */
@@ -362,6 +363,7 @@ export class Tty {
   private readonly decoder = new KeyDecoder();
   private escTimer: NodeJS.Timeout | null = null;
   private altScreen = false;
+  private titled = '';
   private tidy: () => void = () => {};
 
   get cols(): number {
@@ -400,11 +402,19 @@ export class Tty {
     this.stdout.write(text);
   }
 
+  /** Set the terminal's title, when it is another one than before. It is taken away again on restore. */
+  title(text: string): void {
+    if (text === this.titled) return;
+    this.titled = text;
+    this.write(ansi.title(text));
+  }
+
   private restore(): void {
     restoreActive = null;
     if (this.escTimer) clearTimeout(this.escTimer);
     try {
       this.tidy();
+      this.title('');
       this.write(ansi.reset + ansi.pasteOff + (this.altScreen ? ansi.altScreenOff : '') + ansi.showCursor);
       this.stdin.setRawMode(false);
     } catch {

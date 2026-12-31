@@ -16,6 +16,7 @@ import type { Choice } from '../select.ts';
 import { SelectList } from '../select.ts';
 import type { Key } from '../term.ts';
 import { ansi, padEnd, restoreTerminal, shortPath, stringWidth, style, truncate, Tty, wrapText } from '../term.ts';
+import { terminalTitle } from '../title.ts';
 
 const ORANGE = 215;
 const BLUE = 75;
@@ -184,6 +185,8 @@ export class OpenCodeApp implements TurnView {
     }
     if (!this.menu && cursorRow >= 0) screen += ansi.moveTo(cursorRow, Math.min(bottom.cursor.col, cols - 1)) + ansi.showCursor;
     this.frames.write(screen);
+    const topic = this.entries.find((entry) => entry.kind === 'user');
+    this.tty.title(terminalTitle('opencode', { topic: topic?.text ?? null, cwd: this.conversation.cwd, frame: null }));
   }
 
   /** The message pane: the logo on a fresh start, a menu, or the end of the conversation. */

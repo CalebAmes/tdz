@@ -6,6 +6,7 @@
 import type { Session, Settings } from '../../../shared/api.ts';
 import { noticeFor } from '../../../shared/notices.ts';
 import type { NoticeEvent } from '../../../shared/notices.ts';
+import { sessionByline } from '../../../shared/session-name.ts';
 import { isTmuxDetached, liveAttention } from './sessionState.ts';
 
 export type SignalEvent = {
@@ -88,7 +89,8 @@ export function wanted(kind: NoticeEvent, notify: Settings['notify']): boolean {
 export function signalLine({ kind, session }: SignalEvent): string {
   const notice = noticeFor(session, kind);
   const hasWords = kind === 'exited' || (session.attention?.kind === kind && session.attention.message !== '');
-  return hasWords ? notice.title + ' — ' + notice.body : notice.title;
+  const words = hasWords ? notice.body : sessionByline(session);
+  return words ? notice.title + ' — ' + words : notice.title;
 }
 
 /**

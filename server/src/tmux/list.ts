@@ -62,3 +62,29 @@ export function parseClients(text: string): Client[] {
     return match ? [{ pid: Number(match[1]), pane: match[2]!, bracketedPaste: match[3] === "" ? null : match[3] === "1" }] : [];
   });
 }
+
+/** The pane each client shows, from list-clients -F PANES_SHOWN_FORMAT: its running command, its folder and its title. */
+export type ShownPane = { command: string; folder: string; title: string };
+/** Many clients in one answer, and a folder's name can hold a line break: so its length comes first. (A title holds none: tmux takes none.) */
+export const PANES_SHOWN_FORMAT = "#{client_pid} #{n:pane_current_path}:#{pane_current_path}:#{pane_current_command}:#{pane_title}";
+
+/** By the client's process. What does not fit is left out. */
+export function parsePanesShown(text: string): Map<number, ShownPane> {
+  const panes = new Map<number, ShownPane>();
+  const bytes = Buffer.from(text); // tmux counts bytes
+  const lineFrom = (at: number) => {
+    const end = bytes.indexOf(10, at);
+    return bytes.toString("utf8", at, end < 0 ? bytes.length : end);
+  };
+  for (let at = 0; at < bytes.length; ) {
+    const head = /^(\d{1,9}) (\d{1,6}):/.exec(lineFrom(at));
+    const folderAt = at + (head?.[0].length ?? 0);
+    const rest = head ? lineFrom(folderAt + Number(head[2])) : "";
+    const tail = /^:([^:]*):(.*?)\r?$/.exec(rest);
+    if (head && tail) {
+      panes.set(Number(head[1]), { folder: bytes.toString("utf8", folderAt, folderAt + Number(head[2])), command: tail[1]!, title: tail[2]! });
+      at = folderAt + Number(head[2]) + Buffer.byteLength(rest) + 1;
+    } else at += Buffer.byteLength(lineFrom(at)) + 1;
+  }
+  return panes;
+}

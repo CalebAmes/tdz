@@ -74,3 +74,22 @@ test("fake agents are silent while they wait, and read as quiet", async (t) => {
   await sleep(1500);
   await quietFor(2500, "waiting at its permission dialog");
 });
+
+test("a title is reported once a second at most, and one in which only the agent's mark moves is reported once", async (t) => {
+  const sandbox = new Sandbox(t);
+  const [spinning, counting] = await Promise.all([
+    sandbox.sh("spinning", "while :; do for c in ⠂ ⠐ ✳; do printf '\\033]0;%s Fix the login\\007' $c; sleep 0.05; done; done"),
+    sandbox.sh("counting", "i=0; while :; do i=$((i+1)); printf '\\033]2;Step %s\\007' $i; sleep 0.02; done"),
+  ]);
+  const watched = await Promise.all([spinning, counting].map(async (session) => {
+    const connection = await sandbox.connect(session);
+    const seen = { connection, states: 0 };
+    connection.onState(() => seen.states++);
+    return seen;
+  }));
+  await waitFor("both titles", () => watched[0]!.connection.state.title === "✳ Fix the login" && /^Step \d+$/.test(watched[1]!.connection.state.title ?? ""));
+  const [spun, counted] = watched.map((seen) => seen.states);
+  await sleep(3000);
+  assert.equal(watched[0]!.states, spun, "the mark alone is no news");
+  assert.ok(watched[1]!.states > counted! && watched[1]!.states - counted! <= 4, `${watched[1]!.states - counted!} states in three seconds`);
+});

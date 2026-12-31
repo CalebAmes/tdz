@@ -212,6 +212,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.scard__byline {
+  margin-right: var(--sp-2);
+  color: var(--text);
+}
 /* a sliver of a path ("~/a…") says nothing: with that little room it is left out */
 @container (max-width: 64px) {
   .scard__path-text {

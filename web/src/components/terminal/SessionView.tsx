@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '../../../../shared/api.ts';
+import { sessionLabel } from '../../../../shared/session-name.ts';
 import { getTmux, getTmuxPane } from '../../api.ts';
 import { useIsDesktop, useMediaQuery } from '../../hooks/useMediaQuery.ts';
+import { usePageTitle } from '../../hooks/usePageTitle.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { insetFrom, takeOrigin } from '../../lib/openFrom.ts';
 import { deriveDisplay, describeEnding, detachedReason, endedInTmuxWithoutCode, isTmuxDetached } from '../../lib/sessionState.ts';
@@ -88,6 +90,7 @@ export function SessionView(props: SessionViewProps) {
 function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const session = useSession(sessionId);
   const { link: listLink } = useSessions();
+  usePageTitle(session ? sessionLabel(session) : null); // several tabs, each on a session of its own, are told apart too
   const navigate = useNavigate();
   const actions = useSessionActions();
   const { fontSize, bump, scale } = useTermFontSize();
@@ -198,7 +201,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const copy = () => void navigator.clipboard.writeText(handle.current?.getSelection() ?? '').catch(() => {});
 
   return (
-    <section className={'sview' + (back ? ' sview--back' : '') + (typing?.active ? ' sview--typing' : '') + (dock.keys && dock.compose && !ended && !deleted ? ' sview--two-bars' : '')} aria-label={session ? 'Session ' + session.name : 'Session'} ref={view}>
+    <section className={'sview' + (back ? ' sview--back' : '') + (typing?.active ? ' sview--typing' : '') + (dock.keys && dock.compose && !ended && !deleted ? ' sview--two-bars' : '')} aria-label={session ? 'Session ' + sessionLabel(session) : 'Session'} ref={view}>
       {session ? (
         <SessionHeader
           session={session}
@@ -296,7 +299,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
 
       {confirmingDelete && session && (
         <ConfirmDialog title="Delete session" confirmLabel="Delete" onCancel={() => setConfirmingDelete(false)} onConfirm={() => void remove()}>
-          <DeleteWarning name={session.name} tmuxName={detached ? session.tmux?.name : undefined} />
+          <DeleteWarning session={session} tmuxName={detached ? session.tmux?.name : undefined} />
         </ConfirmDialog>
       )}
     </section>

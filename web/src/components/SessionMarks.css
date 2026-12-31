@@ -7,6 +7,14 @@
   min-width: 0;
   max-width: 100%;
 }
+/* branch and tmux alone stay on one line, the branch cut short: a shell that goes to another folder does not change the height of its row */
+.smarks--line {
+  flex-wrap: nowrap;
+}
+.smarks--line > .tmuxmark {
+  flex: 0 100 auto; /* the branch says more than tmux's name for the session */
+  min-width: 46px;
+}
 
 /* the project an agent works on: its folder, cut in the middle when long (SessionMarks.tsx) */
 .projmark {

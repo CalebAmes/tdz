@@ -17,8 +17,8 @@ import { DEFAULT_CHROME, chromeFromOptions, chromeOf } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
 import { captureArgs, clientFlags, saveFinalScreen, textArgs } from "./launch.ts";
 import type { KnownTmux, TmuxClient } from "./launch.ts";
-import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, PANES_FORMAT, parseClients, parseDetails, parseIds, parsePanes } from "./list.ts";
-import type { ListedSession, Pane } from "./list.ts";
+import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, parseClients, parseDetails, parseIds, parsePanes, parsePanesShown } from "./list.ts";
+import type { ListedSession, Pane, ShownPane } from "./list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "./locate.ts";
 import type { Located } from "./locate.ts";
 import { growTree, signalTree } from "./process-tree.ts";
@@ -185,6 +185,17 @@ export function createTmux(deps: TmuxDeps) {
     return { text: captured.stdout, bracketedPaste: shown.bracketedPaste };
   }
 
+  /**
+   * What the pane of each tmux client shows now (title, command, folder), by the client's process:
+   * one short tmux command, however many there are. Empty when no tmux server runs. Throws when tmux cannot say.
+   */
+  async function panesShown(): Promise<Map<number, ShownPane>> {
+    const result = await tmux(["list-clients", "-F", PANES_SHOWN_FORMAT]);
+    if (result.code === 0) return parsePanesShown(result.stdout);
+    if (notThere(result)) return new Map();
+    throw new TmuxFailure(reasonOf(result));
+  }
+
   async function killById(id: string): Promise<void> {
     const result = await tmux(["kill-session", "-t", id]);
     list = null;
@@ -290,6 +301,7 @@ export function createTmux(deps: TmuxDeps) {
     end,
     chrome,
     paneOf,
+    panesShown,
 
     /** What to remember of a session TDZ has just started: its id and the processes in its panes. Null while tmux does not have it (yet) or cannot say. */
     async identify(name: string): Promise<KnownTmux | null> {
