@@ -92,7 +92,7 @@ pre,
   outline-offset: 2px;
 }
 /* things that fill their box to the edge (rows, tiles, tabs) draw the ring inside it */
-:is(a, button):focus-visible:where(.nav__link, .slist__item, .profile, .menu__item, .toast__body, .toast__close) {
+:is(a, button):focus-visible:where(.nav__link, .nav__toggle, .slist__item, .profile, .menu__item, .toast__body, .toast__close) {
   outline-offset: -3px;
 }
 

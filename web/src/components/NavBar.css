@@ -105,6 +105,9 @@
     padding: var(--sp-4) var(--sp-4) var(--sp-3);
     border-bottom: 1px solid var(--line);
   }
+  .nav__words {
+    min-height: 56px; /* the character's height in the wide sidebar, so the rail's icons do not move up */
+  }
   .nav__logo {
     color: var(--text);
     font-family: var(--font-display);
@@ -179,11 +182,111 @@
   }
   .nav__foot {
     display: flex;
-    justify-content: space-between;
-    padding: var(--sp-3) var(--sp-4);
+    align-items: center;
+    padding-right: var(--sp-4);
     border-top: 1px solid var(--line);
     color: var(--text-faint);
     font-size: var(--fs-micro);
     letter-spacing: 0.1em;
+  }
+  .nav__edition {
+    margin-left: auto;
+  }
+  /* as wide as the rail, so it is in the same place in both and a second click undoes the first */
+  .nav__toggle {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    width: calc(var(--rail-w) - 1px); /* the sidebar's own edge */
+    height: var(--tap);
+    padding: 0 0 0 var(--sp-4);
+    border: 0;
+    background: none;
+    color: var(--text-faint);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color var(--t-fast);
+  }
+  .nav__toggle:active {
+    color: var(--text);
+    background: var(--bg-3);
+  }
+
+  /* a small printed label beside what it names: the toggle's, and the page names in the rail */
+  .nav__tip,
+  :root[data-nav='rail'] .nav__label {
+    position: absolute;
+    padding: 5px 10px;
+    border: 1px solid var(--line-bright);
+    background: var(--bg-3);
+    color: var(--text);
+    font-family: var(--font-label);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0; /* not display: none, the label is also the link's name */
+  }
+  .nav__tip {
+    left: var(--sp-2);
+    bottom: calc(100% + var(--sp-2));
+  }
+  .nav__tip kbd {
+    margin-left: var(--sp-1);
+    color: var(--text-dim);
+    font-size: var(--fs-micro);
+    letter-spacing: 0;
+  }
+  :root[data-nav='rail'] :is(.nav__label, .nav__tip) {
+    left: calc(100% + var(--sp-2));
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .nav__toggle:focus-visible .nav__tip,
+  :root[data-nav='rail'] .nav__link:focus-visible .nav__label {
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .nav__toggle:hover {
+      color: var(--text);
+    }
+    .nav__toggle:hover .nav__tip,
+    :root[data-nav='rail'] .nav__link:hover .nav__label {
+      opacity: 1;
+    }
+    :root[data-nav='rail'] .nav__link:hover .nav__icon {
+      transform: none; /* no room to step aside */
+    }
+  }
+
+  /* the narrower sidebar of a small window: the line under the logo has to fit in it */
+  @media (max-width: 1199px) {
+    .nav__sub {
+      letter-spacing: 0.06em;
+    }
+  }
+
+  /* ---------- the sidebar folded to a rail of icons ---------- */
+  /* The width changes in one step, never as a transition: every width on the way would be
+     another size for the terminal beside it. */
+  :root[data-nav='rail'] .nav__brand {
+    gap: 0;
+    padding-right: 0;
+    padding-left: 14px;
+  }
+  :root[data-nav='rail'] .nav__words {
+    width: 0;
+    overflow: hidden;
+  }
+  :root[data-nav='rail'] .nav__foot {
+    padding-right: 0;
+  }
+  :root[data-nav='rail'] :is(.nav__jp, .nav__version, .nav__edition) {
+    display: none;
   }
 }

@@ -58,7 +58,9 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | Stop, kill, restart, delete, rename, with error toasts | `src/hooks/useSessionActions.ts` |
 | Telling the person a session wants them: the tab's count and dot, toasts with GO, browser notifications, the tick (see "Signals") | `src/components/signals/SignalWatcher.tsx`, `src/lib/notify.ts` (unit-tested), `src/lib/favicon.ts`, `src/lib/tick.ts` |
 | Push: what stands in a device's way (unit-tested), subscribing, the service worker | `src/lib/push.ts`, `src/components/signals/pushClient.ts`, `public/sw.js` |
-| What this browser was asked to do (sound, notifications, which push device it is), in localStorage | `src/lib/devicePrefs.ts` |
+| What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away), in localStorage | `src/lib/devicePrefs.ts` |
+| The main navigation: the desktop sidebar, wide or folded to a rail of icons, and the phone's tab bar (see "The sidebar") | `src/components/NavBar.tsx` |
+| The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
@@ -110,6 +112,21 @@ cast in every state, and motion samples you can replay.
 | `/archive/<source>/<path>` | the list on the left, that document on the right | the document on the whole screen (no bars): back, title, EDIT, ⋯ |
 | `/archive/edit/<source>/<path>` | the editor filling the content pane, with the rendered preview beside it (markdown) | the editor on the whole screen, pinned above the keyboard; PREVIEW swaps it for the rendered text |
 | `/system` | settings, signals (what to be told, notifications, sound, push devices), agent hooks, profiles, style guide | same |
+
+## The sidebar
+
+On desktop (900px and up) the sidebar folds to a rail of icons, with the button at its foot or
+Cmd+B, and stays that way on this device (`tdz.nav.collapsed` in `lib/devicePrefs.ts`). The
+phone's tab bar has nothing to fold.
+
+- `NavBar.tsx` sets `<html data-nav="rail">` and `tokens.css` gives `--sidebar-w` its width
+  there. It has to be on `<html>`: `estimate.ts` reads the token from it.
+- **The width changes in one step, without a transition.** Every width on the way would be another
+  size for the terminal, and each resize makes the agent repaint everything.
+- In the rail a page's label is its tooltip and still its name for a screen reader.
+- **Shortcuts are Cmd, never Ctrl**, which belongs to the terminal (Ctrl+B is tmux's prefix).
+  `useCommandKey(key, run)` in `lib/shortcuts.ts` catches them at the window before the
+  terminal sees them, so they work while it has the focus and send nothing to it.
 
 ## The Agents pages and the editor
 

@@ -173,6 +173,7 @@
 
   /* layout */
   --sidebar-w: 232px;
+  --rail-w: 56px; /* the sidebar folded to its icons: they stay where they are in the wide one */
   --strip-h: 44px;
   --topbar-h: 52px;
   --tabbar-h: 60px;
@@ -219,6 +220,11 @@
     --slist-w: 240px;
     --sidebar-w: 200px;
   }
+}
+
+/* the sidebar folded away (NavBar.tsx) */
+:root[data-nav='rail'] {
+  --sidebar-w: var(--rail-w);
 }
 
 /* phones get a smaller terminal font by default, and a lower horizon */
