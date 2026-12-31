@@ -73,6 +73,12 @@ export class LineEditor {
       case 'right':
         this.cursor = Math.min(this.chars.length, this.cursor + 1);
         return true;
+      case 'word-left':
+        this.cursor = this.wordStart();
+        return true;
+      case 'word-right':
+        this.cursor = this.wordEnd();
+        return true;
       case 'home':
       case 'ctrl-a':
         this.cursor = 0;
@@ -144,10 +150,24 @@ export class LineEditor {
     this.cursor += added.length;
   }
 
-  private deleteWord(): void {
+  /** Where the word before the cursor starts. */
+  private wordStart(): number {
     let start = this.cursor;
     while (start > 0 && /\s/.test(this.chars[start - 1] ?? '')) start--;
     while (start > 0 && !/\s/.test(this.chars[start - 1] ?? '')) start--;
+    return start;
+  }
+
+  /** Where the word after the cursor ends. */
+  private wordEnd(): number {
+    let end = this.cursor;
+    while (end < this.chars.length && /\s/.test(this.chars[end] ?? '')) end++;
+    while (end < this.chars.length && !/\s/.test(this.chars[end] ?? '')) end++;
+    return end;
+  }
+
+  private deleteWord(): void {
+    const start = this.wordStart();
     this.chars.splice(start, this.cursor - start);
     this.cursor = start;
   }

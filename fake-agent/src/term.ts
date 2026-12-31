@@ -185,7 +185,7 @@ export function shortPath(path: string, width: number): string {
 
 export type KeyName =
   | 'text' | 'paste' | 'enter' | 'newline' | 'backspace' | 'delete' | 'tab' | 'shift-tab' | 'esc'
-  | 'up' | 'down' | 'left' | 'right' | 'home' | 'end' | 'pageup' | 'pagedown'
+  | 'up' | 'down' | 'left' | 'right' | 'word-left' | 'word-right' | 'home' | 'end' | 'pageup' | 'pagedown'
   | 'ctrl-a' | 'ctrl-c' | 'ctrl-d' | 'ctrl-e' | 'ctrl-k' | 'ctrl-l' | 'ctrl-u' | 'ctrl-w';
 
 export interface Key {
@@ -306,10 +306,12 @@ export class KeyDecoder {
       keys.push({ name: 'esc', text: '' });
       return true;
     }
-    // Alt+key: Alt+Enter adds a line, Alt+Backspace deletes a word, the rest is ignored.
+    // Alt+key: Alt+Enter adds a line, Alt+Backspace deletes a word, Alt+b and Alt+f jump one, the rest is ignored.
     this.take(1 + (String.fromCodePoint(this.buffer.codePointAt(1) ?? 0).length));
     if (next === '\r') keys.push({ name: 'newline', text: '' });
     else if (next === '\x7f') keys.push({ name: 'ctrl-w', text: '' });
+    else if (next === 'b') keys.push({ name: 'word-left', text: '' });
+    else if (next === 'f') keys.push({ name: 'word-right', text: '' });
     return true;
   }
 

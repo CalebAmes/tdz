@@ -73,6 +73,55 @@ export function isNewLineKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ct
   return event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing;
 }
 
+/** The Mac's keys for going by word and by line in any text: Option or Cmd with an arrow or Backspace. */
+export type JumpId = 'word-left' | 'word-right' | 'line-start' | 'line-end' | 'delete-word' | 'delete-line';
+
+const OPTION_JUMPS: Record<string, JumpId> = { ArrowLeft: 'word-left', ArrowRight: 'word-right', Backspace: 'delete-word' };
+const COMMAND_JUMPS: Record<string, JumpId> = { ArrowLeft: 'line-start', ArrowRight: 'line-end', Backspace: 'delete-line' };
+
+/** Which jump a key press on a Mac's keyboard is, or null. Option with anything else types a character and is left alone. */
+export function jumpOf(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'isComposing'>): JumpId | null {
+  if (event.shiftKey || event.ctrlKey || event.isComposing || event.altKey === event.metaKey) return null;
+  return (event.altKey ? OPTION_JUMPS : COMMAND_JUMPS)[event.key] ?? null;
+}
+
+/**
+ * What the jumps send: the line editing keys that the agents, zsh and bash all know without any
+ * setup (Esc b, Esc f, ^A, ^E, Esc DEL, ^U). Home and End would not do: zsh leaves them unbound.
+ * ^U clears back to the start of the line, but in zsh the whole line, which has no key for less.
+ */
+const JUMP_BYTES: Record<JumpId, string> = {
+  'word-left': ESC + 'b',
+  'word-right': ESC + 'f',
+  'line-start': '\x01',
+  'line-end': '\x05',
+  'delete-word': ESC + '\x7f',
+  'delete-line': '\x15',
+};
+/** The same moves as cursor keys (Ctrl+Left, Home), for where those bytes mean something else. */
+const JUMP_CURSOR_KEY: Partial<Record<JumpId, { key: KeyId; ctrl: boolean }>> = {
+  'word-left': { key: 'left', ctrl: true },
+  'word-right': { key: 'right', ctrl: true },
+  'line-start': { key: 'home', ctrl: false },
+  'line-end': { key: 'end', ctrl: false },
+};
+
+export type JumpTarget = {
+  /** A full-screen editor like vim, where ^A adds one to a number and Esc leaves insert mode. */
+  editor: boolean;
+  /** The bytes of tmux's prefix key when the terminal is a tmux client: tmux would keep them for itself. */
+  tmuxPrefix: string | null;
+};
+
+/** The bytes for one jump; empty when there is nothing safe to send. */
+export function jumpSequence(jump: JumpId, modes: TermModes, target: JumpTarget): string {
+  const bytes = JUMP_BYTES[jump];
+  const isPrefix = bytes === target.tmuxPrefix;
+  const cursor = JUMP_CURSOR_KEY[jump];
+  if (cursor && (target.editor || isPrefix)) return keySequence(cursor.key, modes, cursor.ctrl);
+  return isPrefix ? '' : bytes;
+}
+
 /** Punctuation with a control character of its own (as xterm maps them). */
 const CTRL_PUNCTUATION: Record<string, string> = {
   ' ': '\x00',

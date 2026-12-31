@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom';
 import { useHealth } from '../hooks/useHealth.tsx';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
-import { useCommandKey } from '../lib/shortcuts.ts';
+import { hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
 import { Misprint } from './Misprint.tsx';
 import { Sprite } from './Sprite.tsx';
 import './NavBar.css';
@@ -80,11 +80,11 @@ export function NavBar() {
           onMouseDown={(e) => e.preventDefault() /* a click leaves the focus in the terminal */}
           onClick={toggle}
           aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-          aria-keyshortcuts="Meta+B"
+          aria-keyshortcuts={hasCommandKey() ? 'Meta+B' : undefined}
         >
           {collapsed ? EXPAND_ICON : COLLAPSE_ICON}
           <span className="nav__tip" aria-hidden="true">
-            {collapsed ? 'Expand' : 'Collapse'} <kbd>⌘B</kbd>
+            {collapsed ? 'Expand' : 'Collapse'} {hasCommandKey() && <kbd>⌘B</kbd>}
           </span>
         </button>
         <span className="nav__version" title="TDZ version">{version ? 'v' + version : 'v—'}</span>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, isNewLineKey, keySequence, NEW_LINE, tapCtrl, withCtrl } from './keys.ts';
+import { afterCtrlUse, CTRL_LOCK_WINDOW_MS, ctrlChar, isNewLineKey, jumpOf, jumpSequence, keySequence, NEW_LINE, tapCtrl, withCtrl } from './keys.ts';
 
 const normal = { applicationCursor: false };
 const app = { applicationCursor: true };
@@ -80,4 +80,53 @@ test('Shift+Enter alone is a new line, sent as Alt+Enter', () => {
   assert.equal(isNewLineKey({ ...press, metaKey: true }), false);
   assert.equal(isNewLineKey({ ...press, isComposing: true }), false, 'an input method is using the key');
   assert.equal(isNewLineKey({ ...press, key: 'a' }), false);
+});
+
+test('Option or Cmd alone with an arrow or Backspace is a jump', () => {
+  const press = { key: 'ArrowLeft', shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false };
+  const option = { ...press, altKey: true };
+  const command = { ...press, metaKey: true };
+  assert.equal(jumpOf(option), 'word-left');
+  assert.equal(jumpOf({ ...option, key: 'ArrowRight' }), 'word-right');
+  assert.equal(jumpOf({ ...option, key: 'Backspace' }), 'delete-word');
+  assert.equal(jumpOf(command), 'line-start');
+  assert.equal(jumpOf({ ...command, key: 'ArrowRight' }), 'line-end');
+  assert.equal(jumpOf({ ...command, key: 'Backspace' }), 'delete-line');
+  assert.equal(jumpOf(press), null, 'a plain arrow');
+  assert.equal(jumpOf({ ...command, altKey: true }), null);
+  assert.equal(jumpOf({ ...option, shiftKey: true }), null);
+  assert.equal(jumpOf({ ...option, ctrlKey: true }), null);
+  assert.equal(jumpOf({ ...option, isComposing: true }), null, 'an input method is using the key');
+  assert.equal(jumpOf({ ...command, key: 'ArrowUp' }), null, 'Cmd+Up and Cmd+Down switch sessions');
+  assert.equal(jumpOf({ ...option, key: 'e' }), null, 'Option with a letter types a character');
+});
+
+test('jumps are sent as the line editing keys every prompt knows', () => {
+  const prompt = { editor: false, tmuxPrefix: null };
+  assert.equal(jumpSequence('word-left', normal, prompt), '\x1bb');
+  assert.equal(jumpSequence('word-right', app, prompt), '\x1bf');
+  assert.equal(jumpSequence('line-start', normal, prompt), '\x01');
+  assert.equal(jumpSequence('line-end', app, prompt), '\x05');
+  assert.equal(jumpSequence('delete-word', normal, prompt), '\x1b\x7f');
+  assert.equal(jumpSequence('delete-line', normal, prompt), '\x15');
+});
+
+test('jumps never send the tmux prefix', () => {
+  const ctrlB = { editor: false, tmuxPrefix: '\x02' };
+  const ctrlA = { editor: false, tmuxPrefix: '\x01' };
+  assert.equal(jumpSequence('line-start', app, ctrlB), '\x01');
+  assert.equal(jumpSequence('line-start', app, ctrlA), '\x1bOH');
+  assert.equal(jumpSequence('line-end', app, ctrlA), '\x05', 'only the key that clashes changes');
+  assert.equal(jumpSequence('word-left', app, { editor: false, tmuxPrefix: '\x1bb' }), '\x1b[1;5D');
+  assert.equal(jumpSequence('delete-line', app, { editor: false, tmuxPrefix: '\x15' }), '', 'no other key does this');
+});
+
+test('jumps in a full-screen editor are cursor keys: ^A there changes a number', () => {
+  const vim = { editor: true, tmuxPrefix: null };
+  assert.equal(jumpSequence('line-start', app, vim), '\x1bOH');
+  assert.equal(jumpSequence('line-end', app, vim), '\x1bOF');
+  assert.equal(jumpSequence('word-left', app, vim), '\x1b[1;5D');
+  assert.equal(jumpSequence('word-right', app, vim), '\x1b[1;5C');
+  assert.equal(jumpSequence('delete-word', app, vim), '\x1b\x7f');
+  assert.equal(jumpSequence('delete-line', app, vim), '\x15');
 });
