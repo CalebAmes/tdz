@@ -227,6 +227,26 @@
     display: none;
   }
 }
+/* The desktop pane of a small window (the phone's bar has its own rules): STOP has to stay inside
+   it, so first what the agent said goes, of which a word would be left, then the rest of what is
+   only read. The list beside it shows all of it but the font's size. */
+@media (min-width: 900px) {
+  @container sview (max-width: 620px) {
+    .shead__said {
+      display: none;
+    }
+  }
+  @container sview (max-width: 520px) {
+    .shead__who,
+    .shead > .viewers,
+    .shead__font-size {
+      display: none;
+    }
+    .shead__light {
+      margin-left: var(--sp-2); /* where the character was */
+    }
+  }
+}
 /* inside the phone menu they all come back, and the size buttons are finger-sized */
 .menu .agent-tag {
   display: inline-flex;
