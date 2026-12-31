@@ -137,6 +137,14 @@
   }
   .strip__facts {
     display: flex;
+    min-width: 0;
+  }
+  /* a narrow window: the host's name is cut before the bar is wider than the window */
+  .strip__facts div:first-child,
+  .strip__facts div:first-child dd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .strip__fx {
     height: var(--strip-h);

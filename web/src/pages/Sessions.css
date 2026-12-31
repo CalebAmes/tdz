@@ -60,6 +60,22 @@
 .spage__head .btn {
   margin-left: auto;
 }
+/* the keys that switch sessions: shown while the pointer or the keyboard is in the list */
+.spage__keys {
+  flex: none;
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+  opacity: 0;
+}
+.spage__list:has(:focus-visible) .spage__keys {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .spage__list:hover .spage__keys {
+    opacity: 1;
+  }
+}
 
 .spage__nosignal {
   padding: var(--sp-4) var(--sp-3);

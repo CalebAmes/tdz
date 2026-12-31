@@ -7,6 +7,7 @@ const press = { key: 'b', metaKey: true, ctrlKey: false, altKey: false, shiftKey
 test('Cmd and the key alone is the shortcut', () => {
   assert.equal(isCommandKey(press, 'b'), true);
   assert.equal(isCommandKey({ ...press, key: 'B' }, 'b'), true, 'with Caps Lock on');
+  assert.equal(isCommandKey({ ...press, key: 'ArrowDown' }, 'arrowdown'), true);
   assert.equal(isCommandKey({ ...press, key: 'n' }, 'b'), false);
   assert.equal(isCommandKey({ ...press, shiftKey: true }, 'b'), false);
   assert.equal(isCommandKey({ ...press, altKey: true }, 'b'), false);

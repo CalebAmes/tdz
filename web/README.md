@@ -61,6 +61,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away), in localStorage | `src/lib/devicePrefs.ts` |
 | The main navigation: the desktop sidebar, wide or folded to a rail of icons, and the phone's tab bar (see "The sidebar") | `src/components/NavBar.tsx` |
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
+| Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
@@ -126,7 +127,25 @@ phone's tab bar has nothing to fold.
 - In the rail a page's label is its tooltip and still its name for a screen reader.
 - **Shortcuts are Cmd, never Ctrl**, which belongs to the terminal (Ctrl+B is tmux's prefix).
   `useCommandKey(key, run)` in `lib/shortcuts.ts` catches them at the window before the
-  terminal sees them, so they work while it has the focus and send nothing to it.
+  terminal sees them, so they work while it has the focus and send nothing to it. They run once
+  per press, however long the key is held.
+
+## Switching sessions from the keyboard
+
+On the Sessions page (desktop) Cmd+Down opens the next live session and Cmd+Up the previous one,
+in the order of the list and around its ends. Ended sessions and the rows under TMUX are skipped.
+The new terminal takes the focus and its row is scrolled into view. The keys show beside the
+list's heading while the pointer or the focus is in the list, on devices that have a Cmd key.
+
+- **The order stands while the presses follow each other.** The list sorts by who needs the
+  person, so it can change between two presses, and following it could go back and forth between
+  two sessions. `lib/sessionWalk.ts` keeps the order of the first press until ten seconds pass
+  without another one, or a session is opened some other way. Sessions that start meanwhile come
+  last.
+- **Where Cmd with an arrow already means something it is left alone** (`arrowsTaken()` in
+  `lib/shortcuts.ts`): in text fields, and while a dialog or a menu is open. xterm's own hidden
+  text field does not count as one.
+- `Sessions.tsx` listens, not the list, so it does not depend on the list being on screen.
 
 ## The Agents pages and the editor
 

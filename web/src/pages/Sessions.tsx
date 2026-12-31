@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, matchPath, useNavigate, useParams } from 'react-router-dom';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useNewSessionLink } from '../hooks/useNewSessionLink.ts';
 import { useLockedPage, useVisualViewportVars } from '../hooks/useVisualViewport.ts';
 import { sortSessions } from '../lib/sessionState.ts';
+import { stepSession } from '../lib/sessionWalk.ts';
+import type { Walk } from '../lib/sessionWalk.ts';
+import { arrowsTaken, hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
 import { useSessions } from '../stores/sessions.tsx';
 import { Button } from '../components/Button.tsx';
 import { EmptyState } from '../components/EmptyState.tsx';
@@ -80,6 +83,24 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
     if (firstId) navigate('/sessions/' + firstId, { replace: true });
   }, [id, dialogOpen, desktop, loaded, firstId, navigate]);
 
+  // Desktop: Cmd+Down and Cmd+Up open the next and the previous live session (SessionView gives
+  // the new terminal the focus). Once per press: every switch attaches a terminal.
+  const walk = useRef<Walk | null>(null);
+  function openNeighbor(step: 1 | -1) {
+    // from the address, not `id`: quick presses come before this page is drawn with the new one
+    const current = matchPath('/sessions/:id', window.location.pathname)?.params.id;
+    walk.current = stepSession(live.map((s) => s.id), current, step, walk.current, Date.now());
+    if (walk.current) navigate('/sessions/' + walk.current.at);
+  }
+  useCommandKey('arrowdown', desktop ? () => openNeighbor(1) : null, arrowsTaken);
+  useCommandKey('arrowup', desktop ? () => openNeighbor(-1) : null, arrowsTaken);
+
+  // the row of the session that was just opened may be outside the part of the list on screen
+  const rows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rows.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [id]);
+
   // The phone's back arrow really goes back when the page before this one is part of the app
   // (dashboard → ATTACH → back returns to the dashboard). The router numbers the entries it
   // creates in history.state.idx; 0 means this page was opened directly, so there is nothing
@@ -107,12 +128,17 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
           <Misprint text="Sessions" />
         </h1>
         <span className="page-head__jp jp">セッション</span>
+        {desktop && live.length > 1 && hasCommandKey() && (
+          <kbd className="spage__keys mono" title="Previous and next session">
+            ⌘↑ ⌘↓
+          </kbd>
+        )}
         <NewSessionButton short />
       </header>
       <LinkNotice />
       {/* one scrolling column (desktop): the live sessions, the machine's tmux sessions (absent without tmux, or without
           any), then the ended sessions — what can still be worked with comes before what is only kept */}
-      <div className="spage__rows">
+      <div className="spage__rows" ref={rows}>
         {sorted.length === 0 && <NoSessions />}
         {live.length > 0 && <SessionList sessions={live} selectedId={id} />}
         <TmuxSessions shape="rows" />
