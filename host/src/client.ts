@@ -4,4 +4,6 @@
 export { connectHost } from "./connection.ts";
 export type { HostConnection } from "./connection.ts";
 export { LaunchError, launchHost } from "./launch.ts";
+export { look } from "./look.ts";
+export type { Look } from "./look.ts";
 export { defaultSocketPath, isAlive, readFinalSnapshot, readState } from "./session-dir.ts";

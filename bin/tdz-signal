@@ -3,6 +3,7 @@
 //
 //   tdz-signal needs-input [message]     asking something / wants permission
 //   tdz-signal turn-done [message]       finished its turn, waiting for the next prompt
+//   tdz-signal limit [message]           stopped on a usage limit
 //   tdz-signal clear                     never mind
 //   tdz-signal session                   only says which conversation Claude is in (its SessionStart hook)
 //
@@ -10,7 +11,7 @@
 // TDZ_SIGNAL (the path of a small program that runs this file), so an agent or a script can call
 // it by hand:  "$TDZ_SIGNAL" needs-input "waiting for review". The CLIs' hooks call it too (TDZ
 // passes them at launch, see server/src/signals/inject.ts), and hand over their own payload:
-//   claude  a JSON object on stdin   { "hook_event_name": "Notification" | "Stop", "message": … }
+//   claude  a JSON object on stdin   { "hook_event_name": "Notification" | "Stop" | "StopFailure", "message": … }
 //   codex   a JSON object as the last argument   { "type": "agent-turn-complete", "last-assistant-message": … }
 // The payload supplies the message, and the kind when none is named on the command line. Claude's also says which conversation
 // it is in, whatever the kind: that is passed on, so that TDZ can open it again in another account. Hooks of sessions started
@@ -24,7 +25,7 @@
 import http from "node:http";
 import https from "node:https";
 
-const KINDS = ["needs-input", "turn-done", "clear", "session"];
+const KINDS = ["needs-input", "turn-done", "limit", "clear", "session"];
 /** The whole run — reading the payload and the request — ends within this. */
 const DEADLINE_MS = 2000;
 /** How long to wait for a payload on stdin that may never come (a pipe nobody writes to). */
@@ -34,7 +35,7 @@ const MESSAGE_MAX = 200;
 /** How many of the things Claude has running in the background are passed on. */
 const TASKS_MAX = 20;
 
-const USAGE = `usage: tdz-signal <needs-input|turn-done|clear> [message]
+const USAGE = `usage: tdz-signal <needs-input|turn-done|limit|clear> [message]
 Tells TDZ that this session's agent needs you (or is done, or that it no longer does).
 Reads TDZ_URL, TDZ_SESSION_ID and TDZ_SIGNAL_TOKEN from the environment of the TDZ session.`;
 
@@ -88,18 +89,22 @@ function shorten(text) {
 /**
  * What a CLI's own payload says. Claude Code's Notification hook fires both for "needs your
  * permission" and, after a minute without input, for "Claude is waiting for your input" — the
- * second is a turn that is done, not a question.
+ * second is a turn that is done, not a question. So are its words about waiting for a usage limit by
+ * itself, except that it "fired": then it goes on working. `sure`: that outranks the command line's kind.
  */
 function fromPayload(payload) {
-  if (!payload) return { kind: null, message: "", idle: false };
+  if (!payload) return { kind: null, message: "", sure: false };
   if (payload.hook_event_name === "Notification") {
     const message = shorten(payload.message);
     const idle = payload.notification_type === "idle_prompt" || /waiting for your input/i.test(message);
-    return { kind: idle ? "turn-done" : "needs-input", message: idle ? "" : message, idle };
+    if (payload.notification_type === "quota_auto_resume_fired") return { kind: "clear", message: "", sure: true };
+    if (/^quota_auto_resume_/.test(payload.notification_type)) return { kind: "turn-done", message, sure: true };
+    return { kind: idle ? "turn-done" : "needs-input", message: idle ? "" : message, sure: idle };
   }
-  if (payload.hook_event_name === "Stop") return { kind: "turn-done", message: "", idle: false };
-  if (payload.type === "agent-turn-complete") return { kind: "turn-done", message: shorten(payload["last-assistant-message"]), idle: false };
-  return { kind: null, message: "", idle: false };
+  if (payload.hook_event_name === "Stop") return { kind: "turn-done", message: "", sure: false };
+  if (payload.hook_event_name === "StopFailure") return { kind: payload.error === "rate_limit" ? "limit" : "turn-done", message: shorten(payload.last_assistant_message) || shorten(payload.error_details), sure: false };
+  if (payload.type === "agent-turn-complete") return { kind: "turn-done", message: shorten(payload["last-assistant-message"]), sure: false };
+  return { kind: null, message: "", sure: false };
 }
 
 /** What a hook of Claude Code says about the conversation it is in; undefined for any other payload. The server checks every word of it. */
@@ -150,8 +155,8 @@ async function main() {
   const payload = argvPayload ?? jsonObject(await readStdin());
   const said = fromPayload(payload);
 
-  // The kind named on the command line stands, except that an idle reminder is never a question.
-  const kind = said.idle && given !== "clear" && given !== "session" ? "turn-done" : (given ?? said.kind);
+  // The kind named on the command line stands, except that an idle reminder and the like are never a question.
+  const kind = said.sure && given !== "clear" && given !== "session" ? said.kind : (given ?? said.kind);
   if (!kind) return debug("nothing to signal: no kind given and none in the payload");
   const message = kind === "clear" || kind === "session" ? "" : shorten(args.join(" ")) || said.message;
 

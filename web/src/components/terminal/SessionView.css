@@ -309,6 +309,41 @@
     }
   }
 }
+/* when the session goes on: a button like the other tools, as quiet as its mark */
+.shead__clock {
+  text-transform: none;
+}
+.shead__clock .clockmark__short {
+  display: none;
+}
+/* in a narrow pane only the time, and what the row beside it shows as well goes */
+@container sview (max-width: 860px) {
+  .shead__clock .clockmark__full,
+  .shead:has(.shead__clock) :is(.shead__dims, .shead__path, .viewers, .agent-tag) {
+    display: none;
+  }
+  .shead__clock .clockmark__short {
+    display: inline;
+  }
+}
+@container sview (max-width: 720px) {
+  .shead:has(.shead__clock) .light__label {
+    position: absolute; /* (still read out) */
+    clip-path: inset(50%);
+  }
+  .shead:has(.shead__later) :is(.shead__font-size, .agent-tag) {
+    display: none;
+  }
+}
+@container sview (max-width: 520px) {
+  .shead__later,
+  .shead:has(.shead__clock) > .shead__font {
+    display: none;
+  }
+}
+.shead__clock--unsent {
+  border-color: var(--amber);
+}
 /* inside the phone menu they all come back, and the size buttons are finger-sized */
 .menu .agent-tag {
   display: inline-flex;
@@ -360,6 +395,14 @@
   }
   .shead .light__label {
     letter-spacing: calc(0.08em * var(--spread));
+  }
+  .shead__clock {
+    height: 36px;
+  }
+  /* beside the countdown the light's color and the character say the state alone: the name needs the room */
+  .shead:has(.shead__clock) .light__label {
+    position: absolute; /* (still read out) */
+    clip-path: inset(50%);
   }
   .shead .rename {
     height: var(--tap); /* a finger-sized target: tap the name to rename */

@@ -273,8 +273,8 @@ export async function startTestServer(options: ServerOptions & { dataDir?: strin
     async destroy() {
       await server.close();
       await killHosts(dataDir);
-      rmSync(dataDir, { recursive: true, force: true });
-      if (options.home === undefined) rmSync(home, { recursive: true, force: true });
+      rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      if (options.home === undefined) rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };
 }

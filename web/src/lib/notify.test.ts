@@ -36,6 +36,7 @@ function session(over: Partial<Session> = {}): Session {
     project: null,
     account: null,
     signIn: false,
+    clock: null,
     switching: null,
     ...over,
   };

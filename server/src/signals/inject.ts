@@ -8,7 +8,7 @@
 // Each CLI has its own small function below, with where the knowledge of its flags comes from. If a
 // CLI changes, that function is the one place to correct. Checked with the real Claude Code 2.1.355;
 // codex and opencode with the stand-ins only.
-import { chmodSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml } from "smol-toml";
@@ -66,6 +66,15 @@ export function writeSignalTool(dataDir: string, repoRoot: string, node: string 
 /** The hook settings file written into the session's data folder for claude. */
 export const CLAUDE_SETTINGS_FILE = "claude-settings.json";
 
+/** Was this session's claude started with the hook that says it stopped on a limit? Not when it is older than that hook, or has none of TDZ's. */
+export function saysLimits(sessionDir: string): boolean {
+  try {
+    return readFileSync(join(sessionDir, CLAUDE_SETTINGS_FILE), "utf8").includes('"StopFailure"');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The command's first word and what follows it. The word is a plain one, or what shellQuote makes
  * of a path (stand-in substitution does that): single-quoted pieces, with \' for a quote in between.
@@ -81,17 +90,19 @@ function splitFirstWord(command: string): { word: string; rest: string } | null 
  * person's own (Claude Code CLI reference, "--settings"); hooks from every settings source are all
  * run (hooks reference: "Notification" fires when Claude needs permission or has waited a minute
  * for input, "Stop" when it has finished responding, "UserPromptSubmit" when the person sends a
- * prompt, "SessionStart" when a conversation begins, is resumed or cleared; a "command" hook gets the
- * event as JSON on stdin). The third one is there so that a prompt typed somewhere TDZ does not see (a
- * plain "tmux attach") clears the attention too; the fourth so that TDZ knows the conversation's id.
+ * prompt, "SessionStart" when a conversation begins, is resumed or cleared, "StopFailure" instead of
+ * "Stop" when an API error ended the turn, with the kind of error as its matcher; a "command" hook gets
+ * the event as JSON on stdin). The third one is there so that a prompt typed somewhere TDZ does not see (a
+ * plain "tmux attach") clears the attention too; the fourth so that TDZ knows the conversation's id;
+ * "rate_limit" is a usage limit that is used up, or the service being busy (see "The clock" in shared/api.ts).
  * A file rather than inline JSON keeps the command line readable in the session's header.
  * Returns the arguments to insert, or null when the person's command already has --settings (theirs wins).
  */
 function claudeArgs(rest: string, sessionDir: string, signal: string): string | null {
   if (/(^|\s)--settings(\s|=|$)/.test(rest)) return null;
-  const hook = (kind: string) => [{ hooks: [{ type: "command", command: `${signal} ${kind}` }] }];
+  const hook = (kind: string, matcher?: string) => [{ ...(matcher === undefined ? {} : { matcher }), hooks: [{ type: "command", command: `${signal} ${kind}` }] }];
   const file = join(sessionDir, CLAUDE_SETTINGS_FILE);
-  writeFileSync(file, JSON.stringify({ hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), SessionStart: hook("session") } }, null, 2) + "\n", { mode: 0o600 });
+  writeFileSync(file, JSON.stringify({ hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), SessionStart: hook("session"), StopFailure: hook("limit", "rate_limit") } }, null, 2) + "\n", { mode: 0o600 });
   return `--settings ${shellQuote(file)}`;
 }
 

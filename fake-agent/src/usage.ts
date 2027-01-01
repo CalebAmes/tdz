@@ -7,6 +7,7 @@ import type { Flavor } from './engine.ts';
 import { createPace, parseSpeed } from './engine.ts';
 import { defaultHome } from './history.ts';
 import { configFolder, isSignedIn } from './login.ts';
+import { lastLimit } from './limit.ts';
 
 export const SCENES = ['normal', 'high', 'past', 'partial', 'none', 'api-key', 'signed-out', 'broken', 'hang'] as const;
 export type Scene = (typeof SCENES)[number];
@@ -72,8 +73,16 @@ function claudeLimits(scene: Scene): unknown {
       return [{ kind: 'session', is_active: true }, { kind: 'monthly_team', percent: 52.4, severity: 'odd' }, { percent: 'many', resets_at: 'soon', scope: { surface: 'review' } }, null];
     case 'none':
       return [];
-    default:
-      return [limit('session', 42 + extraPercent(), 2.2, { is_active: true }), limit('weekly_all', 23 + extraPercent(), 62), limit('weekly_scoped', 9, 62, model)];
+    default: {
+      // used up by a prompt with the word "limit"
+      const last = lastLimit();
+      const full = (kind: string) => last !== null && kind.startsWith(last.kind) && last.resetsAt > Date.now() && { percent: 100, severity: 'critical', resets_at: new Date(last.resetsAt).toISOString() };
+      return [
+        limit('session', last?.kind === 'session' ? 0 : 42 + extraPercent(), 2.2, { is_active: true, ...full('session') }),
+        limit('weekly_all', 23 + extraPercent(), 62, { ...full('weekly_all') }),
+        limit('weekly_scoped', 9, 62, model),
+      ];
+    }
   }
 }
 

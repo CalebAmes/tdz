@@ -28,6 +28,10 @@ export interface InputState {
   mode: number;
   /** A passing message for the hint line, such as "press Ctrl-C again to exit". */
   notice: string | null;
+  /** A turn is running. */
+  working: boolean;
+  /** Waiting for a usage limit to reset: when it does, in ms since 1970. */
+  waitingFor: number | null;
 }
 
 export interface SlashCommand {
@@ -116,6 +120,7 @@ export class InlineApp implements TurnView {
   private notice: string | null = null;
   private quitArmed: NodeJS.Timeout | null = null;
   private resizeTimer: NodeJS.Timeout | null = null;
+  private wait: { resetsAt: number; timer: NodeJS.Timeout } | null = null;
   private finish: (code: number) => void = () => {};
   private fail: (error: unknown) => void = () => {};
   private closed = false;
@@ -164,6 +169,7 @@ export class InlineApp implements TurnView {
     this.turn?.abort.abort();
     if (this.quitArmed) clearTimeout(this.quitArmed);
     if (this.resizeTimer) clearTimeout(this.resizeTimer);
+    this.endWait();
     const goodbye = this.conversation.session.turns.length > 0 ? this.skin.goodbye(this.conversation) : [];
     this.tty.write(goodbye.map((line) => line + '\r\n').join(''));
     restoreTerminal();
@@ -287,6 +293,8 @@ export class InlineApp implements TurnView {
       isEmpty: this.editor.isEmpty,
       mode: this.mode,
       notice: this.notice,
+      working: this.turn !== null,
+      waitingFor: this.wait?.resetsAt ?? null,
     };
     const input = this.skin.input(state, this.conversation, width);
     return { lines: [...top, ...input.lines], cursor: { row: top.length + input.cursor.row, col: input.cursor.col } };
@@ -363,6 +371,10 @@ export class InlineApp implements TurnView {
     switch (key.name) {
       case 'esc':
         this.turn?.abort.abort();
+        if (this.wait && this.editor.isEmpty) {
+          this.endWait();
+          this.say('Automatic continue cancelled');
+        }
         break;
       case 'enter': {
         if (this.turn || this.editor.text.trim() === '') break;
@@ -433,7 +445,36 @@ export class InlineApp implements TurnView {
     await command.run(this);
   }
 
+  /** What follows on a limit that is used up: a menu, or waiting for the reset and continuing by itself. */
+  private async afterLimit(): Promise<void> {
+    const { limit, after } = this.conversation.limited ?? {};
+    if (!limit || after === 'stop' || this.closed) return;
+    const choices = [
+      { label: 'Stop and wait for limit to reset', value: 'stop' },
+      { label: 'Upgrade your plan', value: 'upgrade' },
+      { label: 'Add funds to continue with extra usage', value: 'funds' },
+    ];
+    if (after === 'menu') {
+      const chosen = await this.choose(() => ['What do you want to do?', 'Enter to confirm · Esc to cancel', ''], choices);
+      if (chosen !== null && chosen !== 'stop') this.say('You just spent money (not really): ' + chosen);
+      return;
+    }
+    const timer = setTimeout(() => this.guard(() => {
+      this.endWait();
+      this.say('Usage limit reset · Continuing automatically');
+      return this.submit('Continue the task you were working on.');
+    }), Math.max(0, limit.resetsAt - Date.now()) + 1000);
+    this.wait = { resetsAt: limit.resetsAt, timer };
+    this.draw();
+  }
+
+  private endWait(): void {
+    if (this.wait) clearTimeout(this.wait.timer);
+    this.wait = null;
+  }
+
   private async submit(prompt: string): Promise<void> {
+    this.endWait();
     this.print((width) => [...this.skin.echo(prompt, width), '']);
     this.asked = prompt;
     const turn = this.startTurn();
@@ -444,6 +485,7 @@ export class InlineApp implements TurnView {
       this.asked = null;
       this.endTurn();
     }
+    await this.afterLimit();
   }
 
   // -------------------------------------------------------------- TurnView

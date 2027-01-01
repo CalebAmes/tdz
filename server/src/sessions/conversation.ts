@@ -36,7 +36,7 @@ export type StoredSwitch = {
   untouched?: boolean;
 };
 
-const HOOKS = ["SessionStart", "UserPromptSubmit", "Stop", "Notification"] as const;
+const HOOKS = ["SessionStart", "UserPromptSubmit", "Stop", "StopFailure", "Notification"] as const;
 const TASKS_MAX = 20;
 const TASK_LENGTH = 80;
 const PATH_MAX = 4096;

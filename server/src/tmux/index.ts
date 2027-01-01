@@ -11,6 +11,7 @@
 import { existsSync } from "node:fs";
 import type { PaneBox, TmuxPane, TmuxStatus } from "../../../shared/api.ts";
 import { STOP_STEP_MS } from "../../../host/src/protocol.ts";
+import type { Snapshot } from "../../../host/src/protocol.ts";
 import { run } from "../child.ts";
 import type { RunResult } from "../child.ts";
 import { terminalEnv } from "../sessions/command.ts";
@@ -18,8 +19,8 @@ import { DEFAULT_CHROME, chromeFromOptions, chromeOf } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
 import { captureArgs, clientFlags, respawnArgs, saveFinalScreen, textArgs } from "./launch.ts";
 import type { KnownTmux, TmuxClient } from "./launch.ts";
-import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, LAYOUT_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, parseClients, parseDetails, parseIds, parseLayout, parsePanes, parsePanesShown } from "./list.ts";
-import type { ListedSession, Pane, ShownPane } from "./list.ts";
+import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, LAYOUT_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, PANE_STATE_FORMAT, parseClients, parseDetails, parseIds, parseLayout, parsePaneState, parsePanes, parsePanesShown } from "./list.ts";
+import type { ListedSession, Pane, PaneState, ShownPane } from "./list.ts";
 import { locateTmux, optionFromConfig, prefixFromConfig } from "./locate.ts";
 import type { Located } from "./locate.ts";
 import { growTree, signalTree } from "./process-tree.ts";
@@ -57,6 +58,9 @@ export class TmuxFailure extends Error {
     this.name = "TmuxFailure";
   }
 }
+
+/** One particular pane: tmux's id for it and the process it was made with, which tells it from a later one with the same id. */
+export type PaneRef = { id: string; pid: number };
 
 export type TmuxService = ReturnType<typeof createTmux>;
 
@@ -213,6 +217,38 @@ export function createTmux(deps: TmuxDeps) {
     throw new TmuxFailure(reasonOf(result));
   }
 
+  // ---- typing into one pane -----------------------------------------------------------------------
+  /** The pane a session's command runs in: for one TDZ started the pane it was started with, else the one its client shows now. Null: cannot be told. */
+  async function paneRef(known: KnownTmux | null, clientPid: number | null): Promise<PaneRef | null> {
+    if (known) return (await panes(known.id))?.find((pane) => known.panes.includes(pane.pid)) ?? null;
+    const clients = clientPid === null ? null : await tmux(["list-clients", "-F", CLIENTS_FORMAT]);
+    const shown = clients?.code === 0 ? parseClients(clients.stdout).find((client) => client.pid === clientPid) : undefined;
+    const state = shown && (await paneState(shown.pane));
+    return shown && state ? { id: shown.pane, pid: state.pid } : null;
+  }
+
+  async function paneState(id: string): Promise<PaneState | null> {
+    const result = await tmux(["display-message", "-p", "-t", id, PANE_STATE_FORMAT]);
+    return result.code === 0 ? parsePaneState(result.stdout) : null;
+  }
+
+  /** What a pane shows now, with its colors; null when it is gone, or is not in a state in which keys reach its program and nobody else. */
+  async function paneScreen({ id, pid }: PaneRef): Promise<(Snapshot & { cursorRow: number; bracketedPaste: boolean }) | null> {
+    const state = await paneState(id);
+    if (state?.pid !== pid || !state.typable) return null;
+    const captured = await tmux(["capture-pane", "-p", "-e", "-t", id], PANE_TEXT_MAX_BYTES);
+    if (captured.code !== 0 || captured.truncated) return null;
+    return { cols: state.cols, rows: state.rows, data: captured.stdout.replace(/\n$/, "").replaceAll("\n", "\r\n"), cursorRow: state.cursorRow, bracketedPaste: state.bracketedPaste };
+  }
+
+  /** Pastes a line of text into a pane, the way the terminal would; null: presses Enter there. The buffer it goes through is TDZ's own, and gone after. */
+  async function typeIntoPane({ id }: PaneRef, text: string | null): Promise<void> {
+    // (tmux reads a ";" at the end of an argument as the end of the command)
+    const args = text === null ? ["send-keys", "-t", id, "Enter"] : ["set-buffer", "-b", "tdz-message", "--", text.replace(/;$/, "\\;"), ";", "paste-buffer", "-p", "-d", "-b", "tdz-message", "-t", id];
+    const result = await tmux(args);
+    if (result.code !== 0) throw new TmuxFailure(reasonOf(result));
+  }
+
   async function killById(id: string): Promise<void> {
     const result = await tmux(["kill-session", "-t", id]);
     list = null;
@@ -356,6 +392,9 @@ export function createTmux(deps: TmuxDeps) {
     paneOf,
     layoutOf,
     panesShown,
+    paneRef,
+    paneScreen,
+    typeIntoPane,
     holdPane,
     paneNow,
     respawnPane,

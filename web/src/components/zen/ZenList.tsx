@@ -10,11 +10,13 @@ import { useNewSessionLink } from '../../hooks/useNewSessionLink.ts';
 import { MOVE_KEYS, keepLink, useReorder } from '../../hooks/useReorder.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { useToggleZen } from '../../hooks/useZen.ts';
+import { clockLook, clockOf } from '../../lib/clock.ts';
 import { displayPath } from '../../lib/sessionState.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { plainWords } from '../../lib/words.ts';
 import { useMarkedAccount } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
+import { ClockMark } from '../clock/ClockMark.tsx';
 import { TmuxSessions } from '../tmux/TmuxSessions.tsx';
 import { UsageWidget } from '../usage/UsageWidget.tsx';
 import { ZenFold } from './ZenFold.tsx';
@@ -24,16 +26,18 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 function Row({ session: s, selected, held = false, movable = false }: { session: Session; selected: boolean; held?: boolean; /** it can be put in another place */ movable?: boolean }) {
   const { home } = useSessions();
-  const { display, look } = useSessionDisplay(s);
+  const { display, look, now } = useSessionDisplay(s);
   const account = useMarkedAccount(s.account);
   const state = plainWords(display.label);
-  const tip = [sessionName(s), [state, display.detail].filter(Boolean).join(' · '), [s.agent === 'custom' ? null : s.agent, account?.name].filter(Boolean).join(' · '), displayPath(sessionFolder(s), home)];
+  const clock = clockOf(s);
+  const tip = [sessionName(s), [state, display.detail].filter(Boolean).join(' · '), clock && clockLook(clock, now).words, [s.agent === 'custom' ? null : s.agent, account?.name].filter(Boolean).join(' · '), displayPath(sessionFolder(s), home)];
   return (
     <li data-session={s.id} className={held ? 'is-held' : undefined}>
-      <Link onDragStart={keepLink} to={'/sessions/' + s.id} className={'zrow zrow--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} aria-keyshortcuts={movable ? MOVE_KEYS : undefined} data-tip={tip.join('\n')}>
+      <Link onDragStart={keepLink} to={'/sessions/' + s.id} className={'zrow zrow--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} aria-keyshortcuts={movable ? MOVE_KEYS : undefined} data-tip={tip.filter(Boolean).join('\n')}>
         <span className="zrow__dot" />
         <span className="zrow__name">{sessionName(s)}</span>
         <span className="sr-only">{state}</span>
+        <ClockMark session={s} short className="zrow__clock" />
       </Link>
     </li>
   );

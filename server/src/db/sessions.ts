@@ -9,7 +9,7 @@ import type { Db } from "./database.ts";
  * A session as stored: the public fields — minus what only exists while the server runs (the viewer
  * count, the agent's "I need you") or is told from its command (signIn) — plus what the server needs to manage it and to start it again.
  */
-export type SessionRecord = Omit<Session, "viewers" | "attention" | "signIn" | "switching"> & {
+export type SessionRecord = Omit<Session, "viewers" | "attention" | "clock" | "signIn" | "switching"> & {
   /** The name TDZ made up for it at its start. `name` is this one as long as `named` is false; a shell that went elsewhere is shown by another (see madeNow in sessions/manager.ts). */
   madeName: string;
   /** From 2: shown behind a made-up name, because another live session had the same one (see giveNumber in sessions/manager.ts). */

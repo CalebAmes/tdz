@@ -24,6 +24,7 @@ export function defaultSettings(fakeAgents: boolean): Settings {
     hooks: { claude: true, codex: true, opencode: true },
     notify: { needsInput: true, turnDone: false, exited: false },
     usage: { claude: "auto", codex: "auto" },
+    autoContinue: false,
   };
 }
 
@@ -99,6 +100,7 @@ const KEYS: { [K in keyof Settings]: Key<Settings[K]> } = {
   notify: group("notify", ["needsInput", "turnDone", "exited"], ON_OFF),
   // (It was a switch. Off was chosen by hand; on was the default, and stored along when the other one was changed.)
   usage: group("usage", ["claude", "codex"], USAGE_CHOICE, (stored) => (stored === false ? "never" : stored === true ? "auto" : stored)),
+  autoContinue: flag("autoContinue"),
 };
 const NAMES = Object.keys(KEYS) as (keyof Settings)[];
 

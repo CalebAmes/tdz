@@ -436,7 +436,7 @@ export function createSwitching(context: SwitchingContext) {
       if (!note || record.tmux?.role === "attach") return;
       const before = record.conversation;
       const next = nextConversation(before, note, idle);
-      if (note.event === "Stop" || idle) entry.turnEndedAt = Date.now();
+      if (note.event === "Stop" || note.event === "StopFailure" || idle) entry.turnEndedAt = Date.now();
       if (note.tasks !== null) entry.background = note.tasks;
       // Said and heard in the new account: the switch is over.
       const over = note.event === "UserPromptSubmit" && record.switching?.phase === "opened";

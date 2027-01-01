@@ -6,6 +6,7 @@ import type { Conversation } from '../conversation.ts';
 import { formatCost, formatTokens } from '../conversation.ts';
 import type { Decision, ToolCall } from '../engine.ts';
 import type { InlineSkin, InputState } from '../inline.ts';
+import { resetText } from '../limit.ts';
 import { box } from '../render.ts';
 import type { Choice, SelectList } from '../select.ts';
 import { shortPath, stringWidth, style, truncate, wrapText } from '../term.ts';
@@ -79,12 +80,18 @@ export const claudeSkin: InlineSkin = {
 
   input(state: InputState, conversation: Conversation, width: number) {
     const typed = state.layout.lines.map((line, i) => (i === 0 ? '> ' : '  ') + line);
-    const left = state.notice ?? this.modes[state.mode] ?? '';
+    const mode = this.modes[state.mode] ?? '';
+    const tasks = conversation.background.length;
+    // (as the real one: what does not fit is cut off at the end, "esc to interrupt" before anything else)
+    const facts = [tasks > 0 && `${tasks} background task${tasks === 1 ? '' : 's'}`, state.working ? 'esc to interrupt' : tasks > 0 && '↓ to manage'].filter((fact) => fact !== false);
+    const left = state.notice ?? (facts.length === 0 ? mode : [mode.replace(/ \(.*/, ''), ...facts].join(' · '));
     const right = `${formatTokens(conversation.totals.outputTokens)} tokens`;
     const gap = width - 4 - stringWidth(left) - stringWidth(right);
     const hint = gap >= 2 ? left + ' '.repeat(gap) + right : left;
+    const reset = state.waitingFor;
+    const waiting = reset === null ? [] : [`Usage limit reached · limit resets ${resetText(reset)}`, `Continuing automatically at ${resetText(reset)} · esc to cancel`];
     return {
-      lines: [...box(typed, width, (s) => style.fg(GRAY, s)), '  ' + style.dim(truncate(hint, width - 2))],
+      lines: [...box(typed, width, (s) => style.fg(GRAY, s)), '  ' + style.dim(truncate(hint, width - 2)), ...waiting.map((line) => '  ' + truncate(line, width - 2))],
       cursor: { row: 1 + state.layout.row, col: 4 + state.layout.col },
     };
   },
@@ -92,7 +99,7 @@ export const claudeSkin: InlineSkin = {
   status(frame: number, seconds: number, turn: number): string {
     const glyph = SPINNER[frame % SPINNER.length] ?? '';
     const verb = VERBS[turn % VERBS.length] ?? '';
-    return orange(`${glyph} ${verb}…`) + style.dim(` (${seconds}s · esc to interrupt)`);
+    return orange(`${glyph} ${verb}…`) + style.dim(` (${seconds}s · ↓ ${formatTokens(seconds * 40)} tokens)`);
   },
 
   toolHead(call: ToolCall, width: number): string[] {

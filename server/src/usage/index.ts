@@ -66,6 +66,8 @@ export function createUsage(options: UsageOptions) {
   const cwd = join(options.dataDir, "usage");
   const states = new Map<string, State>();
   const wanted = new Set<string>();
+  /** Who waits for a reading, and how old it may be at most (see `since`). */
+  let waiting: { key: string; since: number; done: (reading: UsageReading | null) => void }[] = [];
   const listeners = new Set<() => void>();
   const aborter = new AbortController();
   let current: string | null = null;
@@ -130,9 +132,23 @@ export function createUsage(options: UsageOptions) {
       current = null;
       if (aborter.signal.aborted) return;
       if (options.accounts.rows().some(({ id }) => id === account.id)) settle(account, answer); // (else it was removed meanwhile)
+      answerWaiting();
       changed();
     }
     wanted.clear(); // what is left is no longer shown
+    answerWaiting();
+  }
+
+  /** Tells those who wait for an account that is neither being asked nor about to be: that was the answer. */
+  function answerWaiting() {
+    const over = waiting.filter(({ key }) => key !== current && !wanted.has(key));
+    waiting = waiting.filter((waiter) => !over.includes(waiter));
+    for (const { key, since, done } of over) done(readSince(key, since));
+  }
+  function readSince(key: string, since: number): UsageReading | null {
+    const { reading } = stateOf(key);
+    const at = reading ? Date.parse(reading.at) : NaN;
+    return at >= since && at <= now() ? reading : null; // (one from the future: the clock was changed)
   }
 
   async function ask(account: Shown): Promise<Answer> {
@@ -206,7 +222,7 @@ export function createUsage(options: UsageOptions) {
       timers.forEach(clearTimeout);
       timers = pages > 0 ? [setTimeout(routine, options.settleMs ?? SETTLE_MS), setInterval(tick, TICK_MS)] : [];
       timers.forEach((timer) => timer.unref());
-      if (pages === 0) wanted.clear();
+      if (pages === 0) for (const key of wanted) if (!waiting.some((waiter) => waiter.key === key)) wanted.delete(key);
     },
     /** The agent in a session of this account has finished a turn. */
     turnDone(id: string | null | undefined) {
@@ -216,12 +232,29 @@ export function createUsage(options: UsageOptions) {
     signInEnded(id: string | null) {
       want((account) => account.id === id);
     },
+    /**
+     * For a session that waits for its limit to reset: a reading of its account made at `since` or later, asked for now
+     * unless there is one. Works with no page connected. Null when there is none to be had, or the account is not shown.
+     */
+    since(id: string, since: number): Promise<UsageReading | null> {
+      const key = accounts().find((account) => account.id === id)?.key;
+      if (key === undefined || aborter.signal.aborted) return Promise.resolve(null);
+      const known = readSince(key, since);
+      if (known) return Promise.resolve(known);
+      return new Promise((done) => {
+        waiting.push({ key, since, done });
+        want((account) => account.key === key);
+        answerWaiting(); // (it is not asked while somebody signs in)
+      });
+    },
     /** Somebody is looking at the numbers; `refresh`: and wants new ones now. */
     ask(refresh: boolean) {
       want((account) => refresh || isDue(account, OPENED_MS));
     },
     close() {
       aborter.abort();
+      waiting.forEach(({ done }) => done(null));
+      waiting = [];
       unsubscribe.forEach((stop) => stop());
       timers.forEach(clearTimeout);
       timers = [];

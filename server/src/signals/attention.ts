@@ -29,8 +29,8 @@ import type { HostState } from "../sessions/host.ts";
 import type { EndReason } from "../sessions/manager.ts";
 import type { AttentionStore } from "./store.ts";
 
-/** "session" says nothing about attention: see noteClaude. */
-export const SIGNAL_KINDS = ["needs-input", "turn-done", "clear", "session"] as const;
+/** "limit": a turn that is over because a usage limit is used up; for the attention one like any other. "session" says nothing about attention: see noteClaude. */
+export const SIGNAL_KINDS = ["needs-input", "turn-done", "limit", "clear", "session"] as const;
 export type SignalKind = (typeof SIGNAL_KINDS)[number];
 type AttentionSignal = Exclude<SignalKind, "session">;
 
@@ -61,6 +61,8 @@ export type AttentionOptions = {
   log?: (message: string) => void;
 };
 
+/** Called with what a session's hooks say, as it is acted on. */
+export type SignalListener = (sessionId: string, kind: SignalKind, message: string) => void;
 /** Called when a session's attention newly begins (not when a known one is merely confirmed, or put back after a restart). */
 export type RaisedListener = (sessionId: string, kind: Attention["kind"]) => void;
 
@@ -76,6 +78,7 @@ export type AttentionService = {
   /** Bytes a browser terminal sent to the session. */
   input(sessionId: string, chunk: Uint8Array): void;
   onRaised(listener: RaisedListener): () => void;
+  onSignal(listener: SignalListener): () => void;
   close(): void;
 };
 
@@ -119,6 +122,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
   const now = options.now ?? (() => new Date());
   const watches = new Map<string, Watch>();
   const raisedListeners = new Set<RaisedListener>();
+  const signalListeners = new Set<SignalListener>();
   const flows = new Map<string, Flow>();
   /** What the store holds per session, to write only changes. */
   const stored = new Map<string, string>();
@@ -186,7 +190,12 @@ export function createAttention(options: AttentionOptions): AttentionService {
     return flow.count <= SIGNALS_PER_SECOND;
   }
 
-  function onHook(session: Session, kind: AttentionSignal, message: string) {
+  function onHook(session: Session, signal: AttentionSignal, message: string) {
+    apply(session, signal === "limit" ? "turn-done" : signal, message);
+    for (const listener of signalListeners) listener(session.id, signal, message);
+  }
+
+  function apply(session: Session, kind: Exclude<AttentionSignal, "limit">, message: string) {
     const watch = watchOf(session.id);
     const current = session.attention;
     if (kind === "clear") {
@@ -286,11 +295,17 @@ export function createAttention(options: AttentionOptions): AttentionService {
       return () => raisedListeners.delete(listener);
     },
 
+    onSignal(listener) {
+      signalListeners.add(listener);
+      return () => signalListeners.delete(listener);
+    },
+
     close() {
       for (const off of unsubscribe) off();
       for (const flow of flows.values()) clearTimeout(flow.timer);
       flows.clear();
       raisedListeners.clear();
+      signalListeners.clear();
     },
   };
 }

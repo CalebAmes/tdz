@@ -38,6 +38,7 @@ function session(over: Partial<Session> = {}): Session {
     tmux: null,
     account: null,
     signIn: false,
+    clock: null,
     switching: null,
     ...over,
   };

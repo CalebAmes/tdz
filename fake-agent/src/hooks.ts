@@ -3,8 +3,9 @@
 //
 //   claude --settings <file-or-json>   hooks.Notification run when a permission dialog comes up,
 //                                      hooks.Stop when a turn ends, hooks.UserPromptSubmit when a
-//                                      prompt is sent, hooks.SessionStart when a conversation begins,
-//                                      is resumed or cleared; each is a shell command that gets the event
+//                                      prompt is sent, hooks.StopFailure instead of Stop when a
+//                                      usage limit is used up, hooks.SessionStart when a conversation
+//                                      begins, is resumed or cleared; each is a shell command that gets the event
 //                                      as a JSON object on stdin.
 //   codex -c 'notify=["prog","arg"]'   the program is run when a turn ends, with the event as a
 //                                      JSON object in one more argument.
@@ -27,11 +28,13 @@ export interface Hooks {
   turnEnd: HookCommand[];
   /** Run when the user sends a prompt. */
   prompt: HookCommand[];
+  /** Run when a turn ends on an error. */
+  failure: HookCommand[];
   /** Run when a conversation begins, is resumed, cleared or copied. */
   start: HookCommand[];
 }
 
-export const NO_HOOKS: Hooks = { permission: [], turnEnd: [], prompt: [], start: [] };
+export const NO_HOOKS: Hooks = { permission: [], turnEnd: [], prompt: [], failure: [], start: [] };
 
 const HOOK_TIMEOUT_MS = 10_000;
 
@@ -62,7 +65,7 @@ export function claudeHooks(setting: string): Hooks {
     throw new Error('--settings is not valid JSON');
   }
   const hooks = isObject(settings) && isObject(settings.hooks) ? settings.hooks : {};
-  return { permission: commandsOf(hooks.Notification), turnEnd: commandsOf(hooks.Stop), prompt: commandsOf(hooks.UserPromptSubmit), start: commandsOf(hooks.SessionStart) };
+  return { permission: commandsOf(hooks.Notification), turnEnd: commandsOf(hooks.Stop), prompt: commandsOf(hooks.UserPromptSubmit), failure: commandsOf(hooks.StopFailure), start: commandsOf(hooks.SessionStart) };
 }
 
 /**
@@ -160,6 +163,11 @@ export class HookRunner {
   permissionAsked(call: ToolCall): void {
     const message = `Claude needs your permission to use ${TOOL_NAMES[call.tool]}`;
     this.run(this.hooks.permission, this.claudeEvent('Notification', { message, notification_type: 'permission_prompt' }));
+  }
+
+  /** A turn ended because a usage limit is used up. */
+  limitHit(message: string): void {
+    this.run(this.hooks.failure, this.claudeEvent('StopFailure', { error: 'rate_limit', last_assistant_message: message }));
   }
 
   /** A turn ended by itself; `lastMessage` is the last thing the agent said in it. */

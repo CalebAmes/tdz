@@ -1,7 +1,8 @@
 import { Router } from "express";
+import type { Clock } from "../clock/index.ts";
 import type { SessionManager } from "../sessions/manager.ts";
 
-export function sessionsRouter(manager: SessionManager): Router {
+export function sessionsRouter(manager: SessionManager, clock: Clock): Router {
   const router = Router();
   router.get("/", (_req, res) => {
     res.json(manager.list());
@@ -28,6 +29,12 @@ export function sessionsRouter(manager: SessionManager): Router {
     // 201: a new session like the old one. 200: the same session again — its tmux session was still there.
     const { session, created } = await manager.restart(req.params.id);
     res.status(created ? 201 : 200).json(session);
+  });
+  router.put("/:id/clock", async (req, res) => {
+    res.json(await clock.set(req.params.id, req.body));
+  });
+  router.delete("/:id/clock", (req, res) => {
+    res.json(clock.cancel(req.params.id));
   });
   router.get("/:id/switch", (req, res) => {
     res.json(manager.switchCheck(req.params.id));

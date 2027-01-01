@@ -12,6 +12,7 @@ import type { SessionManager } from "../sessions/manager.ts";
 import type { TmuxService } from "../tmux/index.ts";
 import type { Kb } from "../kb/index.ts";
 import type { Push } from "../push/index.ts";
+import type { Clock } from "../clock/index.ts";
 import type { AttentionService } from "../signals/attention.ts";
 import type { UsageService } from "../usage/index.ts";
 import { accountsRouter } from "./accounts.ts";
@@ -36,6 +37,7 @@ export type Services = {
   context: Context;
   kb: Kb;
   attention: AttentionService;
+  clock: Clock;
   push: Push;
   git: GitService;
   tmux: TmuxService;
@@ -50,7 +52,7 @@ export type Services = {
 export function apiRouter(services: Services): Router {
   const router = Router();
   const { context } = services;
-  router.use("/sessions", sessionsRouter(services.manager));
+  router.use("/sessions", sessionsRouter(services.manager, services.clock));
   router.use("/profiles", profilesRouter(services.profiles, services.manager));
   router.use("/locations", locationsRouter(services.locations));
   router.use("/fs", fsRouter());

@@ -35,8 +35,8 @@ const settingsWith = (hooks: Record<string, string>) =>
 test('claude: --settings is taken as a file or as JSON, and its command hooks are found', (t) => {
   const dir = tempDir('hooks');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const json = settingsWith({ Notification: 'notify-me', Stop: 'stop-me', UserPromptSubmit: 'prompt-me', SessionStart: 'start-me' });
-  const expected = { permission: [{ shell: 'notify-me' }], turnEnd: [{ shell: 'stop-me' }], prompt: [{ shell: 'prompt-me' }], start: [{ shell: 'start-me' }] };
+  const json = settingsWith({ Notification: 'notify-me', Stop: 'stop-me', UserPromptSubmit: 'prompt-me', StopFailure: 'fail-me', SessionStart: 'start-me' });
+  const expected = { permission: [{ shell: 'notify-me' }], turnEnd: [{ shell: 'stop-me' }], prompt: [{ shell: 'prompt-me' }], failure: [{ shell: 'fail-me' }], start: [{ shell: 'start-me' }] };
   assert.deepEqual(claudeHooks(json), expected);
   writeFileSync(join(dir, 'settings.json'), json);
   assert.deepEqual(claudeHooks(join(dir, 'settings.json')), expected);

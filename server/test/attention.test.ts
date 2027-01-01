@@ -20,7 +20,7 @@ function session(id: string, more: Partial<Session> = {}): Session {
   return {
     id, name: `claude · ${id}`, named: false, title: null, folder: null, agent: "claude", command: "claude", profileId: null, cwd: "/tmp", status: "running", exitCode: null, signal: null,
     createdAt: "2026-01-01T00:00:00.000Z", exitedAt: null, place: 1, lastOutputAt: null, lastLine: "", cols: 80, rows: 24, viewers: 0, fake: true,
-    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, switching: null, ...more,
+    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, clock: null, switching: null, ...more,
   };
 }
 
@@ -466,7 +466,7 @@ function notifying(t: TestContext, notify: Partial<Settings["notify"]> = {}, min
   const notifier = createNotifier({
     attention: base.attention,
     manager: base.manager,
-    settings: { get: () => ({ theme: "original", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify, usage: { claude: "auto", codex: "auto" } }) },
+    settings: { get: () => ({ theme: "original", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify, usage: { claude: "auto", codex: "auto" }, autoContinue: false }) },
     push: { send: (payload, options) => void sent.push({ payload, urgency: options.urgency, topic: options.topic }) },
     settleMs: SETTLE_MS,
     minGapMs,

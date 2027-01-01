@@ -2,11 +2,13 @@
 // Shared by the interactive flavours and the one-shot mode.
 
 import { spawn } from 'node:child_process';
-import type { Flavor, Pace, TurnResult, TurnView, Usage } from './engine.ts';
+import type { Flavor, Pace, Step, TurnResult, TurnView, Usage } from './engine.ts';
 import { hasWord, planTurn, runTurn } from './engine.ts';
 import type { History, Session } from './history.ts';
 import { sessionTitle } from './history.ts';
 import type { Hooks } from './hooks.ts';
+import type { AfterLimit, Limit } from './limit.ts';
+import { limitFor, limitMessage } from './limit.ts';
 import { HookRunner, NO_HOOKS } from './hooks.ts';
 import { blocksToMarkdown } from './render.ts';
 import type { Rng } from './ipsum.ts';
@@ -41,9 +43,12 @@ export class Conversation {
   private readonly canAsk: boolean;
   private autoApprove: boolean;
   private readonly hooks: HookRunner;
+  /** The limit the last prompt ran into, and what happens next. */
+  limited: { limit: Limit; after: AfterLimit } | null = null;
   /** The prompt being answered. */
   private asking: string | null = null;
-  private readonly background: string[] = [];
+  /** What runs in the background: one command line each. */
+  readonly background: string[] = [];
   /** It was told to take its time when it is asked to end. */
   slowToEnd = false;
 
@@ -103,7 +108,10 @@ export class Conversation {
 
   /** Run one prompt through the view and record the result in the session file. */
   async ask(prompt: string, view: TurnView, signal: AbortSignal): Promise<TurnResult> {
-    const plan = planTurn(prompt, this.rng, { askPermission: this.canAsk && !this.autoApprove });
+    this.limited = this.flavor === 'claude' ? limitFor(prompt) : null;
+    const plan: Step[] = this.limited
+      ? [{ kind: 'think', ms: 700 }, { kind: 'limit', message: limitMessage(this.limited.limit) }]
+      : planTurn(prompt, this.rng, { askPermission: this.canAsk && !this.autoApprove });
     this.hooks.promptSubmitted(prompt);
     this.asking = prompt;
     this.prepare(prompt);
@@ -116,7 +124,9 @@ export class Conversation {
     this.totals.outputTokens += result.usage.outputTokens;
     this.totals.seconds += result.usage.seconds;
     // As with the real tools: an interrupted turn is not a finished one.
-    if (result.outcome !== 'interrupted') {
+    if (result.outcome === 'limited' && this.limited) {
+      this.hooks.limitHit(limitMessage(this.limited.limit));
+    } else if (result.outcome !== 'interrupted') {
       const said = result.shown.findLast((step) => step.kind === 'text');
       this.hooks.turnEnded(prompt, said ? blocksToMarkdown(said.blocks) : '');
     }

@@ -67,6 +67,15 @@ export function parseClients(text: string): Client[] {
   });
 }
 
+/** What matters for typing into a pane: its process, whether it is dead, in a mode of tmux's own (scrolled back) or typing along with others; then its screen. */
+export const PANE_STATE_FORMAT = "#{pane_pid} #{pane_dead}|#{pane_in_mode}|#{pane_synchronized} #{bracket_paste_flag} #{cursor_y} #{pane_width} #{pane_height}";
+export type PaneState = { pid: number; typable: boolean; bracketedPaste: boolean; cursorRow: number; cols: number; rows: number };
+
+export function parsePaneState(text: string): PaneState | null {
+  const match = /^(\d{1,9}) (\d*\|\d*\|\d*) ([01]?) (\d{1,5}) (\d{1,5}) (\d{1,5})\r?\n?$/.exec(text);
+  return match && { pid: Number(match[1]), typable: /^0?\|0?\|0?$/.test(match[2]!), bracketedPaste: match[3] === "1", cursorRow: Number(match[4]), cols: Number(match[5]), rows: Number(match[6]) };
+}
+
 /**
  * Where on a client's screen the panes of its window are, from list-clients -F LAYOUT_FORMAT: tmux's own
  * description of the window ("0d24,78x36,0,0{39x36,0,0,0,38x36,40,0,1}"), the rows its status line takes, and

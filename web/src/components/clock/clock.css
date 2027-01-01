@@ -1,0 +1,45 @@
+/* ---- when a session goes on (ClockMark.tsx): on a line that is there anyway, so it never changes a row's height ---- */
+.clockmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  white-space: nowrap;
+}
+.clockmark--limit,
+.clockmark--claude {
+  color: var(--text-dim);
+}
+.clockmark--unsent {
+  color: var(--amber);
+}
+.clockicon {
+  flex: none;
+}
+
+/* ---- "Send later" (ClockDialog.tsx) ---- */
+.clockdlg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.clockdlg__now {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.clockdlg__now--unsent {
+  color: var(--amber);
+}
+.clockdlg__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.clockdlg__error {
+  color: var(--red);
+  font-size: var(--fs-small);
+}

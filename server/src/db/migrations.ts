@@ -251,4 +251,13 @@ export const MIGRATIONS: readonly Migration[] = [
   (db, fresh) => {
     if (!fresh) db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', ?)").run(JSON.stringify("original"));
   },
+  // 14: messages that go to a session later, and which reset they are about ("The clock" in shared/api.ts).
+  (db) => {
+    db.exec(`
+      CREATE TABLE session_clocks (
+        session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+        kept TEXT NOT NULL         -- Kept in clock/store.ts, as JSON
+      );
+    `);
+  },
 ];

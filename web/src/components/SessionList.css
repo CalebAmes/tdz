@@ -150,6 +150,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* before the folder, which is cut for it */
+.slist__clock {
+  margin-right: var(--sp-2);
+  vertical-align: bottom;
+}
 /* under a title: which agent it is and where, before the folder and a little stronger than it */
 .slist__byline {
   margin-right: var(--sp-2);

@@ -105,6 +105,15 @@ test("claude's one-minute idle reminder is a finished turn, not a question", asy
   assert.deepEqual(tdz.received.map((r) => [(r.body as { kind: string }).kind, (r.body as { message: string }).message]), [["turn-done", ""], ["turn-done", ""]]);
 });
 
+test("claude stopped on a limit, and what it says about waiting for the reset by itself", async (t) => {
+  const tdz = await listener(t);
+  const said = "You've hit your session limit · resets 3:45pm";
+  quiet(await run(["limit"], session(tdz.url), JSON.stringify({ hook_event_name: "StopFailure", error: "rate_limit", last_assistant_message: said })));
+  quiet(await run([], session(tdz.url), JSON.stringify({ hook_event_name: "StopFailure", error: "server_error", error_details: "overloaded" })));
+  for (const type of ["fired", "stale", "disabled"]) quiet(await run(["needs-input"], session(tdz.url), JSON.stringify({ hook_event_name: "Notification", message: type, notification_type: `quota_auto_resume_${type}` })));
+  assert.deepEqual(tdz.received.map((r) => [(r.body as { kind: string }).kind, (r.body as { message: string }).message]), [["limit", said], ["turn-done", "overloaded"], ["clear", ""], ["turn-done", "stale"], ["turn-done", "disabled"]]);
+});
+
 test("codex's notify payload as the last argument: turn-done with the last message, shortened", async (t) => {
   const tdz = await listener(t);
   const payload = JSON.stringify({ type: "agent-turn-complete", "thread-id": "t", "input-messages": ["hi"], "last-assistant-message": "All done.\n\n" + "x".repeat(400) });

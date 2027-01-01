@@ -30,6 +30,7 @@ export type Step =
   | { kind: 'text'; blocks: Block[] }
   | { kind: 'tool'; call: ToolCall }
   | { kind: 'spam'; lines: number }
+  | { kind: 'limit'; message: string }
   | { kind: 'crash' }
   | { kind: 'exit'; code: number };
 
@@ -37,7 +38,8 @@ export type Step =
 export type ShownStep = Extract<Step, { kind: 'text' | 'tool' }>;
 
 export type Decision = 'yes' | 'always' | 'no';
-export type Outcome = 'done' | 'interrupted' | 'denied';
+/** 'limited': a usage limit is used up (see limit.ts). */
+export type Outcome = 'done' | 'interrupted' | 'denied' | 'limited';
 
 export interface Usage {
   inputTokens: number;
@@ -53,6 +55,7 @@ export const TEST_HOOKS: readonly (readonly [string, string])[] = [
   ['wide', 'lines wider than the terminal, and a table'],
   ['unicode', 'CJK, emoji, box drawing and combining characters'],
   ['write', 'really append to fake-agent-notes.md in the working directory'],
+  ['limit', 'claude: use up the session limit ("limit 20s"; with "menu", "wait", "weekly" or "again", see the README)'],
   ['crash', 'fail with an error, exit code 1'],
   ['exit N', 'answer, then exit with code N'],
   ['background', 'claude: leave a real "sleep" running, and say so when the turn ends'],
@@ -268,6 +271,10 @@ export async function runTurn(
             await ctx.pace.sleep(0, ctx.signal);
           }
           break;
+        case 'limit':
+          outcome = 'limited';
+          await say({ kind: 'text', blocks: [{ kind: 'para', text: step.message }] });
+          break steps;
         case 'crash':
           throw new SimulatedCrash();
         case 'exit':

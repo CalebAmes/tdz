@@ -122,6 +122,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* the one that is chosen, of a few buttons in a dialog */
+  .btn.is-pressed {
+    border-color: var(--text-dim);
+    background: rgb(var(--text-rgb) / 0.12);
+    color: var(--text-bright);
+  }
+  .zrow__clock {
+    margin-left: auto;
+    padding-left: 8px;
+    color: var(--text-faint);
+  }
+  .zrow__clock .clockicon {
+    display: none;
+  }
+  .zrow__clock.clockmark--unsent {
+    color: var(--amber);
+  }
   .zrow--busy {
     --c: var(--jade);
   }
@@ -430,7 +447,7 @@
       border-right: 1px solid var(--line-bright);
       overflow: visible;
     }
-    .zlist:not(:hover, :has(:focus-visible), :has([aria-expanded='true'])) :is(.zrow__name, .zfold, .usage, .zmark__word, .zlist__lost) {
+    .zlist:not(:hover, :has(:focus-visible), :has([aria-expanded='true'])) :is(.zrow__name, .zrow__clock, .zfold, .usage, .zmark__word, .zlist__lost) {
       visibility: hidden;
     }
     .toasts {

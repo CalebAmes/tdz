@@ -6,6 +6,11 @@ import { homedir } from "node:os";
 import { createAccounts } from "./accounts/index.ts";
 import { createApp } from "./app.ts";
 import type { Config } from "./config.ts";
+import { createClock } from "./clock/index.ts";
+import type { ClockDeps } from "./clock/index.ts";
+import { createMessenger } from "./clock/messenger.ts";
+import { createLimitWatch } from "./clock/notice.ts";
+import { createClockStore } from "./clock/store.ts";
 import { createContext } from "./context/index.ts";
 import { DATABASE_FILE, makePrivate } from "./data-dir.ts";
 import { createTrash } from "./disk.ts";
@@ -26,7 +31,7 @@ import type { HostApi } from "./sessions/host.ts";
 import { hostProcesses } from "./sessions/host-process.ts";
 import { createSessionManager } from "./sessions/manager.ts";
 import type { SessionManager } from "./sessions/manager.ts";
-import { createHookLaunch, writeSignalTool } from "./signals/inject.ts";
+import { createHookLaunch, saysLimits, writeSignalTool } from "./signals/inject.ts";
 import { createTmux } from "./tmux/index.ts";
 import { dataFolderProblem } from "./tmux/launch.ts";
 import { createUsageStore } from "./db/usage.ts";
@@ -61,7 +66,9 @@ export type ServerOptions = {
   /** When push messages about "the agent needs you" go out; tests shorten the waits. */
   signals?: { settleMs?: number; minGapMs?: number };
   /** How the CLIs are asked for their usage, and how soon after a page connects; tests ask nobody. */
-  usage?: Pick<UsageOptions, "read" | "settleMs">;
+  usage?: Pick<UsageOptions, "read" | "settleMs" | "now">;
+  /** What time it is for the messages that go out later; tests set it. */
+  clock?: Pick<ClockDeps, "now" | "tickMs"> & { stoppedMs?: number };
 };
 
 export type RunningServer = {
@@ -157,13 +164,18 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     if (signIn) usage.signInEnded(account);
   });
 
-  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
+  const messenger = createMessenger({ sessions: manager, attention, tmux, now: options.clock?.now });
+  const limits = createLimitWatch({ settings, sessions: manager, attention, usage, messenger, saysLimits: (id) => saysLimits(join(sessionsDir, id)), log, now: options.clock?.now, stoppedMs: options.clock?.stoppedMs });
+  const clock = createClock({ store: createClockStore(db), settings, sessions: manager, attention, usage, limits, messenger, log, ...options.clock });
+
+  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, clock, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
   const events = createEventsHub(manager, usage, accounts, settings);
   const terms = createTermHub(manager, {
     log,
     onInput(id, chunk) {
       manager.noteInput(id);
+      clock.input(id, chunk);
       attention.input(id, chunk);
     },
     ...options.term,
@@ -180,6 +192,9 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     });
   } catch (err) {
     notifier.close();
+    clock.close();
+    limits.close();
+    messenger.close();
     attention.close();
     manager.close();
     tmux.close();
@@ -202,6 +217,9 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
       terms.close();
       detachWebSockets();
       notifier.close();
+      clock.close();
+      limits.close();
+      messenger.close();
       attention.close();
       manager.close();
       tmux.close();
