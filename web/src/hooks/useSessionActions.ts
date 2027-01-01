@@ -3,7 +3,7 @@
 // person when it did not, so callers only decide what happens next on success.
 import { useMemo } from 'react';
 import type { Session } from '../../../shared/api.ts';
-import { deleteSession, errorText, killSession, renameSession, restartSession, stopSession } from '../api.ts';
+import { deleteSession, dismissSwitch, errorText, killSession, renameSession, restartSession, stopSession, switchBack, switchSession } from '../api.ts';
 import { useToast } from '../components/Toaster.tsx';
 import { useSessions } from '../stores/sessions.tsx';
 
@@ -15,6 +15,11 @@ export type SessionActions = {
   restart: (id: string) => Promise<Session | null>;
   remove: (id: string) => Promise<boolean>;
   rename: (id: string, name: string) => Promise<boolean>;
+  /** Moves it to another account: when its turn has ended, or now. Accepted is not done: session.switching tells the rest. */
+  switchTo: (id: string, account: string, when: 'turn-end' | 'now') => Promise<boolean>;
+  /** Stops waiting for the turn's end, or puts away what a switch had to say. */
+  dismissSwitch: (id: string) => Promise<boolean>;
+  switchBack: (id: string) => Promise<boolean>;
 };
 
 export function useSessionActions(): SessionActions {
@@ -58,6 +63,21 @@ export function useSessionActions(): SessionActions {
       },
       async rename(id, name) {
         const session = await attempt('Rename', () => renameSession(id, name));
+        if (session) upsert(session);
+        return session !== null;
+      },
+      async switchTo(id, account, when) {
+        const session = await attempt('Switching', () => switchSession(id, account, when));
+        if (session) upsert(session);
+        return session !== null;
+      },
+      async dismissSwitch(id) {
+        const session = await attempt('That', () => dismissSwitch(id));
+        if (session) upsert(session);
+        return session !== null;
+      },
+      async switchBack(id) {
+        const session = await attempt('Reopening', () => switchBack(id));
         if (session) upsert(session);
         return session !== null;
       },

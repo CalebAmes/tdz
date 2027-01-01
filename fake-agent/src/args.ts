@@ -128,9 +128,10 @@ const SPECS: Record<Flavor, FlagSpec> = {
       '-h': 'help', '--help': 'help', '-v': 'version', '--version': 'version', '--model': 'model',
       '-p': 'print', '--print': 'print', '-c': 'continue', '--continue': 'continue',
       '-r': 'resume', '--resume': 'resume', '--dangerously-skip-permissions': 'auto', '--settings': 'settings', '--add-dir': 'addDir',
+      '-n': 'name', '--name': 'name', '--permission-mode': 'mode', '--append-system-prompt': 'append',
       '--output-format': 'format', '--verbose': 'verbose', '--no-session-persistence': 'unsaved', '--safe-mode': 'safe',
     },
-    kinds: { ...COMMON_KINDS, print: 'bool', continue: 'bool', resume: 'optional', auto: 'bool', settings: 'value', addDir: 'list', format: 'value', verbose: 'bool', unsaved: 'bool', safe: 'bool' },
+    kinds: { ...COMMON_KINDS, print: 'bool', continue: 'bool', resume: 'optional', auto: 'bool', settings: 'value', addDir: 'list', format: 'value', verbose: 'bool', unsaved: 'bool', safe: 'bool', name: 'value', mode: 'value', append: 'value' },
   },
   codex: {
     names: {
@@ -237,7 +238,7 @@ const USAGE: Record<Flavor, string[]> = {
     '  -r, --resume [sessionId]         resume a conversation; without an id, pick from a list',
     '  --model <model>                  model name to show',
     '  --dangerously-skip-permissions   never ask for permission',
-    '  --settings <file-or-json>        extra settings; its Notification, Stop and UserPromptSubmit hooks are run',
+    '  --settings <file-or-json>        extra settings; its Notification, Stop, UserPromptSubmit and SessionStart hooks are run',
     '  --add-dir <dir>                  another folder to work in (may be repeated); shown in the welcome box',
     '  -v, --version                    print the version',
     '  -h, --help                       print this help',
@@ -286,6 +287,7 @@ export function helpText(flavor: Flavor): string {
     '',
     'Environment: FAKE_AGENT_SPEED (2 = twice as fast, 0 or "instant" = no delays),',
     '  FAKE_AGENT_SEED (same seed, same answers), FAKE_AGENT_HOME (where sessions are saved),',
+    '  FAKE_AGENT_PROJECTS=1 (claude: save them in the config folder instead, as the real one does),',
     '  FAKE_AGENT_USAGE (which made-up limits; see the README), NO_COLOR (no colors).',
   ].join('\n');
 }

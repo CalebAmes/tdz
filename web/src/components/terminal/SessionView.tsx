@@ -11,6 +11,7 @@ import { deriveDisplay, describeEnding, detachedReason, endedInTmuxWithoutCode, 
 import { useSession, useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
 import { SignInGuide, SignInResult } from '../accounts/SignInGuide.tsx';
+import { ReopenButton, SwitchNotice, useSwitchVeil } from '../accounts/SwitchAccount.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { characterOf } from '../characters.ts';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
@@ -167,6 +168,9 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const ended = !deleted && (state?.exit != null || (session !== undefined && session.status !== 'running' && session.status !== 'starting'));
   const exit = ended ? exitLine(session, state?.exit ?? null) : null;
 
+  /** The account it is being opened again in, right now. */
+  const switchingTo = useSwitchVeil(session);
+  const notSwitched = session?.switching?.phase === 'failed';
   const detached = session !== undefined && isTmuxDetached(session);
   const inTmux = session?.tmux != null;
   const tmuxPrefix = useTmuxPrefix(inTmux && !ended);
@@ -262,7 +266,9 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
       )}
 
       {session?.signIn && !ended && !deleted && <SignInGuide session={session} />}
+      {session && !ended && !deleted && <SwitchNotice session={session} />}
       <TerminalPane
+        switchingTo={switchingTo}
         boxRef={boxRef}
         state={state}
         deleted={deleted}
@@ -283,9 +289,16 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
       {exit && !session?.signIn && (
         <div className={'sview__exit' + (exit.look.tone === 'done' || exit.look.tone === 'detached' ? ' sview__exit--calm' : '')} role="status">
           <Sprite character={session && characterOf(session.agent)} state={exit.look.sprite} scale={1} paused />
-          <span className="sview__exit-text">{exit.text}</span>
-          <span className="sview__exit-note">{detached ? (session && detachedReason(session.lastLine)) || 'what it showed last · read only' : 'final screen · read only'}</span>
-          {detached ? (
+          <span className="sview__exit-text">{notSwitched ? 'NOT SWITCHED' : exit.text}</span>
+          <span className="sview__exit-note">{notSwitched ? session.switching?.reason + ' The conversation is kept.' : detached ? (session && detachedReason(session.lastLine)) || 'what it showed last · read only' : 'final screen · read only'}</span>
+          {notSwitched ? (
+            <span className="sview__exit-actions">
+              <Button size="sm" variant="danger" onClick={() => setConfirmingDelete(true)}>
+                Delete
+              </Button>
+              <ReopenButton session={session} />
+            </span>
+          ) : detached ? (
             // nothing ended: first what brings it back; forgetting it comes after, and says what it does not do
             <span className="sview__exit-actions">
               <Button size="sm" variant="primary" onClick={() => void restart()} disabled={!session} busy={restarting}>
@@ -315,7 +328,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
           handle={handle}
           showKeys={dock.keys}
           showCompose={dock.compose}
-          blocked={blockedReason(state, ended)}
+          blocked={switchingTo !== null ? '' : blockedReason(state, ended)}
           ended={ended}
           typing={typing}
           enterSends={!touchFirst}

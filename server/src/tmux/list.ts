@@ -45,13 +45,14 @@ export function parseDetails(id: string, text: string): ListedSession | null {
 }
 
 /** A session's panes from list-panes -F PANES_FORMAT: the process tmux started in each, and whether it is the one the session shows. */
-export const PANES_FORMAT = "#{pane_pid} #{pane_id} #{window_active}#{pane_active}";
-export type Pane = { pid: number; id: string; showing: boolean };
+export const PANES_FORMAT = "#{pane_pid} #{pane_id} #{window_active}#{pane_active}#{pane_dead}";
+/** `dead`: what ran in it has ended and the pane was told to stay (see holdPane in index.ts). */
+export type Pane = { pid: number; id: string; showing: boolean; dead: boolean };
 
 export function parsePanes(text: string): Pane[] {
   return text.split("\n").flatMap((line) => {
-    const match = /^(\d{1,9}) (%\d{1,9}) ([01])([01])\r?$/.exec(line);
-    return match && Number(match[1]) > 1 ? [{ pid: Number(match[1]), id: match[2]!, showing: match[3] === "1" && match[4] === "1" }] : [];
+    const match = /^(\d{1,9}) (%\d{1,9}) ([01])([01])([01]?)\r?$/.exec(line);
+    return match && Number(match[1]) > 1 ? [{ pid: Number(match[1]), id: match[2]!, showing: match[3] === "1" && match[4] === "1", dead: match[5] === "1" }] : [];
   });
 }
 

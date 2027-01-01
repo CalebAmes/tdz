@@ -73,6 +73,11 @@ function world(over: Partial<SessionManagerDeps> = {}) {
     },
     port: {
       client: async () => (tmux.path === null ? null : { file: tmux.path, flags: ["-u"] }),
+      // (switching accounts is tested with a real one: switching.test.ts)
+      holdPane: async () => null,
+      paneNow: async () => null,
+      respawnPane: async () => {},
+      letPaneGo: async () => {},
       // (like the real one: a noted id counts only while one of the noted processes is still in that session)
       async find(name: string, known?: KnownTmux | null) {
         if (tmux.silent) throw new Error("tmux timed out after 2 s");
@@ -680,7 +685,7 @@ test("signals: attention is set and cleared on a live session only, listeners he
     w.manager.setAttention(session.id, asking);
     assert.equal(w.manager.get(session.id).attention, null);
     assert.equal(w.manager.signalSession(session.id, token), null, "an ended session has no say");
-    assert.equal(w.manager.livesInTmux(session.id), false);
+    assert.equal(w.manager.outlivesHost(session.id), false);
   }));
 
 test("git facts: known when the session starts, looked at again in the background while it runs, kept when it ends or git cannot say", () =>

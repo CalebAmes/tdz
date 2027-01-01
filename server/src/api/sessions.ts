@@ -26,6 +26,18 @@ export function sessionsRouter(manager: SessionManager): Router {
     const { session, created } = await manager.restart(req.params.id);
     res.status(created ? 201 : 200).json(session);
   });
+  router.get("/:id/switch", (req, res) => {
+    res.json(manager.switchCheck(req.params.id));
+  });
+  router.post("/:id/switch", async (req, res) => {
+    res.json(await manager.switchTo(req.params.id, req.body));
+  });
+  router.delete("/:id/switch", (req, res) => {
+    res.json(manager.dismissSwitch(req.params.id));
+  });
+  router.post("/:id/switch/back", (req, res) => {
+    res.json(manager.switchBack(req.params.id));
+  });
   router.delete("/:id", (req, res) => {
     manager.remove(req.params.id);
     res.status(204).end();

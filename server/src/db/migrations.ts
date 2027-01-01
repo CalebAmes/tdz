@@ -226,4 +226,12 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
     insert.run("claude", "claude", "Claude", new Date().toISOString());
     insert.run("codex", "codex", "Codex", new Date().toISOString());
   },
+  // 11: moving a running Claude session to another account ("Switching" in shared/api.ts). Both are JSON and NULL when there is
+  // nothing to say; what runs now has its conversation filled in when its hooks next speak.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sessions ADD COLUMN conversation TEXT;  -- Claude's own id of the conversation it is in: { id, said, file }
+      ALTER TABLE sessions ADD COLUMN switching TEXT;     -- a switch that waits, is under way or was not put away yet; survives a restart in the middle
+    `);
+  },
 ];

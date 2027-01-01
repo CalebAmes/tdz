@@ -29,8 +29,10 @@ import type { HostState } from "../sessions/host.ts";
 import type { EndReason } from "../sessions/manager.ts";
 import type { AttentionStore } from "./store.ts";
 
-export const SIGNAL_KINDS = ["needs-input", "turn-done", "clear"] as const;
+/** "session" says nothing about attention: see noteClaude. */
+export const SIGNAL_KINDS = ["needs-input", "turn-done", "clear", "session"] as const;
 export type SignalKind = (typeof SIGNAL_KINDS)[number];
+type AttentionSignal = Exclude<SignalKind, "session">;
 
 export const MESSAGE_MAX = 200;
 /** A session may signal this often per second; what comes faster is folded into the latest, applied when the second is over. */
@@ -45,6 +47,10 @@ export type AttentionManager = {
   onHostState(listener: (session: Session, state: HostState) => void): () => void;
   /** Once per session when it is over for TDZ; `why` tells an end by itself from one the person asked for and from a tmux client letting go. */
   onEnded(listener: (session: Session, why: EndReason) => void): () => void;
+  /** Takes what a hook of Claude Code said about its conversation, unchecked. `idle`: the hook says that Claude waits for a prompt. */
+  noteClaude?(id: string, claude: unknown, idle: boolean): void;
+  /** The session goes on with another process: what the last one said or asked is over. */
+  onSwitching?(listener: (session: Session) => void): () => void;
 };
 
 export type AttentionOptions = {
@@ -106,7 +112,7 @@ type Watch = {
 };
 
 /** How many signals a session sent in the running second, and the one held back when that was too many. */
-type Flow = { count: number; held: { kind: SignalKind; message: string } | null; timer: NodeJS.Timeout };
+type Flow = { count: number; held: { kind: AttentionSignal; message: string } | null; timer: NodeJS.Timeout };
 
 export function createAttention(options: AttentionOptions): AttentionService {
   const { manager, store } = options;
@@ -164,7 +170,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
    * Lets a session's signals through at a sane pace: a hook gone wild must not keep every open
    * browser repainting. Beyond the limit only the latest is kept, and takes effect when the second is over.
    */
-  function paced(id: string, kind: SignalKind, message: string) {
+  function paced(id: string, kind: AttentionSignal, message: string) {
     let flow = flows.get(id);
     if (!flow) {
       const timer = setTimeout(() => {
@@ -180,7 +186,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
     return flow.count <= SIGNALS_PER_SECOND;
   }
 
-  function onHook(session: Session, kind: SignalKind, message: string) {
+  function onHook(session: Session, kind: AttentionSignal, message: string) {
     const watch = watchOf(session.id);
     const current = session.attention;
     if (kind === "clear") {
@@ -253,18 +259,21 @@ export function createAttention(options: AttentionOptions): AttentionService {
     manager.onEnded((session, why) => {
       if (!keepsItsVoice(session, why)) forget(session.id);
     }),
+    manager.onSwitching?.((session) => forget(session.id)) ?? (() => {}),
   ];
 
   return {
     signal(body) {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
-      const { sessionId, token, kind, message } = body as Record<string, unknown>;
+      const { sessionId, token, kind, message, claude } = body as Record<string, unknown>;
       if (typeof kind !== "string" || !(SIGNAL_KINDS as readonly string[]).includes(kind)) throw badInput(`kind must be one of: ${SIGNAL_KINDS.join(", ")}`);
       if (message !== undefined && typeof message !== "string") throw badInput("message must be text");
       const session = manager.signalSession(sessionId, token);
       if (!session) throw new ApiFailure(403, "refused", "unknown session or wrong token");
+      if (claude !== undefined) manager.noteClaude?.(session.id, claude, kind === "turn-done");
+      if (kind === "session") return;
       const clean = cleanMessage(message);
-      if (paced(session.id, kind as SignalKind, clean)) onHook(session, kind as SignalKind, clean);
+      if (paced(session.id, kind as AttentionSignal, clean)) onHook(session, kind as AttentionSignal, clean);
     },
 
     input(sessionId, chunk) {

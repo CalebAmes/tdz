@@ -4,6 +4,7 @@
 //   tdz-signal needs-input [message]     asking something / wants permission
 //   tdz-signal turn-done [message]       finished its turn, waiting for the next prompt
 //   tdz-signal clear                     never mind
+//   tdz-signal session                   only says which conversation Claude is in (its SessionStart hook)
 //
 // TDZ puts TDZ_URL, TDZ_SESSION_ID and TDZ_SIGNAL_TOKEN into every session's environment, and
 // TDZ_SIGNAL (the path of a small program that runs this file), so an agent or a script can call
@@ -11,7 +12,9 @@
 // passes them at launch, see server/src/signals/inject.ts), and hand over their own payload:
 //   claude  a JSON object on stdin   { "hook_event_name": "Notification" | "Stop", "message": … }
 //   codex   a JSON object as the last argument   { "type": "agent-turn-complete", "last-assistant-message": … }
-// The payload supplies the message, and the kind when none is named on the command line.
+// The payload supplies the message, and the kind when none is named on the command line. Claude's also says which conversation
+// it is in, whatever the kind: that is passed on, so that TDZ can open it again in another account. Hooks of sessions started
+// by an older TDZ call this file with the same arguments, so they report it too.
 //
 // A hook must never disturb the agent it runs in: this always exits 0, within about two seconds,
 // and prints nothing — set TDZ_SIGNAL_DEBUG=1 to see what it does (on stderr).
@@ -21,13 +24,15 @@
 import http from "node:http";
 import https from "node:https";
 
-const KINDS = ["needs-input", "turn-done", "clear"];
+const KINDS = ["needs-input", "turn-done", "clear", "session"];
 /** The whole run — reading the payload and the request — ends within this. */
 const DEADLINE_MS = 2000;
 /** How long to wait for a payload on stdin that may never come (a pipe nobody writes to). */
 const STDIN_WAIT_MS = 300;
 const STDIN_MAX_BYTES = 1024 * 1024;
 const MESSAGE_MAX = 200;
+/** How many of the things Claude has running in the background are passed on. */
+const TASKS_MAX = 20;
 
 const USAGE = `usage: tdz-signal <needs-input|turn-done|clear> [message]
 Tells TDZ that this session's agent needs you (or is done, or that it no longer does).
@@ -97,6 +102,19 @@ function fromPayload(payload) {
   return { kind: null, message: "", idle: false };
 }
 
+/** What a hook of Claude Code says about the conversation it is in; undefined for any other payload. The server checks every word of it. */
+function claudeOf(payload) {
+  if (typeof payload?.hook_event_name !== "string" || typeof payload.session_id !== "string") return undefined;
+  const tasks = Array.isArray(payload.background_tasks) ? payload.background_tasks.slice(0, TASKS_MAX) : undefined;
+  return {
+    event: payload.hook_event_name,
+    id: payload.session_id,
+    file: payload.transcript_path,
+    source: payload.source,
+    tasks: tasks?.map((task) => ({ type: shorten(task?.type), what: shorten(task?.command || task?.description || task?.name || task?.agent_type) })),
+  };
+}
+
 function post(url, body) {
   return new Promise((resolve) => {
     let target;
@@ -129,17 +147,18 @@ async function main() {
   const argvPayload = args.length > 0 ? jsonObject(args.at(-1)) : null;
   if (argvPayload) args.pop();
   const given = KINDS.includes(args[0]) ? args.shift() : null;
-  const said = fromPayload(argvPayload ?? jsonObject(await readStdin()));
+  const payload = argvPayload ?? jsonObject(await readStdin());
+  const said = fromPayload(payload);
 
   // The kind named on the command line stands, except that an idle reminder is never a question.
-  const kind = said.idle && given !== "clear" ? "turn-done" : (given ?? said.kind);
+  const kind = said.idle && given !== "clear" && given !== "session" ? "turn-done" : (given ?? said.kind);
   if (!kind) return debug("nothing to signal: no kind given and none in the payload");
-  const message = kind === "clear" ? "" : shorten(args.join(" ")) || said.message;
+  const message = kind === "clear" || kind === "session" ? "" : shorten(args.join(" ")) || said.message;
 
   const { TDZ_URL: url, TDZ_SESSION_ID: sessionId, TDZ_SIGNAL_TOKEN: token } = process.env;
   if (!url || !sessionId || !token) return debug("not inside a TDZ session (TDZ_URL, TDZ_SESSION_ID or TDZ_SIGNAL_TOKEN is missing)");
   debug(`${kind}${message ? ` "${message}"` : ""} → ${url}`);
-  debug(await post(url, { sessionId, token, kind, message }));
+  debug(await post(url, { sessionId, token, kind, message, claude: claudeOf(payload) }));
 }
 
 // Whatever happens — a server that does not answer, a bug here — the caller sees a quick, quiet success.

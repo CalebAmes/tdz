@@ -5,11 +5,11 @@ import type { RunOptions } from './args.ts';
 import { DEFAULT_MODELS, helpText, parseArgs, VERSION, versionText } from './args.ts';
 import { Conversation } from './conversation.ts';
 import type { Flavor } from './engine.ts';
-import { createPace, FLAVORS, parseSpeed, SimulatedCrash } from './engine.ts';
+import { createPace, FLAVORS, hasWord, parseSpeed, SimulatedCrash } from './engine.ts';
 import { claudeSkin } from './flavors/claude.ts';
 import { codexSkin } from './flavors/codex.ts';
 import { OpenCodeApp } from './flavors/opencode.ts';
-import { History } from './history.ts';
+import { accountFolder, History } from './history.ts';
 import type { Hooks } from './hooks.ts';
 import { claudeHooks, codexHooks, NO_HOOKS } from './hooks.ts';
 import { InlineApp } from './inline.ts';
@@ -21,6 +21,7 @@ import { printClaudeUsage, runCodexAppServer } from './usage.ts';
 
 const EXIT_FAILURE = 1;
 const EXIT_USAGE = 2;
+const SLOW_END_MS = 4000;
 const SIGNAL_EXIT_CODES = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
 
 const LAUNCHER_USAGE = [
@@ -33,6 +34,8 @@ const LAUNCHER_USAGE = [
 ].join('\n');
 
 let programName = 'fake-agent';
+/** The conversation of this run, once there is one. */
+let current: Conversation | null = null;
 
 /** Thrown for mistakes of the caller; the message is printed without a stack. */
 class UserError extends Error {
@@ -119,8 +122,11 @@ function openConversation(options: RunOptions): Conversation {
       const what = resume.kind === 'id' ? `No conversation found with session ID: ${resume.id}` : 'No conversation found to continue';
       throw new UserError(what, EXIT_FAILURE);
     }
+    const moved = session.account !== undefined && session.account !== accountFolder();
+    if (moved && session.turns.some((turn) => hasWord(turn.prompt, 'unmovable'))) throw new UserError('this conversation does not open in another account', EXIT_FAILURE);
     conversation.resume(session);
   }
+  current = conversation;
   return conversation;
 }
 
@@ -184,8 +190,13 @@ process.on('uncaughtException', die);
 process.on('unhandledRejection', die);
 for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
   process.on(signal, () => {
-    restoreTerminal();
-    process.exit(code);
+    current?.saveUnfinished();
+    const end = () => {
+      restoreTerminal();
+      process.exit(code);
+    };
+    if (!current?.slowToEnd) end();
+    setTimeout(end, SLOW_END_MS);
   });
 }
 

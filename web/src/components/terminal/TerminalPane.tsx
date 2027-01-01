@@ -10,6 +10,8 @@ export type TerminalPaneProps = {
   /** The element the terminal is put into (useAttachedTerminal.ts). */
   boxRef: RefObject<HTMLDivElement | null>;
   state: TermState | null;
+  /** Claude is being closed and opened again in this account: what shows is neither the old one nor the new one. */
+  switchingTo?: string | null;
   onTakeOver: () => void;
   /** Scrolled up into the scrollback: the way back down to the live screen. */
   onJumpToBottom: () => void;
@@ -22,7 +24,7 @@ export type TerminalPaneProps = {
 };
 
 /** The terminal's screen area: the box xterm lies in plus everything that can lie over it. */
-export function TerminalPane({ boxRef, state, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
+export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
   const link = deleted ? 'unknown-session' : (state?.link ?? 'connecting');
   const gone = link === 'unknown-session' || link === 'refused';
   const stale = !gone && state?.stale === true;
@@ -76,7 +78,14 @@ export function TerminalPane({ boxRef, state, onTakeOver, onJumpToBottom, delete
             <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
           </div>
         )}
-        {!gone && !stale && link !== 'reconnecting' && !state?.synced && (
+        {switchingTo !== null && !gone && link !== 'reconnecting' && (
+          <div className="term__veil term__veil--lost" role="status">
+            <Sprite character={character} state="working" scale={3} />
+            <strong className="term__veil-title">SWITCHING</strong>
+            <span className="term__veil-note">Claude closes and opens again on {switchingTo}.</span>
+          </div>
+        )}
+        {switchingTo === null && !gone && !stale && link !== 'reconnecting' && !state?.synced && (
           <div className="term__veil" role="status">
             <span className="term__veil-title cursor">ATTACHING</span>
           </div>

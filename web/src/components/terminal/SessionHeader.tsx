@@ -6,8 +6,10 @@ import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
+import { ATTACHED_WORDS, switchOffer } from '../../lib/switching.ts';
 import { stopOnlyDetaches, tmuxAttachCommand } from '../../lib/tmux.ts';
 import { WARN_PERCENT } from '../../lib/usage.ts';
+import { useAccounts } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { AgentTag } from '../AgentTag.tsx';
 import { characterOf } from '../characters.ts';
@@ -20,6 +22,7 @@ import { StopButton, stopWords, useStopPhase, useStopQuestion } from '../StopBut
 import { useToast } from '../Toaster.tsx';
 import { UsageLine, UsageSheet, useUsageLine } from '../usage/UsageSheet.tsx';
 import { ViewerCount } from '../ViewerCount.tsx';
+import { SwitchAccountDialog } from '../accounts/SwitchAccount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { WorktreesDialog } from '../git/WorktreesDialog.tsx';
@@ -182,6 +185,9 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const [renaming, setRenaming] = useState(false);
   const [worktrees, setWorktrees] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const offer = switchOffer(s, useAccounts());
+  const between = s.switching?.phase === 'switching';
   const { line: usage, all: everyUsage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
@@ -222,6 +228,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   </MenuItem>
                 )}
                 <PlaceItems session={s} close={close} onWorktrees={() => setWorktrees(true)} />
+                {offer === 'attached' && (
+                  <MenuItem disabled onSelect={close}>
+                    {ATTACHED_WORDS}
+                  </MenuItem>
+                )}
               </>
             )}
           </Menu>
@@ -236,6 +247,14 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         {onCopy && (
           <button type="button" className="shead__tool" onClick={onCopy} title="Copy the selected text">
             Copy
+          </button>
+        )}
+        {offer === 'yes' && (
+          <button type="button" className="shead__tool shead__switch" onClick={() => setSwitching(true)} disabled={between} title="Move this session to another Claude account" aria-label="Switch account">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+              <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+            </svg>
+            <span>Switch account</span>
           </button>
         )}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
@@ -279,6 +298,17 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   <span className="shead__usage-line">
                     <UsageLine line={usage} fake={usageFake} />
                   </span>
+                </MenuItem>
+              )}
+              {offer !== null && (
+                <MenuItem
+                  disabled={offer === 'attached' || between}
+                  onSelect={() => {
+                    close();
+                    setSwitching(true);
+                  }}
+                >
+                  {offer === 'attached' ? ATTACHED_WORDS : 'Switch account'}
                 </MenuItem>
               )}
               <div className="menu__note">
@@ -364,6 +394,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
       </header>
       {/* (beside the header, not in it: the header's compact button sizes are not for a dialog) */}
       {usageOpen && <UsageSheet onClose={() => setUsageOpen(false)} />}
+      {switching && <SwitchAccountDialog session={s} onClose={() => setSwitching(false)} />}
       {worktrees && <WorktreesDialog dir={s.project ?? folder} onClose={() => setWorktrees(false)} />}
     </>
   );

@@ -18,6 +18,7 @@ import type {
   Profile,
   ProfileInput,
   Session,
+  SwitchCheck,
   Settings,
   Skill,
   TextFile,
@@ -116,6 +117,13 @@ export const stopSession = (sessionId: string) => api<Session>('/sessions/' + id
 export const killSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/kill', { method: 'POST' });
 /** Starts a NEW session with the same profile, command, folder and name; answers with the new one. */
 export const restartSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/restart', { method: 'POST', timeoutMs: 15000 });
+/** What switching it to another account would meet (see "Switching" in shared/api.ts). */
+export const getSwitchCheck = (sessionId: string, signal?: AbortSignal) => api<SwitchCheck>('/sessions/' + id(sessionId) + '/switch', { signal });
+export const switchSession = (sessionId: string, account: string, when: 'turn-end' | 'now') => api<Session>('/sessions/' + id(sessionId) + '/switch', { method: 'POST', body: { account, when } });
+/** Stops waiting, or puts away what there is to say about a switch. */
+export const dismissSwitch = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/switch', { method: 'DELETE' });
+/** After one that failed: opens the session again in the account it came from. */
+export const switchBack = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/switch/back', { method: 'POST' });
 export const deleteSession = (sessionId: string) => api<void>('/sessions/' + id(sessionId), { method: 'DELETE' });
 
 // ---- profiles ----

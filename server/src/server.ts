@@ -55,6 +55,8 @@ export type ServerOptions = {
   /** How often live sessions' git facts are looked at again, and the pause between the steps of stopping a session inside tmux; tests shorten both. */
   gitRefreshMs?: number;
   tmuxStopStepMs?: number;
+  /** Switching accounts: how long Claude is given to end before it is asked again. */
+  closeStepMs?: number;
   /** When push messages about "the agent needs you" go out; tests shorten the waits. */
   signals?: { settleMs?: number; minGapMs?: number };
   /** How the CLIs are asked for their usage, and how soon after a page connects; tests ask nobody. */
@@ -135,6 +137,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     git,
     tmux,
     gitRefreshMs: options.gitRefreshMs,
+    closeStepMs: options.closeStepMs,
     log,
   });
   // Listening before the sessions are found again, so that what their screens show now is known from the start…
@@ -156,7 +159,14 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
   const events = createEventsHub(manager, usage, accounts);
-  const terms = createTermHub(manager, { log, onInput: attention.input, ...options.term });
+  const terms = createTermHub(manager, {
+    log,
+    onInput(id, chunk) {
+      manager.noteInput(id);
+      attention.input(id, chunk);
+    },
+    ...options.term,
+  });
   const detachWebSockets = attachWebSockets(server, guard, heartbeat, { events: events.accept, term: terms.accept });
 
   try {

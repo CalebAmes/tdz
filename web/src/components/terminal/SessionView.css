@@ -198,6 +198,23 @@
   flex: none;
   color: var(--text);
 }
+.shead__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.shead__switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* its words need a wide pane; the sign stays */
+@container sview (max-width: 800px) {
+  .shead__switch span {
+    display: none;
+  }
+}
 .shead__font {
   flex: none;
   display: inline-flex;
