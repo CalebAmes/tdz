@@ -15,6 +15,9 @@ export function sessionsRouter(manager: SessionManager): Router {
   router.patch("/:id", (req, res) => {
     res.json(manager.rename(req.params.id, req.body));
   });
+  router.post("/:id/move", (req, res) => {
+    res.json(manager.move(req.params.id, req.body));
+  });
   router.post("/:id/stop", async (req, res) => {
     res.json(await manager.stop(req.params.id, "polite"));
   });

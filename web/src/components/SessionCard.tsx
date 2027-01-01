@@ -16,6 +16,7 @@ import { AgentTag } from './AgentTag.tsx';
 import { characterOf } from './characters.ts';
 import { worthWipe } from './sessionLook.ts';
 import { Button } from './Button.tsx';
+import { InkWipe } from './InkWipe.tsx';
 import { SessionMarks } from './SessionMarks.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { Sprite } from './Sprite.tsx';
@@ -53,6 +54,9 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
   // TDZ has no terminal on it, but it runs on in tmux (and may well be saying that it needs the person)
   const detached = isTmuxDetached(s);
 
+  // it comes in once: moving the card among the others would play that again
+  const [arrived, setArrived] = useState(false);
+
   const card = useRef<HTMLElement>(null);
   const open = () => {
     // the terminal unfolds from this card (SessionView)
@@ -68,15 +72,15 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
 
   return (
     <article
-      className={'scard rise scard--' + look.tone + (leaving ? ' is-leaving' : '')}
+      className={'scard scard--' + look.tone + (arrived ? '' : ' rise') + (leaving ? ' is-leaving' : '')}
       style={{ '--i': index } as CSSProperties}
       aria-label={label}
       aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => event.animationName === 'rise' && setArrived(true)}
       data-flip={s.id}
       ref={card}
     >
-      {/* a pass of the new state's colour across the card, once per change worth noticing */}
-      {wipes > 0 && <span key={wipes} className="inkwipe" aria-hidden="true" />}
+      <InkWipe count={wipes} />
       <div className="scard__top">
         <div className="scard__stage">
           <Sprite character={characterOf(s.agent)} state={look.sprite} scale={3} paused={look.tone === 'stale'} />

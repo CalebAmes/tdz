@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stepSession, WALK_MS } from './sessionWalk.ts';
-import type { Walk } from './sessionWalk.ts';
 
 const step = (live: string[], current: string | undefined, by: 1 | -1) => stepSession(live, current, by, null, 0)?.at;
 
@@ -29,25 +28,11 @@ test('nowhere to go: no live session, or only the one on screen', () => {
   }
 });
 
-test('a list that sorts itself anew at every step is still visited in full', () => {
-  let live = ['a', 'b', 'c', 'd'];
-  let walk: Walk | null = null;
-  let current = 'a';
-  const visited = [];
-  for (let n = 0; n < 4; n++) {
-    walk = stepSession(live, current, 1, walk, n * 1000);
-    assert.ok(walk);
-    current = walk.at;
-    visited.push(current);
-    live = [current, ...live.filter((id) => id !== current)]; // the one just opened moves to the top
-  }
-  assert.deepEqual(visited, ['b', 'c', 'd', 'a']);
-});
-
-test('a step back returns to the session before, also when the list changed in between', () => {
-  const down = stepSession(['a', 'b', 'c'], 'a', 1, null, 0);
-  assert.equal(down?.at, 'b');
-  assert.equal(stepSession(['b', 'c', 'a'], 'b', -1, down, 1000)?.at, 'a');
+test('once the person puts the sessions in another order, the steps follow the list again', () => {
+  const walk = stepSession(['a', 'b', 'c', 'd'], 'a', 1, null, 0);
+  assert.equal(walk?.at, 'b');
+  assert.equal(stepSession(['a', 'c', 'd', 'b'], 'b', -1, walk, 1000)?.at, 'd'); // b was dragged to the end
+  assert.equal(stepSession(['a', 'b', 'd', 'c'], 'b', 1, walk, 1000)?.at, 'd');
 });
 
 test('on the way, ended sessions are passed over and new ones come last', () => {
@@ -60,8 +45,8 @@ test('on the way, ended sessions are passed over and new ones come last', () => 
 });
 
 test('after a pause, or from a session opened another way, the order is the list\'s again', () => {
-  const walk = stepSession(['a', 'b', 'c'], 'a', 1, null, 0);
-  assert.equal(stepSession(['c', 'b', 'a'], 'b', 1, walk, WALK_MS)?.at, 'c');
-  assert.equal(stepSession(['c', 'b', 'a'], 'b', 1, walk, WALK_MS + 1)?.at, 'a');
-  assert.equal(stepSession(['b', 'c', 'a'], 'c', 1, walk, 1000)?.at, 'a');
+  const on = stepSession(['a', 'b', 'c'], 'a', 1, null, 0);
+  assert.equal(stepSession(['a', 'new', 'b', 'c'], 'b', -1, on, WALK_MS)?.at, 'a');
+  assert.equal(stepSession(['a', 'new', 'b', 'c'], 'b', -1, on, WALK_MS + 1)?.at, 'new');
+  assert.equal(stepSession(['a', 'new', 'b', 'c'], 'c', 1, on, 1000)?.at, 'a');
 });

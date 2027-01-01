@@ -32,7 +32,7 @@ type Row = {
   last_output_at: string | null; last_line: string; cols: number; rows: number; fake: number; socket_path: string;
   agent_name: string | null; agent_path: string | null;
   project: string | null; git: string | null; tmux_name: string | null; tmux_role: string | null; signal_token: string;
-  named: number; made_name: string; number: number; title: string | null; folder: string | null; account: string | null; conversation: string | null; switching: string | null;
+  named: number; made_name: string; number: number; title: string | null; folder: string | null; account: string | null; conversation: string | null; switching: string | null; place: number;
 };
 
 /** The stored git facts, or null when there are none — or when what is stored is not what this version writes. */
@@ -66,6 +66,7 @@ const toRecord = (row: Row): SessionRecord => ({
   signal: row.signal,
   createdAt: row.created_at,
   exitedAt: row.exited_at,
+  place: row.place,
   lastOutputAt: row.last_output_at,
   lastLine: row.last_line,
   cols: row.cols,
@@ -92,13 +93,14 @@ export type SessionStore = ReturnType<typeof createSessionStore>;
 export function createSessionStore(db: Db) {
   const insert = db.prepare(`INSERT INTO sessions
     (id, name, agent, command, original_command, profile_id, cwd, status, exit_code, signal, created_at, exited_at, last_output_at, last_line, cols, rows, fake, socket_path,
-     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder, account, conversation, switching)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder, account, conversation, switching, place)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   // The fields that change during a session's life; the rest is fixed at creation.
   // (tmux_name: what its tmux session is called follows a rename there; the role never changes.
-  // command and account: only moving it to another account changes them.)
+  // command and account: only moving it to another account changes them. Its place has a statement of its own.)
   const update = db.prepare(`UPDATE sessions SET name = ?, profile_id = ?, status = ?, exit_code = ?, signal = ?, exited_at = ?,
     last_output_at = ?, last_line = ?, cols = ?, rows = ?, git = ?, tmux_name = ?, named = ?, number = ?, title = ?, folder = ?, command = ?, account = ?, conversation = ?, switching = ? WHERE id = ?`);
+  const updatePlace = db.prepare("UPDATE sessions SET place = ? WHERE id = ?");
   const readRemoved = db.prepare("SELECT value FROM settings WHERE key = ?");
   const writeRemoved = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
   function removedStarts(): Record<string, unknown> {
@@ -123,7 +125,13 @@ export function createSessionStore(db: Db) {
     insert(s: SessionRecord): void {
       insert.run(s.id, s.name, s.agent, s.command, s.originalCommand, s.profileId, s.cwd, s.status, s.exitCode, s.signal, s.createdAt, s.exitedAt,
         s.lastOutputAt, s.lastLine, s.cols, s.rows, s.fake ? 1 : 0, s.socketPath, s.agentName, s.agentPath, s.project, jsonText(s.git), s.tmux?.name ?? null, s.tmux?.role ?? null, s.signalToken, s.named ? 1 : 0, s.madeName, s.number, s.title, s.folder, s.account,
-        jsonText(s.conversation), jsonText(s.switching));
+        jsonText(s.conversation), jsonText(s.switching), s.place);
+    },
+    /** Gives these sessions, by id, another place in the order. */
+    setPlaces(places: ReadonlyMap<string, number>): void {
+      transaction(db, () => {
+        for (const [id, place] of places) updatePlace.run(place, id);
+      });
     },
     save(s: SessionRecord): void {
       update.run(s.name, s.profileId, s.status, s.exitCode, s.signal, s.exitedAt, s.lastOutputAt, s.lastLine, s.cols, s.rows, jsonText(s.git), s.tmux?.name ?? null, s.named ? 1 : 0, s.number, s.title, s.folder,

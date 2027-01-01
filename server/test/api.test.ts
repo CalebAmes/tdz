@@ -3,7 +3,8 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { createFakeHosts, startTestServer, tempDir, until } from "./helpers.ts";
+import type { Session } from "../../shared/api.ts";
+import { createFakeHosts, openEvents, startTestServer, tempDir, until } from "./helpers.ts";
 import type { FakeHosts, TestServer } from "./helpers.ts";
 
 let hosts: FakeHosts;
@@ -230,6 +231,65 @@ test("rename, stop, kill, restart, delete — and their wrong-state answers", as
     const res = await server.api(method, `/sessions/nosuchid${path}`, method === "PATCH" ? { name: "x" } : undefined);
     assert.equal(res.status, 404, `${method} ${path}`);
     assert.equal(res.body.error, "not found");
+  }
+});
+
+test("the order is the person's: a move is stored and told, a new session comes on top, a restarted one where it was", async () => {
+  const others = createFakeHosts();
+  const dataDir = tempDir();
+  const open = () => startTestServer({ host: others.api, dataDir });
+  let other = await open();
+  let events = await openEvents(other);
+  const inOrder = (list: Session[]) => [...list].sort((a, b) => b.place - a.place).map((s) => s.name).join(" ");
+  const order = async () => inOrder((await other.api("GET", "/sessions")).body);
+  const create = async (name: string): Promise<string> => (await other.api("POST", "/sessions", { profileId: "shell", cwd: dataDir, name })).body.id;
+  const move = (id: string, before: unknown) => other.api("POST", `/sessions/${id}/move`, { before });
+  const end = async (id: string) => {
+    others.sessions.get(join(dataDir, "sessions", id))!.exit(0);
+    await until(async () => (await other.api("GET", `/sessions/${id}`)).body.status === "exited", "exit");
+  };
+  try {
+    const [a, b, c, d] = [await create("a"), await create("b"), await create("c"), await create("d")];
+    assert.equal(await order(), "d c b a");
+
+    const moved = await move(a, c);
+    assert.deepEqual([moved.status, moved.body.id], [200, a]);
+    assert.equal(await order(), "d a c b");
+    await until(() => inOrder(events.lists.at(-1) ?? []) === "d a c b", "the other pages to be told");
+    await move(d, null);
+    assert.equal(await order(), "a c b d");
+    await move(d, null); // there already
+    assert.equal(await order(), "a c b d");
+    await Promise.all([move(d, a), move(b, a)]); // two at once
+    assert.equal(await order(), "d b a c");
+
+    // what cannot be
+    assert.equal((await move("nobody2345", a)).status, 404);
+    assert.equal((await move(a, "nobody2345")).status, 404);
+    for (const before of [undefined, 3, [b], a]) assert.equal((await move(a, before)).status, 400, String(before));
+    assert.equal((await other.api("POST", `/sessions/${a}/move`, [b])).status, 400);
+
+    // an ended one is not moved, but still marks the place it has; restarted, it is back there
+    await end(b);
+    assert.equal((await move(b, null)).status, 409);
+    assert.equal((await move(c, b)).status, 200);
+    assert.equal(await order(), "d c b a");
+    const again = (await other.api("POST", `/sessions/${b}/restart`)).body;
+    await other.api("DELETE", `/sessions/${b}`);
+    assert.equal(await order(), "d c b a");
+    assert.notEqual(again.id, b);
+
+    // another server on the same data
+    await events.close();
+    await other.close();
+    other = await open();
+    events = await openEvents(other);
+    assert.equal(await order(), "d c b a");
+    await create("e");
+    assert.equal(await order(), "e d c b a");
+  } finally {
+    await events.close();
+    await other.destroy();
   }
 });
 

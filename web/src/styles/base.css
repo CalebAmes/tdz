@@ -5,8 +5,9 @@
 }
 
 html {
-  /* what is scrolled to (a focused control, a heading linked to) stops below the bar that stays at the top */
+  /* what is scrolled to (a focused control, a heading linked to) stops clear of the bars that stay at the top and the bottom */
   scroll-padding-top: calc(var(--topbar-h) + var(--safe-t) + var(--sp-2));
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--sp-2));
   background: var(--bg-0);
   color: var(--text);
   color-scheme: dark;
@@ -101,6 +102,11 @@ pre,
   color: var(--text);
 }
 
+/* a row is being dragged to another place (hooks/useReorder.ts) */
+.is-reordering,
+.is-reordering * {
+  cursor: grabbing !important;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -155,6 +161,7 @@ pre,
 @media (min-width: 900px) {
   html {
     scroll-padding-top: calc(var(--strip-h) + var(--sp-2));
+    scroll-padding-bottom: 0;
   }
   .app {
     display: grid;

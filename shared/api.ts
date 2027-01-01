@@ -40,6 +40,9 @@ export type Session = {
   /** ISO timestamps. */
   createdAt: string;
   exitedAt: string | null;
+  /** Where it stands among the sessions: the higher, the nearer the top. A new session gets the highest, a restarted one the place above
+   *  the one it was made from; after that only the person changes it. No two have the same, and the numbers mean nothing else. */
+  place: number;
   /** When the terminal's visible screen last changed (ISO), or null if never. Drives the "quiet for…" light.
    *  Repainting the same frame does not count, so a program waiting at a prompt reads as quiet. */
   lastOutputAt: string | null;
@@ -176,10 +179,11 @@ export type ApiError = { error: string; reason?: string };
 //   POST   /api/sessions                 CreateSessionInput → 201 Session
 //   GET    /api/sessions/:id             → Session
 //   PATCH  /api/sessions/:id             { name } → Session   (an empty name takes a typed one away)
+//   POST   /api/sessions/:id/move        { before } → Session   puts a running session right above session `before`; null: below all the running ones
 //   POST   /api/sessions/:id/stop        → Session   polite stop: hang-up, then terminate, then kill
 //   POST   /api/sessions/:id/kill        → Session   kill now
-//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name
-//                                                    (allowed only when the old one is not running)
+//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name,
+//                                                    in the old one's place (allowed only when the old one is not running)
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
 //   GET    /api/profiles                 → Profile[]
 //   POST   /api/profiles                 ProfileInput → 201 Profile

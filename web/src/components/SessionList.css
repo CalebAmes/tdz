@@ -88,6 +88,17 @@
     border-left-color: var(--c);
   }
 }
+/* in the person's hand (useReorder.ts): over the others */
+.slist > .is-held {
+  position: relative;
+  z-index: 3;
+}
+.is-held > .slist__item {
+  border-color: var(--text-dim);
+  border-left-color: var(--c);
+  background: var(--bg-3);
+  box-shadow: 0 0 0 5px rgb(var(--bg-0-rgb) / 0.9);
+}
 .slist__item:focus-visible {
   outline-offset: -2px;
 }

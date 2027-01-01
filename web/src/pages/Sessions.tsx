@@ -145,7 +145,7 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
           any), then the ended sessions — what can still be worked with comes before what is only kept */}
       <div className="spage__rows" ref={rows}>
         {sorted.length === 0 && <NoSessions />}
-        {live.length > 0 && <SessionList sessions={live} selectedId={id} />}
+        {live.length > 0 && <SessionList sessions={live} selectedId={id} movable />}
         <TmuxSessions shape="rows" />
         {ended.length > 0 && <SessionList sessions={ended} selectedId={id} />}
       </div>

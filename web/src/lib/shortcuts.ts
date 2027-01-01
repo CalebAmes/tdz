@@ -1,6 +1,7 @@
 // Keyboard shortcuts of the app itself: always Cmd and one key. Never Ctrl: those keys belong to
 // the terminal (Ctrl+B is tmux's prefix). They are caught at the window before anything on the
 // page sees them, so they work while a terminal has the focus and nothing of them reaches it.
+// (Keys for the row that has the focus are the list's own: hooks/useReorder.ts.)
 import { useEffect, useRef } from 'react';
 
 /** Whether a key press is Cmd and this key alone. */

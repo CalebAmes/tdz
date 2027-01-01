@@ -21,6 +21,7 @@ const base: Session = {
   signal: null,
   createdAt: ago(3600),
   exitedAt: null,
+  place: 0,
   lastOutputAt: null,
   lastLine: '',
   cols: 120,

@@ -3,7 +3,8 @@
 // person when it did not, so callers only decide what happens next on success.
 import { useMemo } from 'react';
 import type { Session } from '../../../shared/api.ts';
-import { deleteSession, dismissSwitch, errorText, killSession, renameSession, restartSession, stopSession, switchBack, switchSession } from '../api.ts';
+import type { Move } from '../../../shared/session-order.ts';
+import { deleteSession, dismissSwitch, errorText, killSession, moveSession, renameSession, restartSession, stopSession, switchBack, switchSession } from '../api.ts';
 import { useToast } from '../components/Toaster.tsx';
 import { useSessions } from '../stores/sessions.tsx';
 
@@ -15,6 +16,8 @@ export type SessionActions = {
   restart: (id: string) => Promise<Session | null>;
   remove: (id: string) => Promise<boolean>;
   rename: (id: string, name: string) => Promise<boolean>;
+  /** Puts it in another place in the list: shown at once, and taken back when the server did not store it. */
+  move: (move: Move) => Promise<boolean>;
   /** Moves it to another account: when its turn has ended, or now. Accepted is not done: session.switching tells the rest. */
   switchTo: (id: string, account: string, when: 'turn-end' | 'now') => Promise<boolean>;
   /** Stops waiting for the turn's end, or puts away what a switch had to say. */
@@ -22,8 +25,11 @@ export type SessionActions = {
   switchBack: (id: string) => Promise<boolean>;
 };
 
+/** One move is stored after the other: each was made in the order the one before it left. */
+let lastMove: Promise<unknown> = Promise.resolve();
+
 export function useSessionActions(): SessionActions {
-  const { upsert, remove, markStopRequested } = useSessions();
+  const { upsert, remove, showMove, markStopRequested } = useSessions();
   const notify = useToast();
 
   return useMemo<SessionActions>(() => {
@@ -66,6 +72,14 @@ export function useSessionActions(): SessionActions {
         if (session) upsert(session);
         return session !== null;
       },
+      async move(move) {
+        const settle = showMove(move);
+        const session = attempt('Move', () => lastMove.then(() => moveSession(move)));
+        lastMove = session;
+        const stored = (await session) !== null;
+        settle(stored);
+        return stored;
+      },
       async switchTo(id, account, when) {
         const session = await attempt('Switching', () => switchSession(id, account, when));
         if (session) upsert(session);
@@ -82,5 +96,5 @@ export function useSessionActions(): SessionActions {
         return session !== null;
       },
     };
-  }, [upsert, remove, markStopRequested, notify]);
+  }, [upsert, remove, showMove, markStopRequested, notify]);
 }
