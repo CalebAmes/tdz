@@ -16,19 +16,24 @@ Late-80s Japanese animation and print design at night: **ink and paper, not glow
 - **Sprites:** pixel art stays; recolored and redrawn to sit in the ink-and-red palette. Original characters only.
 
 ## The quiet themes
-**Restraint: a lot of dark, and one light in it.** The first is Night city: cold near-black, bone text, the skyline far off.
+**Restraint: a lot of dark, and one light in it.** Six of them:
 
-- **Color.** One ground, boxes barely lighter than it. The accent (red in Night city) is for the main action of a page and for where you are, nothing else: an action every row offers is a plain button, and what went wrong is a muted coral. "Needs you" is amber and the strongest thing on a page. An agent's color is a small dot.
+- **Night city**: cold near-black, bone text, the skyline far off, red.
+- **Concrete**: cool mid-dark grays and a faded red. No city.
+- **Deep sea, Midnight, Forest, Slate**: the colors of the zen themes of those names, each with its own accent: sea green, lilac, green, pale blue. No city, no red.
+
+- **Color.** One ground, boxes barely lighter than it. The accent is for the main action of a page and for where you are, never text: an action every row offers is a plain button, and what went wrong is a light coral. "Needs you" is amber and the strongest thing on a page. No state looks like the accent: in a green theme, busy is not that green. An agent's color is a small dot.
 - **Type.** The plain condensed sans in sentence case, regular and medium; JetBrains Mono for paths, commands and the terminal. No capitals, no Japanese.
 - **Shapes.** One hairline around a box with soft corners, space instead of rules. No sprites, plates, stripes, offset shadows, texture or catalogue numbers. A state is a shape, a color and a word.
 - **The city**, in a theme that has one, is dim, still and low: beside the title of a page, and taller only on the Zone while nothing runs.
 - **Motion.** Almost none, so the effects switch is not offered.
-- Text is at least 4.5:1 on its ground.
+- Text is at least 4.5:1 on its ground, also on a tint of it.
+- **Icon.** One large pale shape cut by the ground, with a light where the theme has one. Each has an outline of its own, as the phone's status bar shows only that.
 
 **Adding one** takes no new styles:
 
-1. A line in `THEMES` in `shared/themes.ts`: its name, `quiet`, `city`, its ground, and the color of the dot on the tab's icon.
-2. A block of colors in `web/src/styles/themes.css`, with the same names as Night city's (the `--city-*` ones only if it has the city; the tests ask for all of them, and for the contrast).
+1. Its id and a line in `THEMES` in `shared/themes.ts`: its name, `quiet`, `city`, its ground, and the color of the dot on the tab's icon.
+2. A block of colors in `web/src/styles/themes.css`, with the same names as Night city's (the `--city-*` ones only if it has the city). `--on-accent`, the words on the main button, is the ground unless that is too light for it. A theme that zen mode has too shares its block in `zen-themes.css`, and only what differs is in `themes.css`. The tests ask for every color, for the contrast, and that the states stand apart from the accent.
 3. A drawing in `DRAWINGS` in `web/scripts/build-sprites.ts`, then `npm run sprites` in `web/` for its icons.
 
 The choice on the System page, the page and manifest the server writes, the terminal and the notifications follow from these.

@@ -300,7 +300,48 @@ const nightCity: Drawing = (x, tileY) => {
   return Math.hypot(x - 0.52, y - 0.48) < 0.4 ? [214, 211, 202, 255] : null;
 };
 
-const DRAWINGS: Record<Exclude<ThemeId, 'original'>, Drawing> = { 'night-city': nightCity };
+// The others are of the same family: one large pale shape, cut by the ground.
+
+/** Concrete: a wall with an archway, and a red light beside it. */
+const concrete: Drawing = (x, y) => {
+  if (Math.hypot(x - 0.7, y - 0.33) < 0.075) return parseColour('#d9675f');
+  const wall = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.36;
+  const arch = Math.hypot(x - 0.41, Math.min(y - 0.53, 0)) < 0.155;
+  return wall && !arch ? parseColour('#c6c9cd') : null;
+};
+
+/** Deep sea: the moon half in the water. */
+const deepSea: Drawing = (x, y) => {
+  if (Math.hypot(x - 0.5, y - 0.5) > 0.4) return null;
+  const wave = y - 0.5 - 0.035 * Math.sin((x - 0.5) * Math.PI * 5);
+  if (Math.abs(wave) < 0.035 || Math.abs(wave - 0.17) < 0.035) return null;
+  return parseColour(wave < 0 ? '#d7e4e6' : '#7acdbd');
+};
+
+/** Midnight: a thin moon and one star. */
+const midnight: Drawing = (x, y) => {
+  if (Math.hypot(x - 0.68, y - 0.38) < 0.07) return parseColour('#edf0f8');
+  return Math.hypot(x - 0.47, y - 0.52) < 0.38 && Math.hypot(x - 0.62, y - 0.4) > 0.33 ? parseColour('#b1b4f3') : null;
+};
+
+/** Forest: a fir before the moon. */
+const forest: Drawing = (x, y) => {
+  const side = Math.abs(x - 0.5);
+  const fir = [0.2, 0.36, 0.52].some((top, i) => y > top && y < top + 0.23 && side < (y - top) * (0.62 + 0.12 * i));
+  if (fir || (y > 0.7 && side < 0.035)) return null;
+  return Math.hypot(x - 0.5, y - 0.5) < 0.4 ? parseColour('#94d3a1') : null;
+};
+
+/** Slate: a round stone split into three sheets, each a little further along. */
+const slate: Drawing = (x, y) => {
+  const across = (x - 0.5) * 0.42 + (y - 0.5) * 0.91;
+  if (Math.abs(Math.abs(across) - 0.125) < 0.027) return null;
+  const sheet = across < -0.125 ? -1 : across > 0.125 ? 1 : 0;
+  const along = (x - 0.5) * 0.91 - (y - 0.5) * 0.42 - sheet * 0.07;
+  return Math.hypot(along, across) < 0.38 ? parseColour(['#dde2e6', '#a1c3db', '#6f90a6'][sheet + 1]!) : null;
+};
+
+const DRAWINGS: Record<Exclude<ThemeId, 'original'>, Drawing> = { 'night-city': nightCity, concrete, 'deep-sea': deepSea, midnight, forest, slate };
 for (const [id, drawing] of Object.entries(DRAWINGS) as [ThemeId, Drawing][]) {
   const folder = join(root, 'public', iconFolder(id));
   const ground = parseColour(themeOf(id).ground);

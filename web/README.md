@@ -867,7 +867,8 @@ with how to add one). `Settings.theme` is kept by the server, for all the person
   events socket tells them.
 - **Original** is the components as they are written. `data-quiet` is the quiet style, the same for every quiet theme:
   tokens first (`tokens.css`: edges, capitals, spacing, weights), then `plain.css` (shared with zen mode) and `quiet.css`.
-  Colors only ever stand in `themes.css`.
+  Colors only ever stand in `themes.css`; those of Deep sea, Midnight, Forest and Slate in `zen-themes.css`, as zen mode
+  has the same ones, and `themes.css` has what the app changes in them.
 - **A component with an ornament** leaves it out itself: `useQuiet()` (a quiet theme), `usePlain()` (also
   in zen mode), `useWords()` for a label written in capitals. A colored edge is
   `var(--edge) solid var(--edge-c, <color>)`, capitals are `var(--caps)`.
@@ -889,7 +890,7 @@ Only the sessions, in a quiet look of its own: Cmd+. or 禅 at the foot of the s
 foot of the list leaves. Remembered on this device (`tdz.zen`), offered only with a mouse or trackpad.
 
 - `<html data-zen="deep-sea">` swaps the tokens, the terminal's colors with them: the sizes and type in the
-  last blocks of `tokens.css`, the colors in `styles/zen-themes.css`. `styles/plain.css` (shared with the quiet themes) and `styles/zen.css` hold what tokens cannot
+  last blocks of `tokens.css`, the colors in `styles/zen-themes.css` (four blocks are also themes of the app). `styles/plain.css` (shared with the quiet themes) and `styles/zen.css` hold what tokens cannot
   say. Dialogs, menus and the terminal are the same components; only the list is another one.
 - **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
   letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and takes the theme's color (sea green in Deep sea).
