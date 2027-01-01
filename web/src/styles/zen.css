@@ -8,29 +8,6 @@
  */
 :root[data-zen] {
   /* ---------- everywhere ---------- */
-  *,
-  *::before,
-  *::after {
-    text-transform: none !important;
-  }
-  /* (xterm places its characters with letter-spacing) */
-  body :not(.xterm *) {
-    letter-spacing: 0 !important;
-  }
-  .jp,
-  .hazard,
-  .misprint::before,
-  .empty__stage,
-  .profile__who {
-    display: none;
-  }
-  .page,
-  .cursor::after {
-    animation: none;
-  }
-  .cursor::after {
-    display: none;
-  }
   ::selection {
     background: var(--term-selection);
   }
@@ -229,7 +206,7 @@
     line-height: 1.45;
     overflow-wrap: anywhere;
     pointer-events: none;
-    animation: zen-wait 1ms 250ms backwards;
+    animation: plain-wait 1ms 250ms backwards;
   }
   .ztip > :first-child {
     margin-bottom: 2px;
@@ -390,196 +367,12 @@
   }
 
   /* ---------- the terminal, and what is said around it ---------- */
-  /* Green on the top or the bottom line is tmux's own status line: a quiet band, with the color in the text. */
-  .xterm-rows > :is(:first-child, :last-child) .xterm-bg-2 {
-    background-color: var(--zen-bar) !important;
-    color: var(--zen-bar-text) !important;
-  }
-  .term__veil {
-    background: rgb(var(--bg-0-rgb) / 0.78);
-  }
-  .term__veil--lost {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .term__veil--opening {
-    background: none;
-    animation: zen-wait 1ms 400ms backwards;
-  }
-  .term__veil .term__veil-title {
-    color: var(--text-dim);
-    font-size: 0.9375rem;
-  }
-  .term__veil--lost .term__veil-title {
-    color: var(--amber);
-  }
-  .term__veil--gone .term__veil-title {
-    color: var(--text);
-  }
-  :is(.term__stale, .term__chip, .signin) {
-    padding: 4px 8px;
-    border: 0;
-    background: var(--bg-0);
-    color: var(--text-dim);
-    font-size: 0.875rem;
-    font-weight: 400;
-  }
-  .term__stale {
-    color: var(--amber);
-  }
-  .term__chip {
-    min-height: 32px;
-    padding: 0;
-  }
-  .term__chip-what {
-    padding: 0 8px;
-  }
-  .term__chip-act,
-  .term__chip:active .term__chip-act {
-    padding: 0 8px;
-    background: none;
-    color: var(--accent);
-  }
-  .term__chip-dims {
-    font-family: inherit;
-  }
-  .term__jump {
-    min-height: 30px;
-    padding: 0 12px 0 8px;
-    border-radius: 15px;
-    box-shadow: none;
-    font-weight: 400;
-  }
-  .term__jump svg {
-    width: 15px;
-    height: 15px;
-  }
-  .term__error {
-    border-color: var(--line-bright);
-    border-radius: var(--radius);
-    font-family: var(--font-ui);
-  }
-  .signin {
-    border-radius: var(--radius);
-  }
-  .signin strong {
-    font-weight: 400;
-  }
-  .sview__exit {
-    gap: 4px 10px;
-    min-height: 40px;
-    padding: 4px 0 0 8px;
-    border: 0;
-    background: none;
-    font-size: 0.875rem;
-  }
-  .sview__exit-text {
-    color: var(--c);
-    font-size: 0.875rem;
-    font-weight: 400;
-  }
-  .sview__exit--calm .sview__exit-text {
-    color: var(--text-dim);
-  }
-  .sview__exit-note {
-    font-family: var(--font-ui);
-  }
   .sview__dock {
     margin-top: 8px;
     border: 1px solid var(--line);
     border-radius: 8px;
   }
-  .sview__notice {
-    border: 0;
-    font-size: 0.8125rem;
-    font-weight: 400;
-  }
-  .kkey,
-  .compose__tool,
-  .compose__send {
-    border-color: transparent;
-    border-radius: 5px;
-    background: none;
-    box-shadow: none;
-    font-weight: 400;
-  }
-  .kkey {
-    border-color: var(--line);
-  }
-  .compose__send:not(:disabled) {
-    background: var(--accent);
-  }
-  .compose__text {
-    border-color: transparent;
-    border-radius: 5px;
-    font-size: 0.9375rem;
-  }
-  .compose__text:focus {
-    border-color: rgb(var(--red-rgb) / 0.6);
-    box-shadow: none;
-  }
-  .keybar__tray,
-  .compose__history {
-    border-radius: 8px;
-    box-shadow: none;
-  }
-  .selsheet__head {
-    padding-left: 8px; /* the text's own */
-    border: 0;
-    background: none;
-  }
-  .selsheet__btn {
-    min-height: 28px;
-    border-radius: var(--radius);
-    font-weight: 400;
-  }
-  /* nothing chosen, or nothing there */
-  .empty {
-    gap: 8px;
-    border: 0;
-    background: none;
-  }
-  .empty__title {
-    color: var(--text);
-    font-size: 1rem;
-  }
-
-  /* ---------- what opens: menus, panels, dialogs, messages ---------- */
-  .menu__sheet,
-  .upanel {
-    border: 1px solid var(--line-bright);
-    border-radius: 10px;
-    background: var(--bg-2);
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
-  }
-  .menu__sheet {
-    min-width: 200px;
-    margin-top: 4px;
-    padding: 5px;
-  }
-  .menu__item {
-    min-height: 32px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 5px;
-    font-size: 0.875rem;
-    font-weight: 400;
-  }
-  .menu__item:not(:disabled):hover {
-    background: rgb(var(--text-rgb) / 0.07);
-  }
-  .menu__note {
-    gap: 2px 10px;
-    padding: 6px 10px;
-    border: 0;
-    font-family: var(--font-ui);
-    font-size: 0.8125rem;
-  }
-  .menu__note .mono,
-  .menu__item .mono,
-  .gitmark {
-    font-family: var(--font-ui);
-  }
+  /* ---------- what opens: menus, panels, dialogs, messages (the rest is in plain.css) ---------- */
   /* the same size for every label a session carries: words, not stamps */
   .agent-tag,
   .tmuxmark,
@@ -593,288 +386,17 @@
   }
   .agent-tag__account,
   .agent-tag__fake,
-  .menu__note .tmuxmark,
-  .toggle__state {
+  .menu__note .tmuxmark {
     display: none;
   }
-  .shead__font button {
-    height: 26px;
-    border-color: transparent;
-    border-radius: 5px;
-    background: none;
-    font-weight: 400;
-  }
-  .shead__font button:hover:not(:disabled) {
-    border-color: transparent;
-    background: rgb(var(--text-rgb) / 0.07);
-  }
-
   .upanel {
     left: calc(100% + 8px);
     bottom: 10px;
     width: 340px;
   }
-  .upanel__head,
-  .upanel__foot {
-    border: 0;
-    background: none;
-  }
-  .upanel__head {
-    padding: 6px 6px 0 16px;
-  }
-  .upanel__title,
-  .modal__title {
-    font-size: 1rem;
-    font-weight: 600;
-  }
-  .uacc + .uacc {
-    border: 0;
-  }
-  .uacc {
-    padding: 6px 0 14px;
-  }
-  .uacc__name {
-    font-size: 0.875rem;
-    font-weight: 400;
-  }
-  .uacc__head .umark,
-  .umadeup {
-    display: none;
-  }
-  .uacc__at,
-  .ulimit__percent,
-  .accpick__used .mono {
-    font-family: var(--font-ui);
-  }
-  .accpick__one {
-    font-family: inherit;
-  }
-  .ulimit {
-    color: var(--text-dim);
-    font-size: 0.8125rem;
-  }
-  .ulimit .ubar,
-  .accpick .ubar {
-    height: 3px;
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .ubar--plain {
-    color: rgb(var(--red-rgb) / 0.75);
-  }
-
-  .modal {
-    --accent: var(--red); /* one accent, whatever a dialog is keyed to */
-    --accent-rgb: var(--red-rgb);
-    border: 1px solid var(--line-bright);
-    border-radius: 12px;
-    box-shadow: 0 16px 48px rgb(0 0 0 / 0.34);
-  }
-  .modal::backdrop {
-    background: rgb(var(--bg-0-rgb) / 0.74);
-  }
-  .modal__frame {
-    overflow: hidden;
-    border-radius: 12px;
-  }
-  .modal__head {
-    min-height: 48px;
-    padding: 4px 8px 0 20px;
-    border: 0;
-  }
-  .modal__body {
-    padding: 8px 20px 20px;
-  }
-  .modal__foot {
-    padding: 12px 16px;
-    border: 0;
-    background: none;
-  }
-  :is(.modal__close, .upanel__close) {
-    border-radius: var(--radius);
-  }
-  :is(.modal__close, .upanel__close) svg {
-    width: 14px;
-    height: 14px;
-  }
-  .modal__body strong {
-    font-family: inherit;
-    font-size: inherit;
-    font-weight: 600;
-  }
-  .addacc__next {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .addacc__title {
-    color: var(--text-dim);
-    font-weight: 400;
-  }
-  .section-title {
-    margin-bottom: 8px;
-    color: var(--text-dim);
-    font-weight: 400;
-  }
-  .section-title::before,
-  .section-title::after {
-    display: none;
-  }
-
-  .btn {
-    min-height: 32px;
-    padding: 0 14px;
-    border-color: var(--btn-c);
-    border-radius: var(--radius);
-    box-shadow: none;
-    font-size: 0.875rem;
-    font-weight: 400;
-    transition: none;
-  }
-  .btn:not(:disabled):active {
-    transform: none;
-    box-shadow: none;
-  }
-  .btn--sm {
-    min-height: 28px;
-    padding: 0 11px;
-    font-size: 0.8125rem;
-  }
-  .btn--ghost {
-    --btn-c: transparent;
-    --btn-fill: rgb(var(--text-rgb) / 0.06);
-  }
-  .btn--ghost:not(:disabled):hover {
-    --btn-c: transparent;
-    --btn-fill: rgb(var(--text-rgb) / 0.1);
-  }
-  .btn.btn--danger {
-    --btn-c: transparent;
-    padding-left: 14px;
-    background: rgb(var(--danger-rgb) / 0.1);
-  }
-  .btn.btn--danger.btn--sm {
-    padding-left: 11px;
-  }
-  .btn.btn--danger:not(:disabled):hover {
-    --btn-c: transparent;
-    background: rgb(var(--danger-rgb) / 0.17);
-  }
-  .btn:disabled,
-  .btn.is-busy {
-    --btn-c: transparent;
-    border-style: solid;
-    background: rgb(var(--text-rgb) / 0.04);
-  }
-
-  /* fields and choices: a fill, and the accent around the chosen one */
-  .field__label {
-    font-weight: 400;
-  }
-  .field__box,
-  .field__box:focus-within {
-    border: 1px solid var(--line-bright);
-    border-radius: var(--radius);
-  }
-  .field__box:focus-within {
-    border-color: rgb(var(--red-rgb) / 0.6);
-  }
-  .field--error .field__box {
-    border-color: var(--danger);
-  }
-  .locfield--exists .field__box {
-    border-color: var(--line-bright);
-  }
-  .field__prefix {
-    display: none;
-  }
-  .field__input {
-    font-size: 0.875rem;
-  }
-  :is(.profile, .accpick__one, .recent, .fold, .locfield__option, .wtree, .newsess__fake, .newsess__needs, .newsess__error) {
-    border: 1px solid var(--line-bright);
-    border-radius: var(--radius);
-    background: none;
-  }
-  .profile {
-    min-height: 52px;
-  }
-  .profile.is-selected,
-  .accpick__one.is-selected {
-    border-color: rgb(var(--red-rgb) / 0.65);
-    background: rgb(var(--red-rgb) / 0.07);
-    box-shadow: none;
-  }
-  .profile.is-selected::after,
-  .accpick__one.is-selected::after {
-    width: 9px;
-    height: 5px;
-    border-width: 0 0 1.5px 1.5px;
-    border-color: var(--red);
-  }
-  :is(.profile, .accpick__one):not(.is-selected, :disabled):hover {
-    border-color: rgb(var(--text-rgb) / 0.3);
-  }
-  :is(.profile__name, .accpick__name, .toggle__label, .gitrow__where-label) {
-    font-size: 0.875rem;
-    font-weight: 400;
-  }
-  .profile__cmd {
-    color: var(--text-faint);
-    opacity: 1;
-  }
-  .recent.is-selected {
-    border-color: rgb(var(--red-rgb) / 0.65);
-    box-shadow: none;
-  }
-  .recent__pick,
-  .recent__forget {
-    min-height: 30px;
-  }
-  .recent__pick {
-    color: var(--text-dim);
-  }
-  .recent.is-selected .recent__pick {
-    color: var(--text-bright);
-    font-weight: 400;
-  }
-  .recent__forget {
-    width: 28px;
-    border: 0;
-  }
-  .fold__aside {
-    font-weight: 400;
-  }
-  .toggle__track {
-    width: 36px;
-    height: 20px;
-    border-radius: 10px;
-  }
-  .toggle__thumb {
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    transition: none;
-  }
-  .toggle[aria-checked='true'] .toggle__track {
-    background: rgb(var(--accent-rgb) / 0.16);
-  }
-  .toggle[aria-checked='true'] .toggle__thumb {
-    transform: translateX(16px);
-  }
   .skeleton {
     border: 0;
     background: none;
-  }
-
-  .toast {
-    border: 1px solid var(--line-bright);
-    border-radius: 10px;
-    background: var(--bg-2);
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
-    font-size: 0.875rem;
   }
   .toast__tag,
   .toast__light {
@@ -890,9 +412,6 @@
   }
   .toast__close {
     border: 0;
-  }
-  .light__dot {
-    animation: none;
   }
 }
 
@@ -932,8 +451,4 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 140ms;
-}
-/* not at once, for what would only flash: a tip on the way past, "Opening" */
-@keyframes zen-wait {
-  from { visibility: hidden; }
 }

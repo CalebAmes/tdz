@@ -5,9 +5,9 @@
   border: 1px solid transparent;
   background: none;
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: var(--bold);
 }
 .rename--idle {
   display: flex;
@@ -43,7 +43,7 @@
   max-width: 36ch;
   outline: none;
   border-color: var(--text-dim);
-  border-left: 3px solid var(--red);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--red));
   background: var(--bg-1);
   caret-color: var(--red);
   font-size: 1rem; /* 16px, so iOS does not zoom the page on focus */

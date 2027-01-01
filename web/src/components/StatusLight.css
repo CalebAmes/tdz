@@ -10,8 +10,8 @@
   color: var(--c);
   font-family: var(--font-label);
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.12em * var(--spread));
   line-height: 1;
   white-space: nowrap;
 }
@@ -25,7 +25,7 @@
   color: var(--text-faint);
   font-family: var(--font-jp);
   font-size: var(--fs-micro);
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--spread));
 }
 
 .light--busy { --c: var(--state-busy); }

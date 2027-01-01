@@ -12,8 +12,8 @@
 }
 .launch__error {
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
-  border-left-width: 4px;
+  border: 1px solid var(--danger);
+  border-left-width: var(--edge);
   background: var(--bg-1);
   overflow-wrap: anywhere;
 }
@@ -35,9 +35,9 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .launch__with-note {
   color: var(--amber);

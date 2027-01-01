@@ -1,0 +1,994 @@
+/*
+ * The quiet style (<html data-quiet>, hooks/useTheme.ts): how every quiet theme looks, whatever its colors
+ * (themes.css). What it shares with zen mode is in plain.css, and what a token can say (edges, capitals, weights,
+ * sizes) in tokens.css. Here is the rest: rounded boxes with one hairline, room instead of rules, states told by a
+ * small sign and a word. Red is for the main action and for where you are.
+ */
+:root[data-quiet] {
+  /* ---------- type ---------- */
+  :is(h1, h2, h3) {
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  a {
+    text-decoration-thickness: 1px;
+  }
+  :focus-visible {
+    outline-width: 1.5px;
+  }
+  ::selection {
+    background: var(--term-selection);
+  }
+  .page-head {
+    padding: 0;
+    border: 0;
+  }
+  .section-title {
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  /* small labels: a word on a tint of its own color */
+  .kbmeta__tags li,
+  :is(.tag, .agent-tag, .tmuxmark, .gitmark__wt, .clevel__warn, .mcps__mark, .mcps__chip, .atree__stencil) {
+    padding: 0 7px;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(var(--text-rgb) / 0.07);
+    color: var(--text-dim);
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.6;
+  }
+  .tmuxmark__name {
+    font-family: inherit;
+  }
+  .agent-tag__fake {
+    border-color: var(--line-bright);
+    color: var(--text-faint);
+  }
+  .agent-tag:has(.agent-tag__account) {
+    padding-left: 17px;
+  }
+  .agent-tag__account {
+    top: 50%;
+    bottom: auto;
+    left: 7px;
+    width: 5px;
+    height: 5px;
+    margin-top: -2px;
+    border-radius: 50%;
+  }
+  :is(.zone__needs, .zone__turn, .tag--amber, .clevel__warn) {
+    background: rgb(var(--amber-rgb) / 0.13);
+    color: var(--amber);
+  }
+  .zone__turn {
+    background: rgb(var(--state-turn-rgb) / 0.13);
+    color: var(--state-turn);
+  }
+
+  /* what is read is set for reading; the terminal's letters are for what it would say */
+  :is(.sys__note, .sig__device-facts, .agents__count, .atree__foot, .arow__facts, .cdoc__facts, .cskill__facts, .mcps__summary, .mcp__quiet, .mcpg__count, .tmx__more, .zone__loading, .kbcard__changed, .kbcover__when, .kbtree__count, .kbcard__n, .kbsearch__status, .kbpage__foot, .kbmeta__facts, .tmx__others, .fold__row, .ahead__with-what.is-unset) {
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+  }
+  .agents__count {
+    padding: 0;
+    background: none;
+    font-size: 0.9375rem;
+  }
+
+  /* ---------- a state: its sign, its color and its word ---------- */
+  .light {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+  /* every sign is as wide as the widest, so the words stand under each other */
+  .light__dot {
+    margin-inline: 1px;
+  }
+  .light--busy .light__dot {
+    width: 8px;
+    height: 8px;
+    margin: 1px 2px;
+    border-radius: 50%;
+  }
+  .light--idle .light__dot {
+    margin: 1px 2px;
+    border: 1.5px solid var(--c);
+    border-radius: 50%;
+    background: none;
+  }
+  .light--dead .light__dot {
+    width: 9px;
+    height: 9px;
+    margin-inline: 1.5px;
+    clip-path: polygon(0 14%, 14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%);
+  }
+  .light--offline .light__dot {
+    height: 2px;
+    border: 0;
+    border-radius: 1px;
+    background: var(--c);
+  }
+
+  /* ---------- the frame ---------- */
+  .nav,
+  .strip {
+    border-color: var(--line);
+    background: var(--bg-0);
+  }
+  .nav__link {
+    color: var(--text-dim);
+  }
+  .nav__icon svg,
+  .nav__toggle svg {
+    width: 20px;
+    height: 20px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+  .nav__link.is-active {
+    color: var(--text-bright);
+  }
+  .nav__link.is-active .nav__icon {
+    color: inherit;
+  }
+  .nav__link::before {
+    height: 2px;
+    border-radius: 1px;
+  }
+  .strip--offline {
+    border-bottom: 1px solid rgb(var(--danger-rgb) / 0.7);
+    border-image-source: none; /* (the minifier loses "border-image: none") */
+  }
+  .strip__logo {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .strip__facts,
+  .strip__clock,
+  .nav__foot {
+    font-family: var(--font-ui);
+  }
+  .strip__clock {
+    font-size: var(--fs-micro);
+  }
+
+  /* ---------- boxes ---------- */
+  .tmx--cards .tmx__item,
+  :is(.panel, .atree, .clevel, .mcpg, .ahead, .kbcard, .kbsrc__side, .kbpage, .kbcover, .kbhits, .fedit, .legacy, .mcp__none, .archive__note, .scard, .spage__main, .spage__nosignal, .zone__loading, .ctxset, .fold) {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-box);
+    background: var(--bg-1);
+  }
+  .panel::before,
+  .kbpage::before {
+    content: none;
+  }
+  .panel__head {
+    min-height: 0;
+    padding: var(--sp-4) 20px 0;
+    border: 0;
+  }
+  .panel__title {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .panel__body {
+    padding: var(--sp-3) 20px 20px;
+  }
+  .readouts :is(dt, dd) {
+    font-family: var(--font-ui);
+    font-weight: 400;
+  }
+  .empty {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-box);
+    background: var(--bg-1);
+  }
+  .empty__title {
+    font-weight: 500;
+  }
+  :is(.adlg__targets, .anote--editing, .kbpage__copy, .kbframe, .project__better, .wtree__ask) {
+    border-radius: var(--radius);
+  }
+  .adlg__targets {
+    border-top: 1px solid var(--line);
+  }
+  .wtree__hazard,
+  .offline__sprite {
+    display: none;
+  }
+  .sig__steps li::before {
+    border-color: var(--line-bright);
+    border-radius: 50%;
+    color: var(--text-dim);
+  }
+  .skeleton {
+    border: 0;
+    border-radius: var(--radius-box);
+    background: rgb(var(--text-rgb) / 0.04);
+  }
+  .skeleton--line {
+    border-radius: 4px;
+  }
+  /* (of a CLI the agent does not run on: quieter by its ground, still to be read) */
+  .clevel.is-muted :is(.clevel__head, .clevel__body),
+  .mcpg.is-muted :is(.mcpg__head, .mcpg__list, .mcpg__none) {
+    opacity: 1;
+  }
+  :is(.clevel, .mcpg).is-muted {
+    border-style: dashed;
+    background: none;
+  }
+  /* what went wrong, and what to look at: a tint and a line of its color */
+  :is(.newsess__error, .launch__error, .adlg__error, .ctxset__error, .pform__error, .wtrees__error) {
+    border: 1px solid rgb(var(--danger-rgb) / 0.45);
+    border-radius: var(--radius);
+    background: rgb(var(--danger-rgb) / 0.07);
+  }
+  :is(.link-notice, .linkp__nosignal, .sig__note, .sig__problem, .sig__obstacle) {
+    --c: var(--amber);
+    --c-rgb: var(--amber-rgb);
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid rgb(var(--c-rgb) / 0.35);
+    border-radius: var(--radius);
+    background: rgb(var(--c-rgb) / 0.06);
+  }
+  :is(.link-notice--offline, .linkp__nosignal, .sig__note--error, .sig__problem) {
+    --c: var(--danger);
+    --c-rgb: var(--danger-rgb);
+  }
+  .sig__note--ok {
+    --c-rgb: var(--jade-rgb);
+  }
+  :is(.link-notice, .linkp__nosignal) strong {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  /* ---------- buttons and switches ---------- */
+  .btn {
+    font-weight: 500;
+  }
+  /* one thing on a page is the main action: what every box in a row offers is not it */
+  :is(.scard, .tmx, .atree, .clevel, .kbpage, .panel:not(.sg *)) .btn--primary:not(.profed__editing .btn) {
+    --btn-c: transparent;
+    --btn-fill: rgb(var(--text-rgb) / 0.08);
+    --btn-text: var(--text);
+  }
+  :is(.scard, .tmx, .atree, .clevel, .kbpage, .panel:not(.sg *)) .btn--primary:not(.profed__editing .btn, :disabled):hover {
+    --btn-c: transparent;
+    --btn-fill: rgb(var(--text-rgb) / 0.14);
+  }
+  .btn.is-pressed {
+    --btn-c: rgb(var(--text-rgb) / 0.55);
+    --btn-fill: rgb(var(--text-rgb) / 0.1);
+    --btn-text: var(--text-bright);
+  }
+  /* among others it is only a word; where it is the question, it has its color */
+  .btn.btn--danger.btn--sm:not(.stopask .btn, .wtree__ask .btn) {
+    --btn-text: var(--text-dim);
+    background: none;
+  }
+  .btn.btn--danger.btn--sm:not(:disabled):hover {
+    --btn-text: var(--danger);
+    background: rgb(var(--danger-rgb) / 0.1);
+  }
+  .toggle,
+  .toggle[aria-checked='true'] {
+    --accent: var(--text);
+    --accent-rgb: var(--text-rgb);
+  }
+  .choice {
+    padding-left: calc(36px + var(--sp-3));
+  }
+  .sig__fixed {
+    padding-left: calc(36px + var(--sp-3));
+  }
+  .choices .choice {
+    padding-left: 0;
+  }
+  :is(.choice__label, .sig__fixed-label, .sig__label) {
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  :is(.choice__hint, .toggle__hint, .sig__fixed-hint, .sig__hint, .field__hint) {
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+  }
+  .sig__head {
+    font-size: 0.8125rem;
+  }
+  .sig__head::after,
+  .clevel__part-title::after {
+    content: none;
+  }
+
+  /* ---------- sessions, as cards ---------- */
+  .scard {
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+  }
+  .scard::before,
+  .scard__stage,
+  .scard__prompt {
+    display: none;
+  }
+  .scard--needs {
+    border-color: rgb(var(--c-rgb) / 0.5);
+    background: linear-gradient(rgb(var(--c-rgb) / 0.05), rgb(var(--c-rgb) / 0.05)), var(--bg-1);
+  }
+  .scard--needs .scard__top {
+    margin-top: 0;
+  }
+  .scard--needs .scard__status .light,
+  .slist__item--needs .slist__row > .light {
+    padding: 0;
+    background: none;
+    color: var(--c);
+  }
+  .scard--needs .scard__status .light__dot,
+  .slist__item--needs .light__dot {
+    background: var(--c);
+  }
+  :is(.scard--dead, .scard--done, .scard--lost) {
+    background: none;
+  }
+  .scard__name {
+    font-size: 1.0625rem;
+    font-weight: 500;
+  }
+  .scard__said {
+    order: 1; /* under the name, as in the list */
+    color: var(--text);
+  }
+  .scard__meta,
+  .scard__marks {
+    order: 2;
+  }
+  .scard__line {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .scard .scard__text {
+    color: var(--text-dim);
+  }
+  .scard__meta,
+  .scard__up {
+    font-family: var(--font-ui);
+  }
+  .scard__foot {
+    margin-top: auto;
+  }
+  .scard__up :is(span) {
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- sessions, as a list ---------- */
+  .slist,
+  .tmx--rows .tmx__list {
+    gap: 2px;
+  }
+  .slist__item {
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+  }
+  .slist__what {
+    gap: 4px;
+  }
+  .slist__name {
+    font-weight: 500;
+  }
+  .slist__path,
+  .tmx__facts,
+  .tmx__where {
+    font-family: var(--font-ui);
+  }
+  .slist__said {
+    color: var(--text);
+  }
+  .slist__item--needs {
+    border-color: rgb(var(--amber-rgb) / 0.4);
+    background: rgb(var(--amber-rgb) / 0.05);
+  }
+  .slist__item:not(.is-selected):hover {
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.035);
+  }
+  .slist__item--needs:not(.is-selected):hover {
+    border-color: rgb(var(--amber-rgb) / 0.4);
+  }
+  .slist__item.is-selected {
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.07);
+    box-shadow: none;
+  }
+  /* where you are */
+  .slist__item.is-selected::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: -1px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--red);
+  }
+  .is-held > .slist__item {
+    border-color: var(--line-bright);
+    background: var(--bg-3);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.4);
+  }
+  .tmx__item {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+  }
+  .tmx__title::before {
+    content: none;
+  }
+  .tmx--rows .tmx__end {
+    border: 0;
+  }
+  .tmx--rows .tmx__item:has(.tmx__open:hover) {
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.035);
+  }
+  .spage__title {
+    font-size: 1.25rem;
+  }
+
+  /* ---------- a session ---------- */
+  .spage__main .sview,
+  .spage__main .spage__hint {
+    border-radius: calc(var(--radius-box) - 1px);
+  }
+  .spage__main .term {
+    border-radius: 0 0 calc(var(--radius-box) - 1px) calc(var(--radius-box) - 1px);
+  }
+  .spage__hint {
+    border: 0;
+    background: none;
+  }
+  .shead {
+    padding-left: max(var(--sp-3), var(--safe-l));
+    border-left: 0;
+    border-bottom-color: var(--line);
+    background: none;
+  }
+  .shead :is(.shead__tool, .shead__toggle, .shead__font button),
+  .shead > .menu--wide .menu__trigger {
+    border-color: transparent;
+    border-radius: var(--radius);
+    background: none;
+    font-weight: 400;
+  }
+  .shead :is(.shead__tool, .shead__toggle, .shead__font button):not(:disabled):hover,
+  .shead > .menu--wide .menu__trigger:hover,
+  .shead__toggle--on.shead__toggle--on {
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.07);
+  }
+  .shead__path,
+  .shead__dims {
+    font-family: var(--font-ui);
+  }
+  .rename {
+    border-radius: var(--radius);
+    font-weight: 500;
+  }
+  .rename--editing {
+    border: 1px solid rgb(var(--text-rgb) / 0.4);
+  }
+  .term__chip-act,
+  .term__chip:active .term__chip-act {
+    color: var(--text-bright);
+    font-weight: 500;
+  }
+  .selsheet__head {
+    padding-top: calc(4px + var(--safe-t));
+    padding-bottom: 4px;
+  }
+  .sview__exit {
+    padding: var(--sp-2) calc(var(--sp-3) + var(--safe-r)) var(--sp-2) calc(var(--sp-3) + var(--safe-l));
+    border-top: 1px solid var(--line);
+  }
+  .sview__dock {
+    border-color: var(--line);
+    background: none;
+  }
+
+  /* ---------- what opens ---------- */
+  .usheet__sheet {
+    border: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .usheet .upanel__head::before {
+    border-radius: 2px;
+  }
+  .toast {
+    --radius-in: 9px;
+  }
+  .toast--needs {
+    border-color: rgb(var(--state-waiting-rgb) / 0.6);
+  }
+  .toast__tag {
+    font-size: 0.8125rem;
+  }
+  .toast__action {
+    background: none;
+    color: var(--c);
+    font-weight: 500;
+  }
+  .toast__close {
+    border: 0;
+  }
+  .umark {
+    border-radius: 50%;
+  }
+  .urow__name {
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  /* ---------- agents ---------- */
+  /* the color an agent was given is a small sign here, and softer: it was picked for another ground */
+  :is(.ahead, .arow, .apage, .agent-name, .agent-pick, .kbcard, .kbsrc__head) {
+    --own: color-mix(in oklab, var(--agent-color, var(--kb-color, var(--text-faint))) 70%, var(--text-dim));
+  }
+  .agent-name {
+    color: var(--text-dim);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .agent-name::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+  .agent-name:not(.agent-name--unknown)::before {
+    background: var(--own);
+  }
+  .cascade__step--own .cascade__node {
+    border-color: var(--own);
+    background: var(--own);
+  }
+  :is(.adlg__choice, .pform__kind) {
+    min-height: var(--control-h);
+    border-radius: var(--radius);
+  }
+  :is(.adlg__choice, .pform__kind).is-selected {
+    border-color: rgb(var(--chosen-rgb) / 0.6);
+    background: rgb(var(--chosen-rgb) / 0.07);
+    box-shadow: none;
+    color: var(--text-bright);
+  }
+  .adlg__plan {
+    border: 0;
+    border-radius: var(--radius);
+    background: rgb(var(--text-rgb) / 0.04);
+  }
+  .adlg__plan-title {
+    color: var(--text);
+  }
+  .agent-pick .profile__name::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--own);
+    vertical-align: 0.08em;
+  }
+  .agent-pick .profile__name {
+    color: var(--text);
+  }
+  .atree__head {
+    border-color: var(--line);
+    background: none;
+  }
+  .atree__label {
+    font-size: 1rem;
+  }
+  /* an agent's color: a dot before its name */
+  .arow__bar {
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    margin: 0;
+    border-radius: 50%;
+    background: var(--own);
+  }
+  .arow__name {
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .arow__badge--none {
+    font-style: normal;
+  }
+  .ahead {
+    padding-left: 0;
+    box-shadow: none;
+  }
+  .ahead__body {
+    padding: var(--sp-3) 20px 20px;
+  }
+  .ahead__stage {
+    display: none;
+  }
+  .ahead__title {
+    padding: 0;
+  }
+  .ahead__title h1 {
+    color: var(--text);
+  }
+  .ahead__title h1::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: var(--own);
+    vertical-align: 0.1em;
+  }
+  .ahead__colour,
+  .ahead__pick {
+    border-radius: var(--radius);
+  }
+  .ahead__colour {
+    min-height: var(--control-h-sm);
+    padding: 0 11px;
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.06);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .ahead__swatch {
+    width: 8px;
+    height: 8px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--own);
+  }
+  .ahead__meta {
+    position: absolute;
+    top: var(--sp-3);
+    right: 20px;
+    margin: 0;
+  }
+  .ahead__body {
+    position: relative;
+  }
+  .ahead__colours {
+    position: absolute;
+    top: calc(var(--sp-3) + var(--control-h-sm) + 6px);
+    right: 20px;
+    z-index: var(--z-menu, 20);
+    width: min-content;
+    min-width: min(calc(6 * var(--tap) + 5 * var(--sp-2) + 2 * var(--sp-3)), calc(100% - 40px));
+    padding: var(--sp-3);
+    border: 1px solid var(--line-bright);
+    border-radius: var(--radius-box);
+    background: var(--bg-2);
+  }
+  .ahead__pick {
+    border-width: 10px;
+    border-color: var(--bg-2);
+    outline: 0;
+    border-radius: 50%;
+  }
+  .ahead__pick.is-selected {
+    border-color: var(--bg-2);
+    outline: 1.5px solid var(--text);
+    outline-offset: -5px;
+  }
+  .ctrail__link {
+    border: 1px solid var(--line-bright);
+    border-radius: var(--radius);
+    background: none;
+  }
+  .ctrail__sum {
+    font-family: var(--font-ui);
+  }
+  .cascade__step::before {
+    width: 1px;
+    left: calc(var(--node) / 2 - 0.5px);
+  }
+  .cascade__step:not(.cascade__step--global) .cascade__node {
+    border-width: 1.5px;
+    border-radius: 50%;
+  }
+  .cascade__thin {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  :is(.clevel__head, .mcpg__head) {
+    padding: var(--sp-3) 20px 0;
+    border: 0;
+    background: none;
+  }
+  .clevel__body {
+    padding: var(--sp-2) 20px var(--sp-4);
+  }
+  .clevel__role,
+  .clevel--own .clevel__role,
+  .clevel--root .clevel__role {
+    padding: 0;
+    background: none;
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .clevel__count {
+    color: var(--text-dim);
+  }
+  :is(.clevel__open, .clevel__quiet, .clevel__kb-go, .cascade__thin-add, .ahead__crumb, .apage__back, .kbsrc__crumb, .legacy__toggle) {
+    font-weight: 400;
+  }
+  .clevel__kb {
+    border: 1px solid var(--line-bright);
+    border-radius: var(--radius);
+    background: none;
+  }
+
+  /* ---------- the archive ---------- */
+  .kbcard__side {
+    flex-direction: column;
+  }
+  .kbcard__title {
+    font-size: 1.0625rem;
+  }
+  .kbcard__open::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--own);
+    vertical-align: 0.08em;
+  }
+  .kbcard__count {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+    color: var(--text-dim);
+  }
+  .kbcard__n {
+    font-size: 0.9375rem;
+  }
+  .kbcard__unit,
+  .kbcard__forget {
+    font-weight: 400;
+  }
+  .kbsrc__head {
+    padding-left: var(--sp-3);
+    border-left: 0;
+  }
+  .kbcover__no {
+    display: none;
+  }
+  .kbsearch {
+    border: 1px solid var(--line-bright);
+    border-radius: var(--radius);
+  }
+  .kbsearch:focus-within {
+    border-color: rgb(var(--text-rgb) / 0.5);
+  }
+  .kbsearch:focus-within .kbsearch__icon {
+    color: var(--text-dim);
+  }
+  .kbsearch__input {
+    font-family: var(--font-ui);
+  }
+  .kbsearch__clear {
+    border: 0;
+  }
+
+  .kbtree__file {
+    border-left-width: 2px;
+  }
+  .kbtree__file.is-current .kbicon {
+    color: var(--text-dim);
+  }
+
+  /* ---------- a document ---------- */
+  .kbmeta,
+  .kbdoc h2 {
+    border-color: var(--line);
+  }
+  .kbdoc h2 {
+    padding-top: 0;
+    border: 0;
+    font-size: 1.375rem;
+  }
+  .kbdoc h2::before {
+    content: none;
+  }
+  .kbdoc ul > li::before {
+    top: 0.68em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+  .kbdoc blockquote::before {
+    width: 2px;
+    background: var(--line-bright);
+  }
+  .kbdoc hr {
+    height: 1px;
+    background: var(--line-bright);
+  }
+  .kbdoc pre,
+  .kbdoc__scroll,
+  .kbdoc details,
+  .kbdoc__fig img,
+  .kbpage__image {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .kbdoc :not(pre) > code,
+  .kbdoc kbd,
+  :is(.archive__foot, .archive__blank) code {
+    border-radius: 4px;
+  }
+  .kbdoc pre[data-lang]::before {
+    border: 0;
+    background: none;
+  }
+  .kbdoc th {
+    background: none;
+  }
+  .kbdoc__check {
+    border-radius: 3px;
+  }
+  .kbdoc__check.is-checked {
+    border-color: var(--text-dim);
+    background: var(--text-dim);
+  }
+
+  /* ---------- the editor ---------- */
+  .fedit__head,
+  .fedit__status,
+  .kbpage__head {
+    background: none;
+  }
+  .kbpage__head {
+    background: var(--bg-1);
+  }
+  .fedit__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: none;
+  }
+
+  /* ---------- System ---------- */
+  .profed__row {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .profed__editing {
+    border: 1px solid var(--line-bright);
+    border-radius: var(--radius);
+    background: none;
+  }
+  .ctxlist__items {
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .ctxlist__add {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .ctxlist__btn--add {
+    color: var(--text-dim);
+  }
+  .ctxset__stepper {
+    border-radius: var(--radius);
+  }
+  .ctxset__cli {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  :root[data-quiet] {
+    .strip {
+      padding-right: var(--sp-6);
+    }
+    .nav__brand {
+      padding: var(--sp-4) var(--sp-4) var(--sp-1);
+      border: 0;
+    }
+    .nav__mark {
+      border-radius: 6px;
+    }
+    .nav__words {
+      min-height: 0;
+    }
+    .nav__logo {
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+    .nav__link {
+      height: 40px;
+      font-size: 0.9375rem;
+      font-weight: 400;
+    }
+    .nav__link.is-active {
+      background: none;
+      font-weight: 500;
+    }
+    .nav__link::before {
+      top: 11px;
+      bottom: 11px;
+      width: 2px;
+      height: auto;
+    }
+    .nav__foot,
+    .usage__rows {
+      border-color: var(--line);
+    }
+    .nav__tip,
+    &[data-nav='rail'] .nav__label,
+    &[data-nav='rail'] .usage__tip {
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      font-size: 0.8125rem;
+      font-weight: 400;
+    }
+  }
+}
+
+/* ---------- the Zone while nothing runs: the city comes down the page, and the words stand under it ---------- */
+:root[data-quiet] .zone__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+:root[data-quiet] .zone__empty--city {
+  padding-top: calc(var(--horizon) - 8px);
+}
+:root[data-quiet] .zone__empty .btn {
+  margin-top: var(--sp-2);
+}
+:root[data-quiet]:has(.zone__empty--city) {
+  --horizon: clamp(240px, 42vh, 460px);
+}
+
+/* the city far back: a still, dim skyline without a glow over it. At the top of a page it is a low line beside the
+   title, gone before the first box */
+:root[data-quiet] {
+  --horizon: 140px;
+
+  &:not(:has(.zone__empty--city)) .bg {
+    opacity: 0.8;
+    mask-image: linear-gradient(to right, transparent 22%, #000 75%);
+  }
+  .sky::before {
+    content: none;
+  }
+  .sky__moon {
+    top: 34%;
+    height: min(22%, 110px);
+    box-shadow: none;
+    opacity: 0.5;
+  }
+  .sky__moon::after {
+    content: none;
+  }
+}

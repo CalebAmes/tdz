@@ -5,6 +5,7 @@ import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../.
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
+import { usePlain } from '../../hooks/useTheme.ts';
 import { useZen } from '../../hooks/useZen.ts';
 import { accountsOf } from '../../lib/accounts.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
@@ -207,6 +208,7 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
  */
 export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
   const zen = useZen();
+  const plain = usePlain();
   const desktop = useIsDesktop() && !zen;
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
@@ -349,7 +351,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 </MenuItem>
               )}
               <div className="menu__note">
-                <span>{zen ? 'Text size' : 'TEXT SIZE'}</span>
+                <span>{plain ? 'Text size' : 'TEXT SIZE'}</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
               </div>
               {zen && <ZenThemeRow />}

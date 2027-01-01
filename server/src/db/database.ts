@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { MIGRATIONS } from "./migrations.ts";
+import type { Migration } from "./migrations.ts";
 
 export type Db = DatabaseSync;
 
@@ -42,14 +43,14 @@ function userVersion(db: Db): number {
 }
 
 /** Applies the migration steps this database has not seen yet. Step N leaves user_version at N. */
-export function migrate(db: Db, steps: readonly ((db: Db) => void)[] = MIGRATIONS): void {
+export function migrate(db: Db, steps: readonly Migration[] = MIGRATIONS): void {
   const from = userVersion(db);
   if (from > steps.length) {
     throw new Error(`The database is at version ${from}, newer than this TDZ (${steps.length}). Update TDZ or use another data directory.`);
   }
   for (let version = from + 1; version <= steps.length; version++) {
     transaction(db, () => {
-      steps[version - 1]!(db);
+      steps[version - 1]!(db, from === 0);
       db.exec(`PRAGMA user_version = ${version}`);
     });
   }

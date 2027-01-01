@@ -1,8 +1,10 @@
 import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { iconFolder } from '../../../shared/themes.ts';
 import { useHealth } from '../hooks/useHealth.tsx';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
+import { useTheme } from '../hooks/useTheme.ts';
 import { useToggleZen, useZenOffered } from '../hooks/useZen.ts';
 import { useDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
 import { hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
@@ -30,6 +32,8 @@ export const NAV_ITEMS: NavItem[] = [
 
 // a window with its left column, and the way that column will move
 const COLLAPSE_ICON = icon('M3 4h18v16H3zM9 4v16M16 9l-3 3 3 3');
+// the corners of a screen with nothing else on it
+const ZEN_ICON = icon('M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4');
 const EXPAND_ICON = icon('M3 4h18v16H3zM9 4v16M14 9l3 3-3 3');
 
 /**
@@ -43,6 +47,7 @@ export function NavBar() {
   const collapsed = useDevicePref('tdz.nav.collapsed') === '1';
   const toggle = () => writeDevicePref('tdz.nav.collapsed', collapsed ? null : '1');
   useCommandKey('b', desktop ? toggle : null);
+  const theme = useTheme();
   const zenOffered = useZenOffered();
   const toggleZen = useToggleZen();
 
@@ -56,12 +61,12 @@ export function NavBar() {
   return (
     <nav className="nav" aria-label="Main">
       <div className="nav__brand">
-        <Sprite state="idle" scale={collapsed ? 1 : 2} />
+        {theme.quiet ? <img className="nav__mark" src={iconFolder(theme.id) + 'favicon.png'} width={30} height={30} alt="" /> : <Sprite state="idle" scale={collapsed ? 1 : 2} />}
         <div className="nav__words">
           <div className="nav__logo">
             <Misprint text="TDZ" />
           </div>
-          <div className="nav__sub">Temporal Dead Zone</div>
+          {!theme.quiet && <div className="nav__sub">Temporal Dead Zone</div>}
         </div>
       </div>
       <ul className="nav__list">
@@ -94,9 +99,13 @@ export function NavBar() {
         </button>
         {zenOffered && (
           <button type="button" className="nav__toggle nav__zen" onMouseDown={(e) => e.preventDefault()} onClick={toggleZen} aria-label="Zen mode" aria-keyshortcuts={hasCommandKey() ? 'Meta+.' : undefined}>
-            <span className="nav__zen-mark" lang="ja" aria-hidden="true">
-              禅
-            </span>
+            {theme.quiet ? (
+              ZEN_ICON
+            ) : (
+              <span className="nav__zen-mark" lang="ja" aria-hidden="true">
+                禅
+              </span>
+            )}
             <span className="nav__tip" aria-hidden="true">
               Zen mode {hasCommandKey() && <kbd>⌘.</kbd>}
             </span>

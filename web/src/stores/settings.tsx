@@ -1,12 +1,14 @@
 // The server's settings (GET/PATCH /api/settings), shared by the whole app: the System page shows
 // and changes them, and the signal watcher obeys Settings.notify on every page. Loaded once the
-// server is reachable and read again now and then while the page is visible, so a switch flipped
-// on another device arrives here too.
+// server is reachable, told by it when they change (/ws/events), and read again now and then while the
+// page is visible, so a switch flipped on another device arrives here too. The app's theme follows them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Settings } from '../../../shared/api.ts';
 import { errorText, getSettings, patchSettings } from '../api.ts';
+import { isThemeId } from '../../../shared/themes.ts';
 import { useServerLink } from '../hooks/useServerLink.ts';
+import { showTheme } from '../hooks/useTheme.ts';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.ts';
 
 const REFRESH_MS = 30_000;
@@ -23,6 +25,10 @@ export type SettingsStore = {
   patch: (change: Partial<Settings>) => Promise<string | null>;
 };
 
+let hear: (settings: Settings) => void = () => {};
+/** The events socket (stores/sessions.tsx) says they changed. */
+export const receiveSettings = (settings: Settings): void => hear(settings);
+
 const SettingsContext = createContext<SettingsStore | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -34,6 +40,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Counts the changes made from here: an answer that was asked for before the latest one is older
   // than what is on screen (a refresh that crossed a change) and is dropped.
   const epoch = useRef(0);
+  /** How many changes are on their way: what is heard meanwhile may be from before them. */
+  const pending = useRef(0);
+
+  useEffect(() => {
+    hear = (fresh) => {
+      if (pending.current > 0) return;
+      epoch.current++;
+      setSettings(fresh);
+    };
+    return () => {
+      hear = () => {};
+    };
+  }, []);
+  useEffect(() => {
+    if (isThemeId(settings?.theme)) showTheme(settings.theme);
+  }, [settings]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const asked = epoch.current;
@@ -59,17 +81,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const patch = useCallback(async (change: Partial<Settings>) => {
     setSaving(true);
     epoch.current++;
+    pending.current++;
     let failure: string | null = null;
     try {
-      setSettings(await patchSettings(change));
+      const fresh = await patchSettings(change);
+      if (pending.current === 1) setSettings(fresh); // (else the answer to a later change is still to come)
       setError(null);
     } catch (err) {
       failure = errorText(err);
     }
     epoch.current++;
-    setSaving(false);
+    pending.current--;
+    if (pending.current === 0) setSaving(false);
+    if (failure !== null) void load();
     return failure;
-  }, []);
+  }, [load]);
 
   const value = useMemo<SettingsStore>(() => ({ settings: online ? settings : null, error, saving, patch }), [online, settings, error, saving, patch]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

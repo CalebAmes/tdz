@@ -1,0 +1,17 @@
+.tswatch {
+  flex: none;
+  margin: 6px 0 6px calc(6px - var(--sp-3)); /* the button's edge is as far from it at the side as above */
+}
+.tswatch__ground,
+.tswatch__bar { fill: var(--bg-0); }
+.tswatch__city { fill: var(--city-layer-1); }
+.tswatch__text { fill: var(--text); }
+.tswatch__dim { fill: var(--text-faint); }
+.tswatch__main { fill: var(--red); }
+.tswatch__card {
+  fill: var(--bg-2);
+  stroke: var(--line-bright);
+  stroke-width: 0.5;
+}
+.tswatch__busy { fill: var(--state-busy); }
+.tswatch__needs { fill: var(--state-waiting); }

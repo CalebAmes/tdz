@@ -2,13 +2,13 @@
    the number of documents stamped at the right. The whole card is the link (the title's link is
    stretched over it); the agent's name and FORGET sit above that. */
 .kbcard {
-  --kb-color: var(--red);
+  --kb-color: var(--trim);
   position: relative;
   display: flex;
   gap: var(--sp-3);
   min-width: 0;
   border: 1px solid var(--line);
-  border-left: 6px solid var(--kb-color);
+  border-left: var(--edge-wide) solid var(--edge-c, var(--kb-color));
   background: var(--bg-2);
 }
 .kbcard--standalone {
@@ -108,15 +108,15 @@
   font-family: var(--font-display);
   font-size: 2.25rem;
   line-height: 1;
-  letter-spacing: 0.02em;
+  letter-spacing: calc(0.02em * var(--spread));
 }
 .kbcard__unit {
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kbcard__forget {
   position: relative;
@@ -129,18 +129,18 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   cursor: pointer;
   touch-action: manipulation;
 }
 .kbcard__forget:active {
-  color: var(--red);
+  color: var(--danger);
 }
 @media (hover: hover) {
   .kbcard__forget:hover {
-    color: var(--red);
+    color: var(--danger);
   }
 }
 /* a finger needs the full target */

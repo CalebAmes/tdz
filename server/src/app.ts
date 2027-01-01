@@ -1,7 +1,5 @@
 import express from "express";
 import type { Express } from "express";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { hostname } from "node:os";
 import type { Config } from "./config.ts";
 import { apiGuard, hostGuard, securityHeaders } from "./guard.ts";
@@ -9,6 +7,8 @@ import type { Guard } from "./guard.ts";
 import { apiErrorHandler, apiRouter } from "./api/index.ts";
 import type { Services } from "./api/index.ts";
 import { kbRawHandler } from "./kb/raw.ts";
+import { themedFiles } from "./theme-page.ts";
+import { DEFAULT_THEME } from "../../shared/themes.ts";
 
 const NOT_BUILT = `<!doctype html><meta charset="utf-8"><title>TDZ</title>
 <body style="background:#07060d;color:#3df2ff;font:16px ui-monospace,monospace;padding:2rem">
@@ -50,13 +50,15 @@ export function createApp(config: Config, guard: Guard, services?: Services): Ex
   if (services) app.use("/kb", kbRawHandler(services.kb.documents));
 
   // The built frontend, with every other path falling back to index.html (client-side routes).
-  const index = join(config.webDist, "index.html");
+  const themed = themedFiles(config.webDist, () => services?.settings.get().theme ?? DEFAULT_THEME);
+  app.get("/manifest.webmanifest", themed.manifest);
+  app.get("/favicon.ico", themed.favicon);
+  app.get("/index.html", themed.page);
   app.use(express.static(config.webDist, { index: false, maxAge: "1h", setHeaders: (res, path) => {
     if (!path.includes("/assets/")) res.setHeader("Cache-Control", "no-cache");
   } }));
-  app.get(/.*/, (_req, res) => {
-    if (existsSync(index)) res.setHeader("Cache-Control", "no-cache").sendFile(index);
-    else res.status(503).type("html").send(NOT_BUILT);
+  app.get(/.*/, themed.page, (_req, res) => {
+    res.status(503).type("html").send(NOT_BUILT);
   });
   return app;
 }

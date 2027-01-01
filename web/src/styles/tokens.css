@@ -6,8 +6,12 @@
  * atmosphere, sodium amber for warnings. Colour is flat; light comes from small points.
  * Contrast: every colour used for text is at least 4.5:1 on --bg-2 (checked for body text,
  * labels, states and agent colours).
+ *
+ * The colors here are those of the theme "original" (also of its preview, components/ThemeSetting.tsx); the other
+ * themes give the same names other ones, in themes.css.
  */
-:root {
+:root,
+.tswatch--original {
   /* ink: surfaces, darkest first. Warm, never blue. The -rgb twins are for translucent use. */
   --bg-0: #0c0a09; /* page, terminal */
   --bg-1: #110e0d; /* bars, wells, inputs */
@@ -48,6 +52,11 @@
   --accent: var(--red);
   --accent-rgb: var(--red-rgb);
   --on-accent: var(--bg-0); /* text printed on a solid accent fill */
+  --trim: var(--red); /* small marks that only set things apart: bullets, rules, the root's name */
+  --link: var(--red); /* links in a document */
+  --link-rgb: var(--red-rgb);
+  --link-lit: var(--red-lit);
+  --hit-rgb: var(--red-rgb); /* a word that was searched for */
   --danger: var(--red); /* what went wrong, and what cannot be undone */
   --danger-rgb: var(--red-rgb);
   --state-busy: var(--jade);
@@ -127,6 +136,9 @@
   --ansi-bright-magenta: #ff9fc6;
   --ansi-bright-cyan: #9fe3dc;
   --ansi-bright-white: #fff8ec;
+}
+
+:root {
   --term-font-size: 14px; /* default; A−/A+ in the terminal header overrides it per device */
 
   /* type. Display: a heavy condensed poster face, caps only, one weight (400 — never bold).
@@ -150,6 +162,11 @@
   --fs-label: 0.8125rem; /* buttons, tabs, section titles */
   --fs-mono: 0.875rem;
   --tracking-label: 0.14em;
+  --font-name: var(--font-mono); /* the name of a session */
+  /* how labels are set: capitals, spaced out (a factor: 1 as designed, 0 not at all), bold */
+  --caps: uppercase;
+  --spread: 1;
+  --bold: 700;
 
   /* space */
   --sp-1: 4px;
@@ -162,6 +179,10 @@
 
   /* print details */
   --hairline: 1px solid var(--line);
+  /* the edge of a box that says what it is in color. --edge-c, when set, is the color of them all: then they are only hairlines */
+  --edge: 4px;
+  --edge-thin: 3px;
+  --edge-wide: 6px;
   --plate-offset: 2px; /* how far the red plate sits off the black one (misregistration) */
   /* thin caution stripes: ink and colour at 45 degrees */
   --stripe-w: 4px;
@@ -249,13 +270,11 @@
 }
 
 /*
- * Zen mode (hooks/useZen.ts): what is the same in all of its themes. The colors are in
- * zen-themes.css; the shapes that change with it are in zen.css.
+ * The plain look: what zen mode (<html data-zen>, hooks/useZen.ts) and the quiet themes (<html data-quiet>,
+ * hooks/useTheme.ts) have in common. One reading face in sentence case, hairlines, no print details. The
+ * shapes that change with it are in plain.css.
  */
-:root[data-zen] {
-  --term-font-size: 14px; /* in a narrow window too */
-
-  /* one reading face, in sentence case */
+:root:is([data-zen], [data-quiet]) {
   --font-display: var(--font-ui);
   --font-label: var(--font-ui);
   --fs-h2: 1.0625rem;
@@ -264,11 +283,62 @@
   --fs-label: 0.875rem;
   --fs-micro: 0.8125rem;
   --tracking-label: 0;
+  --caps: none;
+  --spread: 0;
 
   --plate-offset: 0;
   --screentone: none;
   --regmark: none;
   --grain: none;
+
+  --radius: 6px;
+  --control-h: 32px; /* buttons */
+  --control-h-sm: 28px;
+  --chip-h: 30px;
+  --item-h: 32px; /* lines of a menu */
+  --fs-input: 0.875rem;
+  --fs-compose: 0.9375rem;
+  --chosen-rgb: var(--red-rgb); /* around what is chosen, or typed in */
+}
+
+/* The quiet themes (quiet.css). The colors are in themes.css. */
+:root[data-quiet] {
+  --bold: 500;
+  --font-name: var(--font-ui);
+  --fs-h1: 1.625rem;
+  --fs-h2: 1.125rem;
+  --edge: 1px;
+  --edge-thin: 1px;
+  --edge-wide: 1px;
+  --edge-c: var(--line-bright);
+  --trim: var(--text-faint);
+  --link: var(--pink);
+  --link-rgb: var(--pink-rgb);
+  --link-lit: var(--text-bright);
+  --hit-rgb: var(--steel-rgb);
+  --chosen-rgb: var(--text-rgb);
+  --city-rise: 0.72;
+
+  --radius-box: 10px; /* cards and panels */
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --item-h: 36px;
+}
+/* under a finger everything is a full target, and a field's text is large enough for iOS not to zoom in on it */
+@media (pointer: coarse), (max-width: 899px) {
+  :root[data-quiet] {
+    --control-h: var(--tap);
+    --control-h-sm: var(--tap);
+    --chip-h: var(--tap);
+    --item-h: var(--tap);
+    --fs-input: 1rem;
+    --fs-compose: 1rem;
+  }
+}
+
+/* Zen mode: what is the same in all of its themes. The colors are in zen-themes.css, the shapes in zen.css. */
+:root[data-zen] {
+  --term-font-size: 14px; /* in a narrow window too */
 
   --tap: 34px; /* only ever with a mouse */
   --sidebar-w: 0px;
@@ -279,7 +349,6 @@
   --zen-left: 16px;
   --zen-right: 12px;
   --zen-foot: 14px;
-  --radius: 6px;
 }
 /* no room beside the terminal: the list is its dots (zen.css) */
 @media (max-width: 899px) {

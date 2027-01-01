@@ -9,6 +9,7 @@ import { SettingsProvider } from './stores/settings.tsx';
 import { AgentsProvider } from './stores/agents.tsx';
 import { useIsDesktop } from './hooks/useMediaQuery.ts';
 import { noteSession, placeInZen, useToggleZen, useZen, useZenOffered, useZenPicking } from './hooks/useZen.ts';
+import { useQuiet } from './hooks/useTheme.ts';
 import { useCommandKey } from './lib/shortcuts.ts';
 import { ZenPicker } from './components/zen/ZenPicker.tsx';
 import { useCurrentPageTitle } from './hooks/usePageTitle.ts';
@@ -51,6 +52,7 @@ export function App() {
   // Zen mode has the sessions only. However another page's address is come by (a link, a notification,
   // Back), the sessions are drawn for it at once, and the address follows.
   const zen = useZen();
+  const quiet = useQuiet();
   const picking = useZenPicking();
   const toggleZen = useToggleZen();
   useCommandKey('.', useZenOffered() ? toggleZen : null);
@@ -93,7 +95,7 @@ export function App() {
               <AgentsProvider>
                 <SignalWatcher title={title} openSessionId={openId} />
                 <div className={'app' + (inSessions || inEditor ? ' app--fill' : '') + (oneSession || solo ? ' app--one-session' : '')}>
-                  {!zen && <Background city={section !== '/'} covered={(oneSession || solo) && !desktop} />}
+                  {!zen && <Background city={section !== '/' || quiet} covered={(oneSession || solo) && !desktop} />}
                   {!zen && <NavBar />}
                   <div className="app__main">
                     {!zen && <StatusStrip />}

@@ -5,13 +5,13 @@
   min-width: 0;
   min-height: var(--tap);
   border: 1px solid var(--line-bright);
-  border-left: 3px solid var(--line-bright);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--line-bright));
   background: var(--bg-1);
   transition: border-color var(--t-fast);
 }
 .kbsearch:focus-within {
   border-color: var(--text-dim);
-  border-left-color: var(--red);
+  border-left-color: var(--edge-c, var(--red));
 }
 .kbsearch__icon {
   flex: none;
@@ -48,8 +48,8 @@
   padding-right: var(--sp-2);
   color: var(--text-faint);
   font-size: var(--fs-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: calc(0.06em * var(--spread));
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .kbsearch__clear {

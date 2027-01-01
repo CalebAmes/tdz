@@ -19,8 +19,8 @@ export type Notice = {
   url: string;
 };
 
-/** What a push message carries: the notice, and which session it is about ("" for the test message). */
-export type PushPayload = Notice & { sessionId: string };
+/** What a push message carries: the notice, which session it is about ("" for the test message), and where the chosen theme's icons are. */
+export type PushPayload = Notice & { sessionId: string; icons?: string };
 
 export const TEST_NOTICE: Notice = { title: "TDZ", body: "Test — notifications reach this device.", tag: "tdz-test", url: "/system" };
 

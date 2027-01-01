@@ -1,7 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import '@xterm/xterm/css/xterm.css';
+import { usePlain } from '../../hooks/useTheme.ts';
 import { useZen } from '../../hooks/useZen.ts';
-import { plainWords } from '../../lib/zen.ts';
+import { plainWords } from '../../lib/words.ts';
 import { Misprint } from '../Misprint.tsx';
 import { Sprite } from '../Sprite.tsx';
 import type { SpriteName } from '../Sprite.tsx';
@@ -32,7 +33,8 @@ export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, on
   const stale = !gone && state?.stale === true;
   const following = state !== null && state.following && !gone;
   const zen = useZen(); // what is wrong is one plain line there
-  const say = (words: string) => (zen ? plainWords(words) : words);
+  const plain = usePlain();
+  const say = (words: string) => (plain ? plainWords(words) : words);
 
   return (
     <>
@@ -76,7 +78,7 @@ export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, on
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="waiting" scale={3} />
             <strong className="term__veil-title">
-              {zen ? 'Reconnecting' : <Misprint text="RECONNECTING" />}
+              {plain ? 'Reconnecting' : <Misprint text="RECONNECTING" />}
             </strong>
             {!zen && (
               <>
@@ -89,13 +91,13 @@ export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, on
         {switchingTo !== null && !gone && link !== 'reconnecting' && (
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="working" scale={3} />
-            <strong className="term__veil-title">{zen ? 'Switching to ' + switchingTo : 'SWITCHING'}</strong>
+            <strong className="term__veil-title">{plain ? 'Switching to ' + switchingTo : 'SWITCHING'}</strong>
             {!zen && <span className="term__veil-note">Claude closes and opens again on {switchingTo}.</span>}
           </div>
         )}
         {switchingTo === null && !gone && !stale && link !== 'reconnecting' && !state?.synced && (
           <div className="term__veil term__veil--opening" role="status">
-            <span className={'term__veil-title' + (zen ? '' : ' cursor')}>{zen ? 'Opening' : 'ATTACHING'}</span>
+            <span className={'term__veil-title' + (zen ? '' : ' cursor')}>{plain ? 'Opening' : 'ATTACHING'}</span>
           </div>
         )}
         {gone && (

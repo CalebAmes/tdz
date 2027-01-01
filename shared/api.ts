@@ -2,6 +2,8 @@
 // Types and constants only — this file is imported by both sides, so it must stay free of
 // runtime dependencies and use erasable TypeScript only.
 
+import type { ThemeId } from "./themes.ts";
+
 /** Which mascot/colour a session gets, and which commands the fake agents can stand in for. */
 export type AgentKind = "claude" | "codex" | "opencode" | "shell" | "custom";
 
@@ -121,6 +123,8 @@ export type Location = {
 };
 
 export type Settings = {
+  /** How the app looks, on all of the person's devices (shared/themes.ts). Zen mode has themes of its own. */
+  theme: ThemeId;
   /** Replace claude / codex / opencode with TDZ's stand-ins when launching. */
   fakeAgents: boolean;
   /** New sessions start inside tmux. On until the person turns it off; false as well, whatever they chose, while tmux cannot be used. See "tmux". */
@@ -200,8 +204,8 @@ export type ApiError = { error: string; reason?: string };
 // ---- WebSocket: /ws/events --------------------------------------------------------------------
 // Server → client only, JSON text frames. "sessions" is sent on connect and whenever anything in the list changes
 // (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session),
-// "usage" and "accounts" on connect and whenever anything in them changes (see "Usage" and "Accounts").
-export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage } | { t: "accounts"; accounts: Account[] };
+// "usage" and "accounts" on connect and whenever anything in them changes (see "Usage" and "Accounts"), "settings" after a change.
+export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage } | { t: "accounts"; accounts: Account[] } | { t: "settings"; settings: Settings };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------
 // One socket per terminal on screen, or kept in the background by its page.

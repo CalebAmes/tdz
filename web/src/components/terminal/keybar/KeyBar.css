@@ -38,7 +38,7 @@
   font-family: var(--font-label);
   font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--spread));
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -120,10 +120,10 @@
   color: var(--steel);
   font-family: var(--font-label);
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
   line-height: 1.2;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kkey--tmux {
   border-color: rgb(var(--steel-rgb) / 0.6);

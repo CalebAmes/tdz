@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm';
 const ORIGIN = 'https://tdz.example';
 const source = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
 
-type Shown = { title: string; options: { body: string; tag: string; data: { url: string } } };
+type Shown = { title: string; options: { body: string; tag: string; icon: string; badge: string; data: { url: string } } };
 type Win = { focused: boolean; posted: unknown[]; postMessage(message: unknown): void; focus(): Promise<void> };
 
 function worker(windows: Win[] = []) {
@@ -43,6 +43,14 @@ test('a push shows the notice the server sent', async () => {
   await sw.push({ title: 'migrate-db needs you', body: 'Claude needs your permission to use Bash', tag: 'tdz-abc', url: '/sessions/abc', sessionId: 'abc' });
   assert.equal(sw.shown.length, 1);
   assert.deepEqual([sw.shown[0]?.title, sw.shown[0]?.options.body, sw.shown[0]?.options.tag, sw.shown[0]?.options.data.url], ['migrate-db needs you', 'Claude needs your permission to use Bash', 'tdz-abc', '/sessions/abc']);
+});
+
+test('its icons are those of the theme the server names, and only ever its own', async () => {
+  const sw = worker();
+  const icons = ['/icons/night-city/', '/icons/', undefined, 'https://else.where/', '/icons/../api/', '/icons//x/'];
+  for (const sent of icons) await sw.push({ title: 'x', body: '', tag: 'x', url: '/', icons: sent });
+  assert.deepEqual(sw.shown.map((s) => s.options.icon), ['/icons/night-city/icon-192.png', ...Array(5).fill('/icons/icon-192.png')]);
+  assert.deepEqual(sw.shown.slice(0, 2).map((s) => s.options.badge), ['/icons/night-city/badge-96.png', '/icons/badge-96.png']);
 });
 
 test('a push is never silent: what cannot be read is shown as text', async () => {

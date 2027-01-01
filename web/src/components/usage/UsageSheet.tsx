@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { useWords } from '../../hooks/useTheme.ts';
 import { useNow } from '../../hooks/useNow.ts';
 import { summaryLine, summaryOf } from '../../lib/usage.ts';
 import type { UsageSummary } from '../../lib/usage.ts';
@@ -25,9 +26,10 @@ export function useUsageLine(): { line: UsageSummary[]; all: UsageSummary[]; fak
 
 /** The line as it is drawn, on the strip and in a session's menu. */
 export function UsageLine({ line, fake }: { line: readonly UsageSummary[]; fake: boolean }) {
+  const words = useWords();
   return (
     <>
-      {fake && <span className="usim">SIM</span>}
+      {fake && <span className="usim">{words('SIM')}</span>}
       {line.map((s) => (
         <UsageFigure key={s.id} summary={s} />
       ))}

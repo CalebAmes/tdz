@@ -90,7 +90,7 @@
 }
 .spage__skeletons .skeleton {
   height: 76px;
-  border-left: 4px solid var(--line-bright);
+  border-left: var(--edge) solid var(--edge-c, var(--line-bright));
 }
 
 /* nothing chosen yet: the empty state fills the terminal's pane */

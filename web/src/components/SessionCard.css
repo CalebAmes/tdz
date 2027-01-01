@@ -10,7 +10,7 @@
   min-width: 0;
   padding: var(--sp-3);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--c);
+  border-left: var(--edge) solid var(--edge-c, var(--c));
   background: var(--bg-2);
 }
 .scard--busy { --c: var(--state-busy); --c-rgb: var(--state-busy-rgb); }
@@ -62,7 +62,7 @@
    round the card; nothing blinks. */
 .scard--turn {
   border-color: rgb(var(--c-rgb) / 0.5);
-  border-left-color: var(--c);
+  border-left-color: var(--edge-c, var(--c));
 }
 /* Quiet for a while — "waiting for you?" is only a guess now that agents can say so themselves:
    the turned-down amber on the bar and the light's outline, nothing more. */
@@ -96,7 +96,7 @@
 /* the place a card will take while the list is still being read (with .skeleton, effects.css) */
 .scard-skeleton {
   min-height: 13rem;
-  border-left: 4px solid var(--line-bright);
+  border-left: var(--edge) solid var(--edge-c, var(--line-bright));
 }
 
 .scard__top {
@@ -166,9 +166,9 @@
 }
 .scard__name {
   overflow: hidden;
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: 0;
   line-height: 1.3;
   text-overflow: ellipsis;

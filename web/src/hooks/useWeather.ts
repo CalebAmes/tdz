@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { useTheme } from './useTheme.ts';
 import { WEATHER_KEY, parseChoice, weatherOn } from '../components/city/weather.ts';
 import type { Weather, WeatherChoice } from '../components/city/weather.ts';
 
@@ -20,7 +21,7 @@ function stored(): WeatherChoice {
   }
 }
 
-/** The weather over the city tonight, the person's choice behind it, and the way to change that choice. */
+/** The weather over the city tonight, the person's choice behind it, and the way to change that choice. A quiet theme's night is always clear. */
 export function useWeather(): { weather: Weather; choice: WeatherChoice; choose: (choice: WeatherChoice) => void } {
   const choice = useSyncExternalStore(subscribe, stored);
   const choose = useCallback((next: WeatherChoice) => {
@@ -32,5 +33,6 @@ export function useWeather(): { weather: Weather; choice: WeatherChoice; choose:
     }
     for (const listener of listeners) listener();
   }, []);
-  return { weather: weatherOn(new Date(), choice), choice, choose };
+  const { quiet } = useTheme();
+  return { weather: quiet ? 'clear' : weatherOn(new Date(), choice), choice, choose };
 }

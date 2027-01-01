@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_THEME, THEMES } from "../../shared/themes.ts";
 import { migrate, openDatabase } from "../src/db/database.ts";
 import { BUILTIN_PROFILES, MIGRATIONS } from "../src/db/migrations.ts";
 import { createLocationStore } from "../src/db/locations.ts";
@@ -261,11 +262,29 @@ test("locations are remembered once, most recent first", () => {
   }
 });
 
+test("a new database begins with the default theme; one from before there were themes keeps the original look until another is chosen", () => {
+  const fresh = openDatabase(":memory:");
+  assert.equal(createSettingsStore(fresh, defaultSettings(false)).get().theme, DEFAULT_THEME);
+  fresh.close();
+  const db = databaseAt(12);
+  migrate(db);
+  const settings = createSettingsStore(db, defaultSettings(false));
+  assert.equal(settings.get().theme, "original");
+  for (const bad of ["neon", "", null, 1]) assert.equal(status(() => settings.update({ theme: bad })), 400, JSON.stringify(bad));
+  for (const { id } of THEMES) assert.equal(settings.update({ theme: id }).theme, id);
+  settings.update({ theme: "night-city" });
+  migrate(db); // once
+  assert.equal(settings.get().theme, "night-city");
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'theme'").run(JSON.stringify("from a later version"));
+  assert.equal(settings.get().theme, DEFAULT_THEME);
+  db.close();
+});
+
 test("settings follow the configured default until they are changed", () => {
   const db = openDatabase(":memory:");
   assert.equal(createSettingsStore(db, defaultSettings(true)).get().fakeAgents, true);
   const settings = createSettingsStore(db, defaultSettings(false));
-  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: true, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" } });
+  assert.deepEqual(settings.get(), { theme: "night-city", fakeAgents: false, tmux: true, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" } });
   assert.equal(settings.update({ fakeAgents: true }).fakeAgents, true);
   assert.equal(createSettingsStore(db, defaultSettings(false)).get().fakeAgents, true);
   assert.equal(status(() => settings.update({ fakeAgents: "yes" })), 400);

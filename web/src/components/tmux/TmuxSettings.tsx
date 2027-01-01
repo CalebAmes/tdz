@@ -1,6 +1,7 @@
 // SYSTEM → tmux: the switch for starting TDZ's new sessions inside tmux (on unless it was turned
 // off), which tmux the server found (or why it has none: then sessions run without it, and the
 // switch says so), and how to reach such a session from a terminal.
+import { useWords } from '../../hooks/useTheme.ts';
 import { useServerLink } from '../../hooks/useServerLink.ts';
 import { tmuxStatusLine } from '../../lib/tmux.ts';
 import { ServerSwitch } from '../ServerSwitch.tsx';
@@ -8,6 +9,7 @@ import { useTmux } from './useTmux.ts';
 import './tmux.css';
 
 export function TmuxSettings() {
+  const words = useWords();
   const online = useServerLink().status === 'online';
   const { overview, error } = useTmux();
   const status = overview?.status ?? null;
@@ -29,7 +31,7 @@ export function TmuxSettings() {
       </p>
       {status?.available && (
         <p className="sys__note mono">
-          from a terminal: tmux attach -t tdz-&lt;id&gt; — the exact command is in the session's ⋯ menu, to copy · tmux's own sessions are listed under SESSIONS and on the ZONE
+          {`from a terminal: tmux attach -t tdz-<id> — the exact command is in the session's ⋯ menu, to copy · tmux's own sessions are listed under ${words('SESSIONS')} and on the ${words('ZONE')}`}
         </p>
       )}
     </>

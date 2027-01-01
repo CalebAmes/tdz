@@ -48,7 +48,7 @@
   flex: none;
   width: 10px;
   height: 10px;
-  background: var(--red);
+  background: var(--trim);
   box-shadow: 2px 2px 0 var(--crimson);
 }
 .fedit__spacer {
@@ -107,7 +107,7 @@
   align-items: flex-start;
   gap: var(--sp-3);
   padding: var(--sp-4);
-  color: var(--red);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 
@@ -158,7 +158,7 @@
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  border-top: 3px solid var(--amber);
+  border-top: var(--edge-thin) solid var(--edge-c, var(--amber));
   background: var(--bg-1);
   color: var(--text);
   font-size: var(--fs-small);
@@ -168,7 +168,7 @@
   font-family: var(--font-label);
   font-size: var(--fs-label);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .fedit__conflict-actions {
   display: flex;
@@ -191,7 +191,7 @@
   padding: var(--sp-2) var(--sp-3);
   color: var(--text-faint);
   font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
+  letter-spacing: calc(0.08em * var(--spread));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -225,12 +225,12 @@
   color: var(--text);
 }
 .sfiles__new {
-  color: var(--red);
+  color: var(--trim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 @media (hover: hover) {
   .sfiles__file:hover,

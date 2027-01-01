@@ -67,8 +67,8 @@
 }
 .kbhit__source {
   color: var(--rose);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: calc(0.06em * var(--spread));
+  text-transform: var(--caps);
 }
 .kbhit__source::after {
   content: ' /';
@@ -86,7 +86,7 @@
 /* a match: overprinted in red, like a marker on paper */
 .kbhit__snippet mark {
   padding: 0 2px;
-  background: rgb(var(--red-rgb) / 0.28);
+  background: rgb(var(--hit-rgb) / 0.28);
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--red);
+  box-shadow: inset 0 -2px 0 rgb(var(--hit-rgb));
 }

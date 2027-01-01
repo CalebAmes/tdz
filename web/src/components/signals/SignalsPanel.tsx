@@ -1,3 +1,4 @@
+import { useWords } from '../../hooks/useTheme.ts';
 import { Panel } from '../Panel.tsx';
 import { HookChoices } from './HookChoices.tsx';
 import { NotifyChoices } from './NotifyChoices.tsx';
@@ -11,11 +12,12 @@ import './Signals.css';
  * so they can say so themselves.
  */
 export function SignalsPanel() {
+  const words = useWords();
   return (
     <>
       <Panel title="Signals" jp="合図" accent="amber" className="sig">
         <p className="sys__lead dim">
-          When a session wants you, its card says NEEDS YOU or YOUR TURN, and the tab shows a count and a dot. Beyond that, TDZ can tell you with a toast, a notification or a push message.
+          {`When a session wants you, its card says ${words('NEEDS YOU')} or ${words('YOUR TURN')}, and the tab shows a count and a dot. Beyond that, TDZ can tell you with a toast, a notification or a push message.`}
         </p>
         <h4 className="sig__head">Tell me when a session…</h4>
         <NotifyChoices />

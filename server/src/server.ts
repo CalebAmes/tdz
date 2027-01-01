@@ -32,6 +32,7 @@ import { dataFolderProblem } from "./tmux/launch.ts";
 import { createUsageStore } from "./db/usage.ts";
 import { createUsage } from "./usage/index.ts";
 import type { UsageOptions } from "./usage/index.ts";
+import { iconFolder } from "../../shared/themes.ts";
 import { createEventsHub } from "./ws/events.ts";
 import { createHeartbeat } from "./ws/heartbeat.ts";
 import { createTermHub } from "./ws/term.ts";
@@ -142,7 +143,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   });
   // Listening before the sessions are found again, so that what their screens show now is known from the start…
   const attention = createAttention({ manager, store: createAttentionStore(db), log });
-  const push = createPush({ db, contact: config.pushContact, allowPrivate: config.pushAllowPrivate, log });
+  const push = createPush({ db, contact: config.pushContact, allowPrivate: config.pushAllowPrivate, icons: () => iconFolder(settings.get().theme), log });
   // Before anyone can ask: find the sessions that kept running while the server was away.
   await manager.reconcile();
   // …but telling devices only from here on: a question that was already waiting before this start is not news.
@@ -158,7 +159,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
 
   const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
-  const events = createEventsHub(manager, usage, accounts);
+  const events = createEventsHub(manager, usage, accounts, settings);
   const terms = createTermHub(manager, {
     log,
     onInput(id, chunk) {

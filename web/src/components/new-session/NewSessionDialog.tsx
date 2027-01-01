@@ -25,6 +25,7 @@ import { estimateTerminalSize } from '../terminal/estimate.ts';
 import { LocationField } from './LocationField.tsx';
 import { ProfileTiles } from './ProfileTiles.tsx';
 import type { LocationCheck } from './LocationField.tsx';
+import { useWords } from '../../hooks/useTheme.ts';
 import './NewSession.css';
 
 const LAST_PROFILE_KEY = 'tdz.new.profile';
@@ -56,6 +57,7 @@ type Loaded = { profiles: Profile[]; locations: Location[]; settings: Settings }
 /** The new-session flow: pick a profile, pick a folder, launch, and land in the new terminal. */
 export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const words = useWords();
   const { upsert, home } = useSessions();
   const { roots, agents, refresh: refreshAgents } = useAgents();
   const formId = useId();
@@ -243,7 +245,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
         <form id={formId} className="newsess" onSubmit={(e) => void launch(e)}>
           {data.settings.fakeAgents && (
             <p className="newsess__fake">
-              <strong>STAND-IN AGENTS</strong>
+              <strong>{words('STAND-IN AGENTS')}</strong>
               <span>Fake agents are on: claude, codex and opencode start TDZ's offline stand-ins. Switch it off under System.</span>
             </p>
           )}

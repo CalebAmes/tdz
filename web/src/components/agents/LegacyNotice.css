@@ -25,10 +25,10 @@
   height: 3px;
 }
 .legacy--problems {
-  border-color: var(--red);
+  border-color: var(--danger);
 }
 .legacy--problems::before {
-  background: var(--red);
+  background: var(--danger);
 }
 .legacy__head {
   display: flex;
@@ -45,15 +45,15 @@
   color: var(--amber);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .legacy--done .legacy__title {
   color: var(--jade);
 }
 .legacy--problems .legacy__title {
-  color: var(--red);
+  color: var(--danger);
 }
 .legacy__toggle {
   align-self: flex-start;
@@ -64,9 +64,9 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -107,16 +107,16 @@
   color: var(--text);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
 }
 .legacy__list ul {
   color: var(--text-dim);
 }
 .legacy__list--problem .legacy__list-title,
 .legacy__list--problem ul {
-  color: var(--red);
+  color: var(--danger);
 }
 /* the way out for a link that could not be put back: quiet words, a full-height target */
 .legacy__anyway {
@@ -130,7 +130,7 @@
   font-size: var(--fs-small);
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--trim);
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -150,7 +150,7 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3);
-  border-left: 3px solid var(--amber);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--amber));
   background: var(--bg-1);
   font-size: var(--fs-small);
 }
@@ -158,6 +158,6 @@
   font-size: var(--fs-small);
 }
 .legacy__error {
-  color: var(--red);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }

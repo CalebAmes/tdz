@@ -7,7 +7,7 @@
   padding: 0;
   overflow: visible;
   border: 1px solid var(--line-bright);
-  border-top: 3px solid var(--accent);
+  border-top: var(--edge-thin) solid var(--edge-c, var(--accent));
   background: var(--bg-2);
   color: var(--text);
   box-shadow: 6px 6px 0 rgb(var(--bg-0-rgb) / 0.9);
@@ -152,7 +152,7 @@
   .modal--sheet .modal__head {
     min-height: calc(var(--topbar-h) + var(--safe-t));
     padding-top: var(--safe-t);
-    border-top: 3px solid var(--accent);
+    border-top: var(--edge-thin) solid var(--edge-c, var(--accent));
   }
   .modal--sheet .modal__body {
     padding: var(--sp-3) calc(var(--sp-3) + var(--safe-r)) var(--sp-4) calc(var(--sp-3) + var(--safe-l));
