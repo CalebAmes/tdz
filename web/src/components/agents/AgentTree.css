@@ -25,14 +25,14 @@
 /* "ROOT" stencilled in red before the folder's name */
 .atree__stencil {
   padding: 1px 7px;
-  background: var(--red);
+  background: var(--trim);
   color: var(--on-accent);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.14em * var(--spread));
   line-height: 1.4;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .atree__label {
   min-width: 0;
@@ -96,7 +96,7 @@
   font: inherit;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--trim);
   text-underline-offset: 3px;
   cursor: pointer;
   touch-action: manipulation;
@@ -174,10 +174,10 @@
   color: var(--agent-color);
   font-family: var(--font-display);
   font-size: 1.375rem;
-  letter-spacing: 0.03em;
+  letter-spacing: calc(0.03em * var(--spread));
   line-height: 1.1;
   text-decoration: none;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   overflow-wrap: anywhere;
 }
 /* a very long folder name stops after three lines (the path below has all of it) */
@@ -212,7 +212,7 @@
   outline-offset: -2px;
 }
 .arow__root {
-  --accent: var(--red);
+  --accent: var(--trim);
 }
 .arow__facts {
   display: flex;

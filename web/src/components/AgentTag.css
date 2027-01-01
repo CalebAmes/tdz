@@ -17,10 +17,10 @@
   color: var(--agent);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
   line-height: 1.45;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .agent-tag__fake {

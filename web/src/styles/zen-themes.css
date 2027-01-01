@@ -71,8 +71,8 @@
   --ansi-bright-white: #eaf2f3;
   --state-offline-rgb: 150 175 178;
   --term-selection: rgb(114 191 176 / 0.28);
-  --zen-bar: #143c4d; /* tmux's own status line */
-  --zen-bar-text: #a7d6cc;
+  --tmux-bar: #143c4d; /* tmux's own status line */
+  --tmux-bar-text: #a7d6cc;
 }
 
 /* Midnight: blue to indigo */
@@ -141,8 +141,8 @@
   --ansi-bright-white: #edf0f8;
   --state-offline-rgb: 161 168 193;
   --term-selection: rgb(165 168 224 / 0.28);
-  --zen-bar: #2a3261; /* tmux's own status line */
-  --zen-bar-text: #c4c7ee;
+  --tmux-bar: #2a3261; /* tmux's own status line */
+  --tmux-bar-text: #c4c7ee;
 }
 
 /* Forest: a cool green */
@@ -211,8 +211,8 @@
   --ansi-bright-white: #ebf2ee;
   --state-offline-rgb: 153 176 162;
   --term-selection: rgb(138 189 147 / 0.28);
-  --zen-bar: #1d4030; /* tmux's own status line */
-  --zen-bar-text: #b1d6b7;
+  --tmux-bar: #1d4030; /* tmux's own status line */
+  --tmux-bar-text: #b1d6b7;
 }
 
 /* Slate: a cool gray-blue */
@@ -281,6 +281,6 @@
   --ansi-bright-white: #eef0f3;
   --state-offline-rgb: 168 177 186;
   --term-selection: rgb(127 181 220 / 0.28);
-  --zen-bar: #38414b; /* tmux's own status line */
-  --zen-bar-text: #bacedd;
+  --tmux-bar: #38414b; /* tmux's own status line */
+  --tmux-bar-text: #bacedd;
 }

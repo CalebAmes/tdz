@@ -59,9 +59,9 @@
 .swatch__name {
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
 }
 .swatch__token {
   color: var(--text-dim);
@@ -87,21 +87,21 @@
 .type-row__meta {
   color: var(--text-faint);
   font-size: 0.6875rem;
-  letter-spacing: 0.06em;
+  letter-spacing: calc(0.06em * var(--spread));
 }
 .type-hero {
   --plate-offset: 3px;
   font-family: var(--font-display);
   font-size: clamp(3rem, 14vw, 5.5rem);
   line-height: 0.95;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .type-label {
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .type-row p {
   max-width: 62ch;
@@ -149,7 +149,7 @@
   font-family: var(--font-display);
   font-size: 2.5rem;
   line-height: 1.1;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 /* lights */
@@ -252,10 +252,10 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
   text-align: center;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 /* motion samples */
@@ -283,7 +283,7 @@
   height: 84px;
   padding: var(--sp-3);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--c);
+  border-left: var(--edge) solid var(--edge-c, var(--c));
   background: var(--bg-2);
   color: var(--text-dim);
   font-size: var(--fs-micro);
@@ -306,7 +306,7 @@
   place-items: center;
   height: 38px;
   border: 1px solid var(--line-bright);
-  border-left: 4px solid var(--red);
+  border-left: var(--edge) solid var(--edge-c, var(--red));
   background: var(--bg-2);
   font-size: var(--fs-micro);
 }

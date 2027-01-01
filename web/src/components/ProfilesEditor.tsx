@@ -1,6 +1,7 @@
 // The list of launch profiles on the SYSTEM page: what each one runs, with add / edit / delete.
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useWords } from '../hooks/useTheme.ts';
 import type { AgentKind, Profile, ProfileInput } from '../../../shared/api.ts';
 import { accountCliOf } from '../../../shared/command.ts';
 import { createProfile, deleteProfile, errorText, listProfiles, updateProfile } from '../api.ts';
@@ -17,6 +18,7 @@ const BLANK: ProfileInput = { name: '', agent: 'custom', command: '', account: n
 
 /** The add / edit form. Saving is the caller's job; this only collects and checks the fields. */
 function ProfileForm({ initial, submitLabel, onSubmit, onCancel }: { initial: ProfileInput; submitLabel: string; onSubmit: (input: ProfileInput) => Promise<void>; onCancel: () => void }) {
+  const words = useWords();
   const kindLabelId = useId();
   const accountLabelId = useId();
   const [draft, setDraft] = useState(initial);
@@ -78,7 +80,7 @@ function ProfileForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Pr
               </button>
             ))}
           </div>
-          <p className="field__hint">What NEW SESSION begins with when this profile is picked. Any: the one used last.</p>
+          <p className="field__hint">{`What ${words('NEW SESSION')} begins with when this profile is picked. Any: the one used last.`}</p>
         </div>
       )}
       {error && (

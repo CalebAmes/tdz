@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuiet } from '../../hooks/useTheme.ts';
 import type { KbSource } from '../../../../shared/api.ts';
 import { formatAgo } from '../../format.ts';
 import { archiveSourcePath } from '../../lib/kb.ts';
@@ -21,6 +22,7 @@ export type SourceCardProps = {
 export function SourceCard({ source, now, onForget }: SourceCardProps) {
   // an agent's knowledge base wears the agent's colour; the shared ones the app's red; loose folders steel
   const agent = useAgentAt(source.scope === 'agent' ? source.owner : null);
+  const quiet = useQuiet();
   const style = agent ? ({ '--kb-color': agent.color } as CSSProperties) : undefined;
   const changed = source.updatedMs > 0 ? 'changed ' + formatAgo(source.updatedMs, now) : 'nothing written yet';
 
@@ -44,7 +46,7 @@ export function SourceCard({ source, now, onForget }: SourceCardProps) {
       </div>
       <div className="kbcard__side">
         <p className="kbcard__count" aria-label={source.docs + (source.docs === 1 ? ' document' : ' documents')}>
-          <span className="kbcard__n">{String(source.docs).padStart(2, '0')}</span>
+          <span className="kbcard__n">{quiet ? source.docs : String(source.docs).padStart(2, '0')}</span>
           <span className="kbcard__unit">{source.docs === 1 ? 'doc' : 'docs'}</span>
         </p>
         {onForget && (

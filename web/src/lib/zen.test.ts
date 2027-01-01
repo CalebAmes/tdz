@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isCommandKey } from './shortcuts.ts';
-import { ZEN_THEMES, nextSwatch, plainWords, zenOn, zenPlace, zenTheme, zenToast } from './zen.ts';
+import { ZEN_THEMES, nextSwatch, zenOn, zenPlace, zenTheme, zenToast } from './zen.ts';
 
 test('the stored choice counts only where zen mode is offered', () => {
   assert.equal(zenOn('1', true), true);
@@ -56,14 +56,6 @@ test('the shortcut is Cmd and the period', () => {
   assert.equal(isCommandKey({ ...press, metaKey: false }, '.'), false, 'typing');
   assert.equal(isCommandKey({ ...press, key: 'Escape', metaKey: false }, '.'), false, "Esc is the agent's");
   assert.equal(isCommandKey({ ...press, shiftKey: true }, '.'), false, 'shows hidden files elsewhere');
-});
-
-test('labels in sentence case', () => {
-  assert.equal(plainWords('NEEDS YOU 2m'), 'Needs you 2m');
-  assert.equal(plainWords('EXITED · code 3'), 'Exited · code 3');
-  assert.equal(plainWords('STOPPED · SIGHUP'), 'Stopped · SIGHUP');
-  assert.equal(plainWords('DETACHED · still running in tmux'), 'Detached · still running in tmux');
-  assert.equal(plainWords(''), '');
 });
 
 test('only errors pop up, and what needs an answer', () => {

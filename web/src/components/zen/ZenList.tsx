@@ -12,7 +12,7 @@ import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { useToggleZen } from '../../hooks/useZen.ts';
 import { displayPath } from '../../lib/sessionState.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
-import { plainWords } from '../../lib/zen.ts';
+import { plainWords } from '../../lib/words.ts';
 import { useMarkedAccount } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { TmuxSessions } from '../tmux/TmuxSessions.tsx';

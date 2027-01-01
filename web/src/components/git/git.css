@@ -41,8 +41,8 @@
   border: 1px solid currentColor;
   font-family: var(--font-label);
   font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
 }
 
 /* ---- "⑂ git · repo · branch · clean" ---- */
@@ -59,7 +59,7 @@
 
 /* ---- the row under a folder box, and the worktree choice inside it ---- */
 .gitrow--on {
-  border-left-color: var(--pink);
+  border-left-color: var(--edge-c, var(--pink));
 }
 .gitrow__chosen {
   color: var(--pink);
@@ -94,9 +94,9 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .gitrow__note {
   color: var(--text-faint);
@@ -168,7 +168,7 @@
 .wtrees__error {
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--danger);
-  border-left-width: 4px;
+  border-left-width: var(--edge);
   background: var(--bg-1);
 }
 .wtrees__list {
@@ -187,11 +187,11 @@
   min-width: 0;
   padding: var(--sp-3);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--steel);
+  border-left: var(--edge) solid var(--edge-c, var(--steel));
   background: var(--bg-1);
 }
 .wtree--main {
-  border-left-color: var(--text-dim);
+  border-left-color: var(--edge-c, var(--text-dim));
 }
 .wtree__top {
   display: flex;
@@ -208,7 +208,7 @@
   max-width: 100%;
   color: var(--text);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: var(--bold);
 }
 .wtree__branch .fork {
   color: var(--steel);
@@ -289,7 +289,7 @@
   gap: 6px;
   min-width: 0;
   font-family: var(--font-mono);
-  font-weight: 700;
+  font-weight: var(--bold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

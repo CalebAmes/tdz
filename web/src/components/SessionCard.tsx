@@ -11,6 +11,7 @@ import { rememberOrigin } from '../lib/openFrom.ts';
 import { displayPath, isTmuxDetached, runSeconds } from '../lib/sessionState.ts';
 import { stopOnlyDetaches } from '../lib/tmux.ts';
 import { useSessions } from '../stores/sessions.tsx';
+import { useQuiet, useWords } from '../hooks/useTheme.ts';
 import { formatDuration } from '../format.ts';
 import { AgentTag } from './AgentTag.tsx';
 import { characterOf } from './characters.ts';
@@ -58,6 +59,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
   const [arrived, setArrived] = useState(false);
 
   const card = useRef<HTMLElement>(null);
+  const words = useWords();
   const open = () => {
     // the terminal unfolds from this card (SessionView)
     if (card.current) rememberOrigin(card.current.getBoundingClientRect());
@@ -127,7 +129,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
 
       <div className="scard__foot">
         <div className="scard__up mono">
-          <span className="scard__up-label">{display.alive ? 'UP' : 'RAN'}</span>
+          <span className="scard__up-label">{words(display.alive ? 'UP' : 'RAN')}</span>
           <span className="scard__up-value">{s.status === 'lost' ? '--:--:--' : formatDuration(runSeconds(s, now))}</span>
         </div>
         <div className="scard__actions">
@@ -196,6 +198,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
  * only detached — what runs in it goes on in that tmux session, and deleting does not end it.
  */
 export function DeleteWarning({ session, tmuxName }: { session: NamedSession; tmuxName?: string }) {
+  const quiet = useQuiet();
   const byline = sessionByline(session);
   const name = (
     <>
@@ -210,7 +213,7 @@ export function DeleteWarning({ session, tmuxName }: { session: NamedSession; tm
           {name} is still running in tmux — deleting only forgets it here: its card and its saved output go, what runs in it does not stop.
         </p>
         <p>
-          It stays in the TMUX list as <strong className="mono">{tmuxName}</strong>, where it can be attached to again, or ended. This cannot be undone.
+          {`It stays in the ${quiet ? 'tmux' : 'TMUX'} list as `}<strong className="mono">{tmuxName}</strong>, where it can be attached to again, or ended. This cannot be undone.
         </p>
       </>
     );

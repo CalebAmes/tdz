@@ -94,6 +94,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | A session's small marks on cards, rows and the terminal header: git branch (dot = uncommitted, WT = worktree), TMUX | `src/components/SessionMarks.tsx` |
 | A quiet row that opens to show options most starts do not need | `src/components/Fold.tsx` |
 | Server link state: health poll every 5 s, combined with the live socket | `src/hooks/useHealth.tsx`, `src/hooks/useServerLink.ts` |
+| Themes: what there is, which one is on, the choice under System (see "Themes") | `../shared/themes.ts`, `src/hooks/useTheme.ts`, `src/components/ThemeSetting.tsx`, `src/styles/themes.css`, `quiet.css`, `plain.css` |
 | Calm mode | `src/hooks/useFx.tsx` |
 | Zen mode: the rules (unit-tested), the switch, the list, the look (see "Zen mode") | `src/lib/zen.ts`, `src/hooks/useZen.ts`, `src/components/zen/`, `src/styles/zen.css`, its themes `src/styles/zen-themes.css` |
 | The weather over the city (auto by night, or the person's choice) | `src/hooks/useWeather.ts`, `src/components/city/weather.ts` |
@@ -101,7 +102,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | Sample sessions for the style guide only | `src/mock.ts` |
 | Sprite sources (text grids), one file per character, one shared palette | `sprites/` |
 | Sprite/icon builder | `scripts/build-sprites.ts` |
-| Generated: the sheets (inlined in a stylesheet), their manifest, icons (favicon, apple-touch 180, the web manifest's 192 / 512 / 512 maskable, the notification badge) | `src/sprites.gen.css`, `src/sprites.gen.ts`, `public/icons/`, `public/favicon.ico` |
+| Generated: the sheets (inlined in a stylesheet), their manifest, icons (favicon, apple-touch 180, the web manifest's 192 / 512 / 512 maskable, the notification badge; those of the other themes in a folder each) | `src/sprites.gen.css`, `src/sprites.gen.ts`, `public/icons/`, `public/favicon.ico` |
 | Generated, for looking at only: the sheets as PNG files | `sprites/sheets/` |
 
 The SYSTEM page in the app is the style guide: every token and component in one place, the
@@ -574,7 +575,9 @@ app's part is to make that unmistakable without noise.
   `script-src 'self'`.
 - **Installing.** `public/manifest.webmanifest` (standalone, ink colours, icons 180 / 192 /
   512 and a maskable 512) and the apple-touch-icon / apple-mobile-web-app tags in
-  `index.html` are what Add to Home Screen uses; the icons come from `npm run sprites`.
+  `index.html` are what Add to Home Screen uses; the icons come from `npm run sprites`. The server
+  puts the chosen theme's colors and icons into both (see "Themes"). iOS keeps the icon it took:
+  after another theme TDZ has to be added again, which the choice says in the installed app.
 
 ## The terminal
 
@@ -770,7 +773,7 @@ Things worth knowing before changing it:
 
 ## The look
 
-Late-night print, not glowing screens (see
+This is the theme "original"; for the others see "Themes". Late-night print, not glowing screens (see
 `../docs/design-direction.md`): warm ink blacks,
 bone/paper text, reds and pinks as the identity, steel only as atmosphere, sodium amber for
 "needs you". Colour is flat; nothing glows. Every value lives in `src/styles/tokens.css`,
@@ -853,6 +856,23 @@ and the SYSTEM page shows them all.
   smaller, and the top bar scrolls away with the page (the tab bar stays; with no signal
   the top bar stays too). `@media (max-height: 480px) and (max-width: 899px)` everywhere.
 
+## Themes
+
+A theme is its colors and how much decoration there is ([design direction](../docs/design-direction.md),
+with how to add one). `Settings.theme` is kept by the server, for all the person's devices.
+
+- **No flash.** The server writes the theme into the page it serves (`server/src/theme-page.ts`):
+  `<html data-theme="night-city" data-quiet>`, the bar color, the icons and the manifest. From there
+  `showTheme` (`hooks/useTheme.ts`) changes it at once, also in other tabs and on other devices: the
+  events socket tells them.
+- **Original** is the components as they are written. `data-quiet` is the quiet style, the same for every quiet theme:
+  tokens first (`tokens.css`: edges, capitals, spacing, weights), then `plain.css` (shared with zen mode) and `quiet.css`.
+  Colors only ever stand in `themes.css`.
+- **A component with an ornament** leaves it out itself: `useQuiet()` (a quiet theme), `usePlain()` (also
+  in zen mode), `useWords()` for a label written in capitals. A colored edge is
+  `var(--edge) solid var(--edge-c, <color>)`, capitals are `var(--caps)`.
+- Quiet themes are always calm and the switch is hidden; the stored `tdz.fx` is left alone. Zen mode takes both attributes off.
+
 ## Calm mode
 
 One attribute switches the motion: `<html data-fx="full">` or `"calm"`. Everything
@@ -869,7 +889,7 @@ Only the sessions, in a quiet look of its own: Cmd+. or 禅 at the foot of the s
 foot of the list leaves. Remembered on this device (`tdz.zen`), offered only with a mouse or trackpad.
 
 - `<html data-zen="deep-sea">` swaps the tokens, the terminal's colors with them: the sizes and type in the
-  last block of `tokens.css`, the colors in `styles/zen-themes.css`. `styles/zen.css` holds what tokens cannot
+  last blocks of `tokens.css`, the colors in `styles/zen-themes.css`. `styles/plain.css` (shared with the quiet themes) and `styles/zen.css` hold what tokens cannot
   say. Dialogs, menus and the terminal are the same components; only the list is another one.
 - **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
   letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and turns sea green.

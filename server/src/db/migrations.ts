@@ -30,7 +30,10 @@ const PROJECT_PROFILE_AFTER = "claude-resume";
 /** The profiles TDZ ships with, in the order a new installation lists them. */
 export const BUILTIN_PROFILES: readonly BuiltinProfile[] = FIRST_PROFILES.flatMap((profile) => (profile.id === PROJECT_PROFILE_AFTER ? [profile, PROJECT_PROFILE] : [profile]));
 
-export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
+/** One step. `fresh`: the database is being made now; there is nothing of an older version in it. */
+export type Migration = (db: DatabaseSync, fresh: boolean) => void;
+
+export const MIGRATIONS: readonly Migration[] = [
   // 1 — phase 1: sessions, profiles, locations, settings.
   (db) => {
     db.exec(`
@@ -243,5 +246,9 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
         WHERE other.created_at < sessions.created_at OR (other.created_at = sessions.created_at AND other.id >= sessions.id)
       );
     `);
+  },
+  // 13: themes. An installation from before there were any keeps the look it has until another is chosen; a new one starts with DEFAULT_THEME.
+  (db, fresh) => {
+    if (!fresh) db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', ?)").run(JSON.stringify("original"));
   },
 ];

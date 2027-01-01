@@ -12,8 +12,8 @@
 }
 .adlg__error {
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
-  border-left-width: 4px;
+  border: 1px solid var(--danger);
+  border-left-width: var(--edge);
   background: var(--bg-1);
   overflow-wrap: anywhere;
 }
@@ -54,16 +54,16 @@
   gap: var(--sp-2);
   padding: var(--sp-3);
   border: 1px solid var(--line-bright);
-  border-left: 4px solid var(--jade);
+  border-left: var(--edge) solid var(--edge-c, var(--jade));
   background: var(--bg-0);
 }
 .adlg__plan-title {
   color: var(--jade);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .adlg__plan ul {
   display: flex;
@@ -104,10 +104,10 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
   line-height: 1.4;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .adlg__targets {
   margin: 0;
@@ -135,9 +135,9 @@
 .adlg__target-name {
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
+  text-transform: var(--caps);
 }
 .adlg__target-path {
   color: var(--text-faint);

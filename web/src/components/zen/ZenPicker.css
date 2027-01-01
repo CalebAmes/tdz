@@ -69,7 +69,7 @@
 
 .zpick__ground { fill: var(--bg-0); }
 .zpick__row { fill: rgb(var(--text-rgb) / 0.09); }
-.zpick__bar { fill: var(--zen-bar); }
+.zpick__bar { fill: var(--tmux-bar); }
 .zpick__dim { fill: rgb(var(--text-rgb) / 0.32); }
 .zpick__text { fill: rgb(var(--text-rgb) / 0.55); }
 .zpick__bright { fill: rgb(var(--text-rgb) / 0.8); }

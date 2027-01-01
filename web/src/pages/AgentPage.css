@@ -25,10 +25,10 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
   text-decoration: none;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .apage__stale {
   color: var(--amber);

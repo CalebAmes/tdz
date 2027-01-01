@@ -1,5 +1,6 @@
 // Zen mode: only the sessions, in a quiet look of its own. The state is one attribute, <html data-zen="theme">,
-// which swaps the design tokens (tokens.css, zen-themes.css) and the few shapes that differ (zen.css). It is
+// which swaps the design tokens (tokens.css, zen-themes.css) and the few shapes that differ (zen.css); the app's own theme
+// (hooks/useTheme.ts) is off meanwhile. It is
 // remembered on this device; a tab keeps its own state until it is loaded again, so turning it on in one
 // does not take another away from what is being written there.
 import { useCallback, useSyncExternalStore } from 'react';
@@ -10,6 +11,7 @@ import { readDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
 import { ZEN_QUERY, ZEN_THEMES, zenOn, zenPlace, zenTheme } from '../lib/zen.ts';
 import type { ZenTheme } from '../lib/zen.ts';
 import { useMediaQuery } from './useMediaQuery.ts';
+import { putTheme } from './useTheme.ts';
 
 const offered = window.matchMedia(ZEN_QUERY);
 let choice = readDevicePref('tdz.zen');
@@ -26,8 +28,7 @@ export function applyZen(): void {
   const root = document.documentElement;
   if (isZen()) root.dataset['zen'] = shownTheme();
   else delete root.dataset['zen'];
-  // the browser's own bars, where they take the page's color
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-0').trim());
+  putTheme(isZen());
 }
 
 function changed() {

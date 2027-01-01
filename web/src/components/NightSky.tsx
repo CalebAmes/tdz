@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useCitySignals } from '../hooks/useCitySignals.ts';
 import { useFx } from '../hooks/useFx.tsx';
+import { useTheme } from '../hooks/useTheme.ts';
 import { useWeather } from '../hooks/useWeather.ts';
 import { NightCity } from './city/NightCity.ts';
 import './NightSky.css';
@@ -34,6 +35,7 @@ export type NightSkyProps = {
 export function NightSky({ className, covered = false }: NightSkyProps) {
   const { calm } = useFx();
   const { weather } = useWeather();
+  const { id: theme } = useTheme(); // another one: the city is drawn again, in its colors
   const signals = useCitySignals();
   const ref = useRef<HTMLCanvasElement>(null);
   const city = useRef<NightCity | null>(null);
@@ -108,7 +110,7 @@ export function NightSky({ className, covered = false }: NightSkyProps) {
       document.removeEventListener('visibilitychange', onVisibility);
       city.current = null;
     };
-  }, [calm, covered]);
+  }, [calm, covered, theme]);
 
   // The sessions or the weather changed: tell the city; a still frame is drawn again to show it.
   useEffect(() => {

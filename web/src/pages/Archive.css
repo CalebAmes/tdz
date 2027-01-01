@@ -64,6 +64,6 @@
   font-size: var(--fs-small);
 }
 .kbform__error {
-  color: var(--red);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }

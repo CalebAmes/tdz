@@ -1,9 +1,11 @@
-// A red dot on the tab's icon while a session needs the person. The icon the page came with is
+// The tab's icon: the theme's own, with a dot on it while a session needs the person. The icon is
 // drawn onto a canvas with the dot on top and handed to the browser as a data: URL; when nobody
 // needs anything the original address is put back.
+import { iconFolder, themeOf } from '../../../shared/themes.ts';
+import type { Theme } from '../../../shared/themes.ts';
 
-const DOT = '#ff4a3d'; // --red
-const RING = '#0c0a09'; // --bg-0: a rim of ink so the dot reads on any tab colour
+/** Whose icon it is (hooks/useTheme.ts says so at the start). */
+let theme: Theme = themeOf('original');
 const SIZE = 64;
 
 /** Where the dot sits on an icon of `size` pixels: the top right corner, a third of the icon wide. */
@@ -15,6 +17,7 @@ export function dotGeometry(size: number): { cx: number; cy: number; r: number; 
 
 const iconLink = () => document.querySelector<HTMLLinkElement>('link[rel="icon"]');
 
+/** The address of the icon without a dot. */
 let original: string | null = null;
 let dotted: string | null = null;
 let wanted = false;
@@ -29,11 +32,11 @@ function draw(image: HTMLImageElement): string | null {
   const { cx, cy, r, ring } = dotGeometry(SIZE);
   ctx.beginPath();
   ctx.arc(cx, cy, r + ring, 0, Math.PI * 2);
-  ctx.fillStyle = RING;
+  ctx.fillStyle = theme.ground; // a rim of ink so the dot reads on any tab colour
   ctx.fill();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = DOT;
+  ctx.fillStyle = theme.dot;
   ctx.fill();
   try {
     return canvas.toDataURL('image/png');
@@ -57,12 +60,23 @@ export function setFaviconDot(on: boolean): void {
   original ??= link.getAttribute('href');
   if (on && dotted === null && original !== null) {
     const image = new Image();
+    const src = original;
     image.onload = () => {
+      if (src !== original) return; // another theme's by now
       dotted = draw(image);
       apply();
     };
-    image.src = original;
+    image.src = src;
     return;
   }
   apply();
+}
+
+/** Another theme: its icon at once, with the dot if there is one. */
+export function setFaviconTheme(next: Theme): void {
+  theme = next;
+  original = iconFolder(next.id) + 'favicon.png';
+  dotted = null;
+  apply();
+  setFaviconDot(wanted);
 }

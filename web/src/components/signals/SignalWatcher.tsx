@@ -17,6 +17,8 @@ import { attentionCounts, deriveDisplay, liveAttention } from '../../lib/session
 import { armTick, playTick } from '../../lib/tick.ts';
 import { useServerSettings } from '../../stores/settings.tsx';
 import { useSessions } from '../../stores/sessions.tsx';
+import { iconFolder } from '../../../../shared/themes.ts';
+import { shownTheme } from '../../hooks/useTheme.ts';
 import { lookOf } from '../sessionLook.ts';
 import { useToaster } from '../Toaster.tsx';
 import type { ToastInput, ToastTone } from '../Toaster.tsx';
@@ -24,7 +26,6 @@ import { readNotifyState } from './device.ts';
 
 /** A slip about a session that needs the person stays longer than an ordinary one (and goes when it is answered). */
 const NEEDS_TOAST_MS = 12_000;
-const NOTIFICATION_ICON = '/icons/icon-192.png';
 
 const toastKey = (sessionId: string) => 'signal-' + sessionId;
 
@@ -62,7 +63,7 @@ function stillTrue(event: SignalEvent, sessions: readonly Session[]): boolean {
  */
 function postNotice(notice: Notice, go: (url: string) => void): Notification | null {
   try {
-    const shown = new Notification(notice.title, { body: notice.body, tag: notice.tag, icon: NOTIFICATION_ICON });
+    const shown = new Notification(notice.title, { body: notice.body, tag: notice.tag, icon: iconFolder(shownTheme()) + 'icon-192.png' });
     shown.onclick = () => {
       window.focus();
       go(notice.url);

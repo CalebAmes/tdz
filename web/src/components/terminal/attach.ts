@@ -24,6 +24,7 @@ import { Terminal } from '@xterm/xterm';
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, WS_CLOSE_REFUSED, WS_CLOSE_UNKNOWN_SESSION } from '../../../../shared/api.ts';
 import type { TermClientMessage, TermServerMessage } from '../../../../shared/api.ts';
 import { getTmuxLayout } from '../../api.ts';
+import { onThemeChange } from '../../hooks/useTheme.ts';
 import { isZen, onZenChange } from '../../hooks/useZen.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { openLiveSocket } from '../../lib/liveSocket.ts';
@@ -247,6 +248,9 @@ export function attachTerminal(options: AttachOptions): TermHandle {
   const stopZen = onZenChange(() => {
     term.options.theme = readTerminalTheme();
     term.options.cursorBlink = !isZen() && !state.exit;
+  });
+  const stopTheme = onThemeChange(() => {
+    term.options.theme = readTerminalTheme();
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -878,6 +882,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     dispose() {
       disposed = true;
       stopZen();
+      stopTheme();
       stopWaiting();
       window.clearTimeout(holdTimer);
       document.removeEventListener('visibilitychange', onVisibility);

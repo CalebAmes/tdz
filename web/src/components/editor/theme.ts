@@ -34,8 +34,8 @@ const base = EditorView.theme(
 // JSON: keys pink, strings bone, numbers amber, comments faint.
 const highlight = HighlightStyle.define([
   { tag: tags.heading, color: 'var(--text)', fontWeight: '700' },
-  { tag: tags.heading1, color: 'var(--red)', fontWeight: '700' },
-  { tag: tags.processingInstruction, color: 'var(--red)' }, // the "#" of a heading, list bullets
+  { tag: tags.heading1, color: 'var(--trim)', fontWeight: '700' },
+  { tag: tags.processingInstruction, color: 'var(--trim)' }, // the "#" of a heading, list bullets
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
@@ -49,7 +49,7 @@ const highlight = HighlightStyle.define([
   { tag: tags.number, color: 'var(--amber)' },
   { tag: [tags.bool, tags.null, tags.keyword], color: 'var(--steel)' },
   { tag: tags.comment, color: 'var(--text-faint)', fontStyle: 'italic' },
-  { tag: tags.invalid, color: 'var(--red)' },
+  { tag: tags.invalid, color: 'var(--danger)' },
   { tag: tags.meta, color: 'var(--text-dim)' },
 ]);
 

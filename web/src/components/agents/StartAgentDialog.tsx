@@ -3,6 +3,7 @@
 // work in, optionally in a new git worktree of it. TDZ remembers both for the agent.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useWords } from '../../hooks/useTheme.ts';
 import type { AgentSummary, CreateSessionInput } from '../../../../shared/api.ts';
 import { errorText } from '../../api.ts';
 import { hasLaunch } from '../../lib/agents.ts';
@@ -27,6 +28,7 @@ export type StartAgentDialogProps = {
 };
 
 export function StartAgentDialog({ agent, onStart, onClose }: StartAgentDialogProps) {
+  const words = useWords();
   const formId = useId();
   /** Nothing saved yet: the launch is asked here, once. */
   const asksLaunch = !hasLaunch(agent);
@@ -78,7 +80,7 @@ export function StartAgentDialog({ agent, onStart, onClose }: StartAgentDialogPr
         {asksLaunch ? (
           <>
             <p className="dim">
-              Pick what runs in this folder. TDZ remembers it for <strong>{agent.name}</strong>, so START is one tap from then on; change it any time on the agent's page.
+              Pick what runs in this folder. TDZ remembers it for <strong>{agent.name}</strong>{`, so ${words('START')} is one tap from then on; change it any time on the agent's page.`}
             </p>
             {launch.fields}
           </>

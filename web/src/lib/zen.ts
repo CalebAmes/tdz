@@ -1,4 +1,4 @@
-// Zen mode, as rules: when it is on, where an address leads in it, and how its words are set.
+// Zen mode, as rules: when it is on, and where an address leads in it.
 // The state itself and the switch are in hooks/useZen.ts.
 // Plain TypeScript with no browser or React imports, so Node can run its tests directly.
 
@@ -33,12 +33,6 @@ export function nextSwatch(key: string, at: number, columns: number): number | n
 export function zenPlace(pathname: string, last: string | null): string | null {
   if (pathname === '/sessions' || pathname.startsWith('/sessions/')) return null;
   return last === null ? '/sessions' : '/sessions/' + last;
-}
-
-/** "NEEDS YOU 2m" -> "Needs you 2m". What is written small keeps its case, and so do the names of signals. */
-export function plainWords(text: string): string {
-  const small = text.replace(/\b[A-Z]{2,}\b/g, (word) => (word.startsWith('SIG') ? word : word.toLowerCase()));
-  return small.charAt(0).toUpperCase() + small.slice(1);
 }
 
 /**

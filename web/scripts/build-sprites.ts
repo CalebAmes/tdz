@@ -9,7 +9,8 @@
 //   sprites/sheets/<name>.png     the same sheets as files, for looking at; the app does not load them
 //   public/icons/icon-180.png (apple-touch-icon), icon-192.png, icon-512.png, icon-512-maskable.png (the web
 //   manifest's: the maskable one keeps the mascot inside the circle a launcher may cut), badge-96.png (the
-//   mascot's silhouette in white, for the status bar beside a notification), favicon.png, public/favicon.ico
+//   mascot's silhouette in white, for the status bar beside a notification), favicon.png, public/favicon.ico:
+//   the icons of the theme "original"; public/icons/<theme>/ has the same files for each of the others (shared/themes.ts)
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,6 +20,8 @@ import { kasa } from '../sprites/kasa.ts';
 import { maimai } from '../sprites/maimai.ts';
 import { neji } from '../sprites/neji.ts';
 import { zoneko } from '../sprites/zoneko.ts';
+import { iconFolder, themeOf } from '../../shared/themes.ts';
+import type { ThemeId } from '../../shared/themes.ts';
 import type { Animation, Frame, Grid, SpriteSource } from '../sprites/types.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -237,11 +240,81 @@ writeFileSync(join(root, 'public/icons/icon-512-maskable.png'), encodePng(icon(5
 writeFileSync(join(root, 'public/icons/badge-96.png'), encodePng(badge(96, 3)));
 const fav = encodePng(icon(64, 2, false));
 writeFileSync(join(root, 'public/icons/favicon.png'), fav);
-// favicon.ico: an ICO container may hold a PNG as-is
-const ico = Buffer.alloc(22);
-ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);
-ico[6] = 64; ico[7] = 64; ico[8] = 0; ico[9] = 0;
-ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
-ico.writeUInt32LE(fav.length, 14); ico.writeUInt32LE(22, 18);
-writeFileSync(join(root, 'public/favicon.ico'), Buffer.concat([ico, fav]));
+/** favicon.ico: an ICO container may hold a PNG (of 64 px) as-is */
+function encodeIco(png: Buffer): Buffer {
+  const ico = Buffer.alloc(22);
+  ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);
+  ico[6] = 64; ico[7] = 64; ico[8] = 0; ico[9] = 0;
+  ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
+  ico.writeUInt32LE(png.length, 14); ico.writeUInt32LE(22, 18);
+  return Buffer.concat([ico, png]);
+}
+writeFileSync(join(root, 'public/favicon.ico'), encodeIco(fav));
 console.log('icons: icon-180.png icon-192.png icon-512.png icon-512-maskable.png badge-96.png favicon.png favicon.ico');
+
+// ---------- icons of the quiet themes: shapes instead of a sprite, so they are drawn with soft edges
+/** What is at a place of the tile, which is 1 wide and 1 high; null: nothing of the drawing, only the ground. */
+type Drawing = (x: number, y: number) => RGBA | null;
+
+/** Samples per pixel, in each direction. */
+const FINE = 8;
+
+/** `zoom`: how large the drawing is in the tile. `corner`: how round the tile is, of its width; null: no tile, and the drawing in white. */
+function drawn(px: number, drawing: Drawing, ground: RGBA, zoom: number, corner: number | null): Image {
+  const img = newImage(px, px);
+  for (let py = 0; py < px; py++) {
+    for (let qx = 0; qx < px; qx++) {
+      const sum = [0, 0, 0];
+      let hit = 0;
+      for (let i = 0; i < FINE * FINE; i++) {
+        const x = (qx + ((i % FINE) + 0.5) / FINE) / px;
+        const y = (py + (Math.floor(i / FINE) + 0.5) / FINE) / px;
+        const r = corner ?? 0;
+        if (Math.hypot(Math.max(r - x, x - 1 + r, 0), Math.max(r - y, y - 1 + r, 0)) > r) continue;
+        const part = drawing((x - 0.5) / zoom + 0.5, (y - 0.5) / zoom + 0.5);
+        if (corner === null && part === null) continue;
+        const c = part ?? ground;
+        hit++;
+        for (let k = 0; k < 3; k++) sum[k]! += corner === null ? 255 : (c[k] as number);
+      }
+      if (hit > 0) setPixel(img, qx, py, [Math.round(sum[0]! / hit), Math.round(sum[1]! / hit), Math.round(sum[2]! / hit), Math.round((255 * hit) / FINE ** 2)]);
+    }
+  }
+  return img;
+}
+
+/** Night city: a low moon behind the roofs, and the one warning light on the highest mast. */
+const NIGHT_ROOFS = [
+  { to: 0.27, top: 0.64 },
+  { to: 0.33, top: 0.56 },
+  { to: 0.51, top: 0.46 }, // (the mast stands on this one)
+  { to: 0.66, top: 0.7 },
+  { to: 0.8, top: 0.57 },
+  { to: 1, top: 0.67 },
+];
+const nightCity: Drawing = (x, tileY) => {
+  const y = tileY - 0.05; // what is left of the moon is in the middle
+  if (Math.hypot(x - 0.42, y - 0.24) < 0.062) return [238, 75, 60, 255];
+  if (Math.abs(x - 0.42) < 0.02 && y > 0.24) return null;
+  if (y > (NIGHT_ROOFS.find(({ to }) => x < to)?.top ?? 1)) return null;
+  return Math.hypot(x - 0.52, y - 0.48) < 0.4 ? [214, 211, 202, 255] : null;
+};
+
+const DRAWINGS: Record<Exclude<ThemeId, 'original'>, Drawing> = { 'night-city': nightCity };
+for (const [id, drawing] of Object.entries(DRAWINGS) as [ThemeId, Drawing][]) {
+  const folder = join(root, 'public', iconFolder(id));
+  const ground = parseColour(themeOf(id).ground);
+  const tile = (px: number, zoom = 0.78) => drawn(px, drawing, ground, zoom, 0);
+  mkdirSync(folder, { recursive: true });
+  const files = {
+    'icon-180.png': tile(180),
+    'icon-192.png': tile(192),
+    'icon-512.png': tile(512),
+    'icon-512-maskable.png': tile(512, 0.66), // inside the circle a launcher may cut
+    'badge-96.png': drawn(96, drawing, ground, 1, null),
+    'favicon.png': drawn(64, drawing, ground, 0.94, 0.2),
+  };
+  for (const [name, img] of Object.entries(files)) writeFileSync(join(folder, name), encodePng(img));
+  writeFileSync(join(folder, 'favicon.ico'), encodeIco(encodePng(files['favicon.png'])));
+  console.log('icons of ' + id + ': ' + Object.keys(files).join(' ') + ' favicon.ico');
+}

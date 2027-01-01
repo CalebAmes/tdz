@@ -10,7 +10,7 @@
 .addacc__next {
   padding: var(--sp-3);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--line-bright);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--line-bright));
   background: var(--bg-1);
   color: var(--text-dim);
   font-size: var(--fs-small);
@@ -19,9 +19,9 @@
   color: var(--text);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .addacc__next ol {
   display: flex;
@@ -58,7 +58,7 @@
   min-height: var(--tap);
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--line-bright);
-  border-left: 4px solid var(--agent);
+  border-left: var(--edge) solid var(--edge-c, var(--agent));
   background: var(--bg-1);
   color: var(--text);
   text-align: left;
@@ -78,7 +78,7 @@
   width: 12px;
   height: 7px;
   border-bottom: 3px solid var(--agent);
-  border-left: 3px solid var(--agent);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--agent));
   transform: rotate(-45deg);
 }
 .accpick__name {
@@ -86,11 +86,11 @@
   overflow: hidden;
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
   line-height: 1.2;
   text-overflow: ellipsis;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .accpick__used {
@@ -108,7 +108,7 @@
 }
 .accpick__one:disabled {
   border-color: var(--line);
-  border-left-color: var(--agent);
+  border-left-color: var(--edge-c, var(--agent));
   cursor: default;
 }
 .accpick__one:disabled .accpick__name {
@@ -160,7 +160,7 @@
   overflow-wrap: anywhere;
 }
 .signin--wait {
-  border-left: 4px solid var(--state-busy);
+  border-left: var(--edge) solid var(--edge-c, var(--state-busy));
 }
 .signin__acts {
   display: flex;
@@ -173,10 +173,10 @@
 .signin--ready,
 .signin--not {
   border-top: 1px solid var(--line-bright);
-  border-left: 4px solid var(--jade);
+  border-left: var(--edge) solid var(--edge-c, var(--jade));
 }
 .signin--not {
-  border-left-color: var(--amber);
+  border-left-color: var(--edge-c, var(--amber));
 }
 .signin__head {
   display: flex;

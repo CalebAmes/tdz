@@ -32,9 +32,9 @@
 .kbmeta__title {
   font-family: var(--font-display);
   font-size: clamp(1.875rem, 6vw, 2.5rem);
-  letter-spacing: 0.02em;
+  letter-spacing: calc(0.02em * var(--spread));
   line-height: 1.05;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   text-shadow: var(--plate-offset) calc(var(--plate-offset) * 0.5) 0 var(--crimson);
   overflow-wrap: anywhere;
 }
@@ -42,9 +42,9 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kbmeta__tags {
   display: flex;
@@ -60,10 +60,10 @@
   color: var(--rose);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kbmeta__tags li::before {
   content: '#';
@@ -84,7 +84,7 @@
 }
 .kbmeta__facts dt {
   color: var(--text-faint);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kbmeta__facts dd {
   margin: 0;
@@ -179,15 +179,15 @@
   width: 0.5em;
   height: 0.5em;
   margin-right: 0.5em;
-  background: var(--red);
+  background: var(--trim);
   vertical-align: 0.08em;
 }
 .kbdoc h3 {
   margin: 1.7em 0 0.5em;
   font-family: var(--font-label);
   font-size: 1.1875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
   line-height: 1.25;
 }
 .kbdoc h4,
@@ -197,10 +197,10 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
   line-height: 1.3;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 /* the "#" that links to a section: there for a pointer, out of the way otherwise */
 .kbdoc__anchor {
@@ -230,20 +230,20 @@
     opacity: 1;
   }
   .kbdoc__anchor:hover {
-    color: var(--red);
+    color: var(--trim);
   }
 }
 
 /* links: red, like a correction in the margin */
 .kbdoc a {
-  color: var(--red);
-  text-decoration-color: rgb(var(--red-rgb) / 0.55);
+  color: var(--link);
+  text-decoration-color: rgb(var(--link-rgb) / 0.55);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 @media (hover: hover) {
   .kbdoc a:hover {
-    color: var(--red-lit);
+    color: var(--link-lit);
     text-decoration-color: currentColor;
     text-decoration-thickness: 2px;
   }
@@ -293,16 +293,16 @@
 /* a word the reader searched for */
 .kbdoc mark {
   padding: 0 2px;
-  background: rgb(var(--red-rgb) / 0.3);
+  background: rgb(var(--hit-rgb) / 0.3);
   color: inherit;
-  box-shadow: inset 0 -2px 0 var(--red);
+  box-shadow: inset 0 -2px 0 rgb(var(--hit-rgb));
 }
 
 /* in a heading the mark is an underline: a filled block would bury the title */
 .kbdoc :is(h1, h2, h3) mark {
   padding: 0;
   background: none;
-  box-shadow: inset 0 -0.14em 0 var(--red);
+  box-shadow: inset 0 -0.14em 0 rgb(var(--hit-rgb));
 }
 
 /* lists: red squares and mono numerals, like the app's own */
@@ -328,7 +328,7 @@
   top: 0.62em;
   width: 0.38em;
   height: 0.38em;
-  background: var(--red);
+  background: var(--trim);
 }
 .kbdoc ul ul > li::before {
   background: none;
@@ -353,8 +353,8 @@
 }
 /* done: a tick cut out of a red box (a cross would read as "failed") */
 .kbdoc__check.is-checked {
-  border-color: var(--red);
-  background: var(--red);
+  border-color: var(--trim);
+  background: var(--trim);
 }
 .kbdoc__check.is-checked::after {
   content: '';
@@ -399,7 +399,7 @@
   position: relative;
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--crimson);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--crimson));
   background: var(--bg-0);
   overflow-x: auto;
   line-height: 1.55;
@@ -423,10 +423,10 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 /* a quotation: set in, with a strip of screentone down its edge */
@@ -483,9 +483,9 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .kbdoc :is(th, td)[align='center'] {
@@ -527,12 +527,12 @@
 }
 .kbdoc__fig figcaption span {
   margin-right: 0.5em;
-  color: var(--red);
+  color: var(--trim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 
 /* a break in the text: a rule with a registration mark on it */
@@ -607,9 +607,9 @@
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .kboutline ol {
   margin: 0;
@@ -635,6 +635,6 @@
 }
 @media (hover: hover) {
   .kboutline__item a:hover {
-    color: var(--red);
+    color: var(--trim);
   }
 }

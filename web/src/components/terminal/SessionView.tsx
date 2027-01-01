@@ -6,10 +6,11 @@ import { getTmux, getTmuxPane } from '../../api.ts';
 import { useIsDesktop, useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { usePageTitle } from '../../hooks/usePageTitle.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
+import { usePlain } from '../../hooks/useTheme.ts';
 import { useZen } from '../../hooks/useZen.ts';
 import { insetFrom, takeOrigin } from '../../lib/openFrom.ts';
 import { deriveDisplay, describeEnding, detachedReason, endedInTmuxWithoutCode, isTmuxDetached } from '../../lib/sessionState.ts';
-import { plainWords } from '../../lib/zen.ts';
+import { plainWords } from '../../lib/words.ts';
 import { useSession, useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
 import { SignInGuide, SignInResult } from '../accounts/SignInGuide.tsx';
@@ -109,6 +110,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
   const [restarting, setRestarting] = useState(false);
   const [selecting, setSelecting] = useState<Pick<SelectSheetProps, 'text' | 'spot' | 'fuller'> | null>(null);
   const zen = useZen();
+  const plain = usePlain();
   const desktop = useIsDesktop() || zen;
   const dock = useDockPrefs(desktop);
   const view = useRef<HTMLElement>(null);
@@ -293,7 +295,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
       {exit && !session?.signIn && (
         <div className={'sview__exit' + (exit.look.tone === 'done' || exit.look.tone === 'detached' ? ' sview__exit--calm' : '')} role="status">
           <Sprite character={session && characterOf(session.agent)} state={exit.look.sprite} scale={1} paused />
-          <span className="sview__exit-text">{zen ? plainWords(exitText) : exitText}</span>
+          <span className="sview__exit-text">{plain ? plainWords(exitText) : exitText}</span>
           <span className="sview__exit-note">{notSwitched ? session.switching?.reason + ' The conversation is kept.' : (detached && session && detachedReason(session.lastLine)) || (zen ? '' : detached ? 'what it showed last · read only' : 'final screen · read only')}</span>
           {notSwitched ? (
             <span className="sview__exit-actions">

@@ -32,8 +32,8 @@
 .offline__zzz {
   color: var(--amber);
   font-size: var(--fs-micro);
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
+  letter-spacing: calc(0.3em * var(--spread));
+  text-transform: var(--caps);
 }
 .offline__body {
   min-width: 0;

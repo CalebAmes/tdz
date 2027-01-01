@@ -11,6 +11,7 @@ import { getAccounts, getUsage, listDirs, listSessions } from '../api.ts';
 import { useHealthCheck } from '../hooks/useHealth.tsx';
 import { openLiveSocket } from '../lib/liveSocket.ts';
 import { receiveAccounts } from './accounts.ts';
+import { receiveSettings } from './settings.tsx';
 import { receiveUsage } from './usage.ts';
 
 export type SessionsLink =
@@ -118,6 +119,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
         }
         if (message.t === 'usage') return receiveUsage(message.usage);
         if (message.t === 'accounts') return receiveAccounts(message.accounts);
+        if (message.t === 'settings') return receiveSettings(message.settings);
         if (message.t !== 'sessions' || !Array.isArray(message.sessions)) return;
         receive(message.sessions);
         setLink('live');

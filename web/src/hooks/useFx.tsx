@@ -2,10 +2,10 @@
 // and all CSS effects key off it. The choice is kept in localStorage; without a stored
 // choice we follow the system's reduced-motion setting.
 //
-// Zen mode is always calm, whatever is stored, and leaves what is stored alone.
+// Zen mode and the quiet themes are always calm, whatever is stored, and leave what is stored alone.
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useZen } from './useZen.ts';
+import { usePlain } from './useTheme.ts';
 
 export type FxMode = 'full' | 'calm';
 const KEY = 'tdz.fx';
@@ -29,7 +29,7 @@ const FxContext = createContext<FxContextValue | null>(null);
 
 export function FxProvider({ children }: { children: ReactNode }) {
   const [chosen, setMode] = useState<FxMode>(readFxMode);
-  const mode = useZen() ? 'calm' : chosen;
+  const mode = usePlain() ? 'calm' : chosen;
 
   useLayoutEffect(() => {
     applyFxMode(mode);
