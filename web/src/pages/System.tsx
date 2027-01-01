@@ -105,15 +105,13 @@ export function System() {
         </p>
         <UsageSettings />
       </Panel>
-      <Panel title="After a limit" jp="再開" accent="steel">
-        <div className="accent-steel">
-          <ServerSwitch
-            label="Continue by itself"
-            hint={`When Claude Code stops on its session limit, TDZ sends "${CLOCK_MESSAGE}" about a minute after the reset. Claude Code often waits and continues by itself; then TDZ only steps in if it did not. Nothing is sent into a question, and never for a weekly limit.`}
-            read={(s) => s.autoContinue}
-            write={(autoContinue) => ({ autoContinue })}
-          />
-        </div>
+      <Panel title="Usage limit" jp="再開" accent="steel">
+        <ServerSwitch
+          label="Continue after a limit"
+          hint={`Sends "${CLOCK_MESSAGE}" to Claude Code when its session limit resets.`}
+          read={(s) => s.autoContinue}
+          write={(autoContinue) => ({ autoContinue })}
+        />
       </Panel>
       <Panel title="Worktrees" jp="ワークツリー" accent="steel">
         <RecentRepos />

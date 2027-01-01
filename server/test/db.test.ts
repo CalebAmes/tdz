@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DEFAULT_THEME, THEMES } from "../../shared/themes.ts";
 import { migrate, openDatabase } from "../src/db/database.ts";
 import { BUILTIN_PROFILES, MIGRATIONS } from "../src/db/migrations.ts";
+import { NOTHING_KEPT, createClockStore } from "../src/clock/store.ts";
 import { createLocationStore } from "../src/db/locations.ts";
 import { createProfileStore } from "../src/db/profiles.ts";
 import { createSessionStore } from "../src/db/sessions.ts";
@@ -156,6 +157,21 @@ test("a database from before the order was the person's: it begins as the one th
   store.save(store.all().find((s) => s.name === "a")!);
   migrate(db); // once
   assert.equal(order(), "ceabd");
+  db.close();
+});
+
+test("a database from before the clock: what it holds stays, and a session's clock goes with the session", () => {
+  const db = databaseAt(13);
+  db.exec("INSERT INTO sessions (id, name, agent, command, original_command, cwd, status, created_at, cols, rows, socket_path, place) VALUES ('aaaaaaaaaa', 'a', 'claude', '', '', '/tmp', 'running', '2026-12-01T00:00:00.000Z', 80, 24, '/tmp/s', 7)");
+  migrate(db);
+  const clocks = createClockStore(db);
+  assert.deepEqual([createSessionStore(db).all().map(({ id, place }) => [id, place]), clocks.all()], [[["aaaaaaaaaa", 7]], []]);
+  const kept = { ...NOTHING_KEPT, account: "claude", spent: "2026-12-01T03:00:00.000Z" };
+  clocks.save("aaaaaaaaaa", kept);
+  migrate(db); // once
+  assert.deepEqual(clocks.all(), [["aaaaaaaaaa", kept]]);
+  db.exec("DELETE FROM sessions");
+  assert.deepEqual(clocks.all(), []);
   db.close();
 });
 

@@ -1,6 +1,6 @@
 import type { Session } from '../../../../shared/api.ts';
 import { useNow } from '../../hooks/useNow.ts';
-import { clockLook } from '../../lib/clock.ts';
+import { clockLook, clockOf } from '../../lib/clock.ts';
 import './clock.css';
 
 export function ClockIcon({ size = 12 }: { size?: number }) {
@@ -12,16 +12,26 @@ export function ClockIcon({ size = 12 }: { size?: number }) {
   );
 }
 
-/** A session's clock in a few characters: how long until its message goes out, or that none does. Nothing for a session without one. */
-export function ClockMark({ session: { clock }, className }: { session: Pick<Session, 'clock'>; className?: string }) {
+/** When a session goes on, or that it does not: "continues 3:10 PM". `short`: only the time, where there is little room; 'narrow': where the bar above a terminal is narrow. Nothing for a session without a clock. */
+export function ClockMark({ session, short = false, className }: { session: Pick<Session, 'clock' | 'switching'>; short?: boolean | 'narrow'; className?: string }) {
   const now = useNow(1000);
+  const clock = clockOf(session);
   if (!clock) return null;
-  const { tone, figure, words } = clockLook(clock, now);
+  const look = clockLook(clock, now);
   return (
-    <span className={'clockmark mono clockmark--' + tone + (className ? ' ' + className : '')} title={words}>
+    <span className={'clockmark clockmark--' + look.tone + (className ? ' ' + className : '')} title={short ? undefined : look.words}>
       <ClockIcon />
-      <span aria-hidden="true">{figure}</span>
-      <span className="sr-only">{words}</span>
+      {short !== true && (
+        <span className={short ? 'clockmark__full' : undefined} aria-hidden="true">
+          {look.figure}
+        </span>
+      )}
+      {short && (
+        <span className={short === 'narrow' ? 'clockmark__short' : undefined} aria-hidden="true">
+          {look.short}
+        </span>
+      )}
+      <span className="sr-only">{look.words}</span>
     </span>
   );
 }

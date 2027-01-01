@@ -5,7 +5,7 @@ import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../.
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
-import { clockLook, saysLimit, takesClock } from '../../lib/clock.ts';
+import { clockLook, clockOf, saysLimit, takesClock } from '../../lib/clock.ts';
 import { usePlain } from '../../hooks/useTheme.ts';
 import { useZen } from '../../hooks/useZen.ts';
 import { accountsOf } from '../../lib/accounts.ts';
@@ -203,6 +203,8 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
   );
 }
 
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * The bar above a terminal. Desktop shows everything in a row; the phone gets a slim bar
  * (back, light, name) with the rest behind a menu, so the terminal keeps the screen. A session
@@ -236,10 +238,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   // what the agent said it needs ("Claude needs your permission to use Bash"): beside its state where there is room
   const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail && !(s.clock && saysLimit(display.detail)) ? display.detail : null;
 
-  // the countdown is the way to change it; without one there is a quiet button on the desktop and a line in the phone's menu
-  const clock = s.clock && (
-    <button type="button" className={'shead__tool shead__clock shead__clock--' + s.clock.state} title={clockLook(s.clock, now).words} onClick={() => setClockOpen(true)}>
-      <ClockMark session={s} />
+  // the mark is the way to change it; without one there is a quiet button on the desktop, and a line in the menu of the phone and of zen mode
+  const set = clockOf(s);
+  const clock = set && !zen && (
+    <button type="button" className={'shead__tool shead__clock shead__clock--' + set.state} title={clockLook(set, now).words} onClick={() => setClockOpen(true)}>
+      <ClockMark session={s} short={desktop ? 'narrow' : true} />
     </button>
   );
 
@@ -300,7 +303,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
         {accountButton}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
         {!clock && takesClock(s) && (
-          <button type="button" className="shead__tool shead__toggle" aria-label="Send a message later" title="Send a message later" onClick={() => setClockOpen(true)}>
+          <button type="button" className="shead__tool shead__toggle shead__later" aria-label="Send later" title="Send later" onClick={() => setClockOpen(true)}>
             <ClockIcon size={17} />
           </button>
         )}
@@ -357,17 +360,14 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   </span>
                 </MenuItem>
               )}
-              {(s.clock || takesClock(s)) && (
+              {(set || takesClock(s)) && !between && (
                 <MenuItem
                   onSelect={() => {
                     close();
                     setClockOpen(true);
                   }}
                 >
-                  Send later
-                  <span className="shead__usage-line">
-                    <ClockMark session={s} />
-                  </span>
+                  {set ? sentence(clockLook(set, now).figure) : 'Send later'}
                 </MenuItem>
               )}
               {offer !== null && !(zen && account) && (

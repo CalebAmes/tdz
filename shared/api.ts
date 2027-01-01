@@ -869,9 +869,16 @@ export type Usage = { fake: boolean; accounts: UsageAccount[] };
 // for some seconds; for an automatic one the limit's message must still be the latest thing above it. Before that the account
 // is read again, and nothing goes out while its limit is used up. The message is pasted, read back off the screen, and only
 // then is Enter pressed. In tmux it goes to the one pane that was meant when it was set. Sessions of one account go one by one.
-// Whatever cannot be told for sure is not sent: the clock then says "unsent" and why.
+// Whatever cannot be told for sure is not sent: the clock then says "unsent" and why. A question is never answered, also one TDZ has
+// never seen: what is looked for is the empty input box, not the question.
+// A limit that is still used up after its reset is read again for half an hour; a new reset is waited for.
 // A time that passed while the server was down or the machine slept: up to CLOCK_LATE_MS later it is still sent, after that not.
 // Typing into the session takes the clock off, and so do a prompt sent elsewhere and the session's end.
+//
+// Another account ("Switching"): nothing is sent or noticed while a switch waits or is under way. In the other account only a message
+// set by hand for a time of day stays; everything about the old account's limits is forgotten.
+//
+// In server/src/clock: notice.ts tells that a session stopped on its limit, messenger.ts judges the prompt and types, index.ts waits.
 
 export const CLOCK_MESSAGE = "continue working";
 export const CLOCK_MESSAGE_MAX = 300;

@@ -16,6 +16,8 @@ export type Prompt = {
   busy: "asking" | "working" | "waiting" | null;
   /** What the limit's message says ("hit your session limit"), when it is among the latest things above the box. */
   limit: string | null;
+  /** All there is above the box. While the agent works something changes there; under the box a status line may change at any time. */
+  above: string;
 };
 
 /** The box grows with what is typed; the rows of hints under it. Anything larger is something else. */
@@ -37,7 +39,8 @@ const MARK = /^\s?[❯>](?=\s|$)/u;
 const CHOICE = /^\s*│?\s*❯?\s*\d\.\s/u;
 /** "Enter to confirm", "Press enter to choose". (After a long sleep Claude Code asks for Enter "to continue": a message does that as well.) */
 const TAKES_ENTER = /\benter to (?!continue\b)/i;
-const WORKING = /\besc to interrupt\b/i;
+/** (the key can be another one) */
+const WORKING = /\b(esc|escape|ctrl\+\w) to interrupt\b/i;
 /** Under the box while Claude Code waits for the reset by itself. */
 const WAITING = /\bcontinu(ing|es) (automatically|shortly)\b/i;
 const LIMIT = /\bhit your [^·|]{1,40}? limit\b/gi;
@@ -65,6 +68,7 @@ export function readPrompt({ rows, solid, cursorRow }: Look): Prompt | null {
     typed,
     busy: asking ? "asking" : working ? "working" : WAITING.test(across(footer)) ? "waiting" : null,
     limit: said ?? null,
+    above: above.join("\n"),
   };
 }
 

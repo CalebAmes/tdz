@@ -4,11 +4,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import type { Attention, Session, SessionClock, UsageReading } from "../../shared/api.ts";
+import type { AccountSwitch, Attention, Session, SessionClock, Usage, UsageReading } from "../../shared/api.ts";
 import * as screens from "../../shared/asking.fixtures.ts";
 import { blockingLimit, namedLimit, nextReset } from "../../shared/limits.ts";
 import type { Look } from "../../host/src/client.ts";
 import { createClock } from "../src/clock/index.ts";
+import { createMessenger } from "../src/clock/messenger.ts";
+import { createLimitWatch } from "../src/clock/notice.ts";
+import type { LimitStop } from "../src/clock/notice.ts";
 import { readPrompt } from "../src/clock/prompt.ts";
 import type { ClockStore, Kept } from "../src/clock/store.ts";
 import type { PaneRef } from "../src/tmux/index.ts";
@@ -72,13 +75,15 @@ class Agent {
   }
 }
 
-function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kept>; hook?: boolean } = {}) {
+function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kept>; hook?: boolean; readAgainMs?: number[] } = {}) {
   let time = START;
   const settings = createSettingsStore(openDatabase(":memory:"), { ...defaultSettings(true), autoContinue: options.auto ?? true });
   const agents = new Map<string, Agent>();
   const sessions = new Map<string, Session>();
   const states = new Set<(session: Session, state: HostState) => void>();
   const ends = new Set<(session: Session, why: EndReason) => void>();
+  const begins = new Set<(session: Session) => void>();
+  const changes = new Set<() => void>();
   const signals = new Set<(id: string, kind: SignalKind, message: string) => void>();
   const subscribe = <T>(all: Set<T>) => (listener: T) => {
     all.add(listener);
@@ -108,50 +113,49 @@ function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kep
   };
 
   /** What the account answers when it is asked; `askedAt`: when it was. */
-  const usage = { limits: [] as UsageReading["limits"], fails: false, askedAt: [] as number[] };
-  const reading = (): UsageReading => ({ at: new Date(time).toISOString(), plan: null, credits: null, limits: usage.limits });
+  const usage = { limits: [] as UsageReading["limits"], fails: false, askedAt: [] as number[], accounts: [] as string[], others: {} as Record<string, UsageReading["limits"]> };
+  const reading = (account = "claude"): UsageReading => ({ at: new Date(time).toISOString(), plan: null, credits: null, limits: usage.others[account] ?? usage.limits });
   const limit = (name: string, percent: number, resetsAt: string | null) => ({ name, percent, resetsAt, severity: null, active: false });
   usage.limits = [limit("Session", 100, RESET), limit("Week, all models", 40, at(70 * HOUR))];
 
   const rows = options.rows ?? new Map<string, Kept>();
   const store: ClockStore = { all: () => structuredClone([...rows]), save: (id, kept) => void rows.set(id, structuredClone(kept)), remove: (id) => void rows.delete(id) };
+  const log = (message: string) => assert.fail(message);
+  const now0 = () => time;
+  const stops: LimitStop[] = [];
   const start = () => {
-    const clock = createClock({
-      store,
-      settings,
-      sessions: { find: (id) => sessions.get(id) ?? null, list: () => [...sessions.values()], setClock: (id, set) => sessions.has(id) && change(id, { clock: set }), reach, onHostState: subscribe(states), onEnded: subscribe(ends) },
-      attention: { onSignal: subscribe(signals), input: (id) => change(id, { attention: null }) },
-      usage: {
-        get: () => ({ fake: true, accounts: [{ id: "claude", cli: "claude", name: "Claude", color: null, reading: reading(), problem: null, checking: false }] }),
-        since: async () => {
-          usage.askedAt.push(time);
-          return usage.fails ? null : reading();
-        },
+    const manager = { find: (id: string) => sessions.get(id) ?? null, list: () => [...sessions.values()], setClock: (id: string, set: SessionClock | null) => void (sessions.has(id) && change(id, { clock: set })), reach, onHostState: subscribe(states), onEnded: subscribe(ends), onSwitching: subscribe(begins), onChange: subscribe(changes) };
+    const attention = { onSignal: subscribe(signals), input: (id: string) => change(id, { attention: null }) };
+    const tmux = {
+      paneRef: async () => shown,
+      paneScreen: async ({ id }: PaneRef) => (panes.has(id) ? { ...screen(panes.get(id)!), cursorRow: 0, bracketedPaste: true } : null),
+      typeIntoPane: async ({ id }: PaneRef, text: string | null) => panes.get(id)!.take(text ?? "\r"),
+    };
+    const readings = {
+      get: (): Usage => ({ fake: true, accounts: [{ id: "claude", cli: "claude", name: "Claude", color: null, reading: reading(), problem: null, checking: false }] }),
+      since: async (account: string) => {
+        usage.askedAt.push(time);
+        usage.accounts.push(account);
+        return usage.fails ? null : reading(account);
       },
-      tmux: {
-        paneRef: async () => shown,
-        paneScreen: async ({ id }) => (panes.has(id) ? { ...screen(panes.get(id)!), cursorRow: 0, bracketedPaste: true } : null),
-        typeIntoPane: async ({ id }, text) => panes.get(id)!.take(text ?? "\r"),
-      },
-      saysLimits: () => options.hook ?? true,
-      log: (message) => assert.fail(message),
-      now: () => time,
-      tickMs: 1e9,
-    });
-    t.after(() => clock.close());
-    return clock;
+    };
+    const messenger = createMessenger({ sessions: manager, attention, tmux, now: now0 });
+    const limits = createLimitWatch({ settings, sessions: manager, attention, usage: readings, messenger, saysLimits: () => options.hook ?? true, readAgainMs: options.readAgainMs, log, now: now0 });
+    limits.onStopped((stop) => stops.push(stop));
+    const clock = createClock({ store, settings, sessions: manager, attention, usage: readings, limits, messenger, log, now: now0, tickMs: 1e9 });
+    const close = () => [clock, limits, messenger].forEach((part) => part.close());
+    t.after(close);
+    return { clock, messenger, close };
   };
-  const clock = start();
-
-  const server = { clock };
+  const server = start();
   const now = (id = "a"): SessionClock | null => sessions.get(id)?.clock ?? null;
   const hook = (kind: SignalKind, message = "", id = "a") => {
     change(id, { attention: kind === "clear" ? null : { kind: kind === "needs-input" ? kind : "turn-done", source: "hook", at: at(0), message } });
     signals.forEach((listener) => listener(id, kind, message));
   };
   return {
-    settings, sessions, change, add, usage, limit, rows, hook, now, panes, agents,
-    clock: server,
+    settings, sessions, change, add, usage, limit, rows, hook, now, panes, agents, stops,
+    server,
     show: (pane: PaneRef | null) => void (shown = pane),
     /** The turn of a session ended on a limit. */
     async stop(id = "a", message = SESSION_LIMIT) {
@@ -164,6 +168,12 @@ function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kep
       time = START + ms;
       await server.clock.check();
     },
+    /** What a switch to another account looks like from here. */
+    switching(phase: AccountSwitch["phase"] | null, account = "claude", id = "a") {
+      if (phase === "switching") begins.forEach((listener) => listener(sessions.get(id)!));
+      change(id, { account, switching: phase && { from: "claude", to: "other", phase, at: at(0), reason: null } });
+      changes.forEach((listener) => listener());
+    },
     type: (text: string, id = "a") => server.clock.input(id, Buffer.from(text)),
     attention: (attention: Attention | null, id = "a") => change(id, { attention }),
     end(id: string, why: EndReason = "ended") {
@@ -175,10 +185,10 @@ function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kep
       states.forEach((listener) => listener(sessions.get(id)!, {} as HostState));
     },
     restart(ms: number) {
-      server.clock.close();
+      server.close();
       for (const id of sessions.keys()) change(id, { clock: null });
       time = START + ms;
-      server.clock = start();
+      Object.assign(server, start());
     },
   };
 }
@@ -247,8 +257,13 @@ test("the limit is still used up after its reset: asked again some times, then l
   const agent = s.add("a");
   await s.stop();
   s.usage.limits = [s.limit("Session", 100, null)];
-  for (let more = 0; more <= 6; more += 2) await s.goTo(DUE + more * MINUTE);
+  for (const more of [0, 1, 2, 4, 8, 16]) await s.goTo(DUE + more * MINUTE);
+  assert.equal(s.now()?.state, "set");
+  const asked = s.usage.askedAt.length;
+  await s.goTo(DUE + 30 * MINUTE);
   assert.deepEqual(reasonOf(s.now()), ["unsent", "limit"]);
+  await s.goTo(DUE + 2 * HOUR);
+  assert.equal(s.usage.askedAt.length, asked + 1, "and then it is over");
   assert.equal(agent.input, "");
 });
 
@@ -270,7 +285,7 @@ test("the account does not answer: nothing is sent", async (t) => {
   const agent = s.add("a");
   await s.stop();
   s.usage.fails = true;
-  for (let more = 0; more <= 6; more += 2) await s.goTo(DUE + more * MINUTE);
+  for (const more of [0, 2, 4, 8, 16, 30]) await s.goTo(DUE + more * MINUTE);
   assert.deepEqual(reasonOf(s.now()), ["unsent", "unread"]);
   assert.equal(agent.input, "");
 });
@@ -303,7 +318,7 @@ test("the next limit, hours later, is answered again; one the person said no to 
   s.usage.limits = [s.limit("Session", 100, at(7 * HOUR))];
   await s.stop();
   assert.equal(s.now()?.state, "set");
-  s.clock.clock.cancel("a");
+  s.server.clock.cancel("a");
   assert.equal(s.now(), null);
   await s.stop();
   assert.equal(s.now()?.state, "limit");
@@ -367,7 +382,7 @@ test("a message set by hand does not go out on top of Claude Code's own wait eit
   const agent = s.add("a");
   agent.footer = OWN_WAIT;
   s.usage.limits = [];
-  await s.clock.clock.set("a", { afterMs: 0 });
+  await s.server.clock.set("a", { afterMs: 0 });
   await s.goTo(SECOND + 5 * SECOND);
   assert.equal(s.now()?.state, "claude");
   assert.equal(agent.input, "");
@@ -403,7 +418,7 @@ test("a working agent: the automatic message is dropped, one set by hand waits a
   const s = setup(t);
   const [agent, other] = [s.add("a"), s.add("b")];
   await s.stop("a");
-  await s.clock.clock.set("b", { at: at(DUE) });
+  await s.server.clock.set("b", { at: at(DUE) });
   agent.footer = other.footer = ["⏵⏵ auto mode on · esc to interrupt"];
   s.usage.limits = [];
   await s.goTo(DUE);
@@ -423,6 +438,21 @@ test("a session that printed something a moment ago is waited for", async (t) =>
   assert.equal(agent.input, "");
   await s.goTo(DUE + 15 * SECOND);
   assert.deepEqual(agent.sent, ["continue working"]);
+});
+
+test("a status line that repaints all the time is not work; anything that changes above the box is", async (t) => {
+  const s = setup(t);
+  const [agent, busy] = [s.add("a"), s.add("b", { account: "other" })];
+  await s.stop("a");
+  await s.stop("b");
+  s.usage.limits = [];
+  for (let i = 0; i < 14; i++) {
+    for (const id of ["a", "b"]) s.change(id, { lastOutputAt: at(DUE + i * 15 * SECOND - SECOND) });
+    agent.footer = [`12:00:${i}`];
+    busy.above = [`⎿  ${SESSION_LIMIT}`, `✻ Thinking ${i}`, ""];
+    await s.goTo(DUE + i * 15 * SECOND);
+  }
+  assert.deepEqual([agent.sent, busy.input, ...reasonOf(s.now("b"))], [["continue working"], "", "unsent", "working"]);
 });
 
 test("a gray suggestion in the box is not text the person typed", async (t) => {
@@ -499,6 +529,124 @@ test("typed a prompt while the account was still being asked: nothing is set", a
   assert.equal(s.now(), null);
 });
 
+// ---- together with a switch to another account --------------------------------------------------------------------
+
+test("while a switch is waiting or under way nothing is sent, noticed or given up", async (t) => {
+  for (const phase of ["waiting", "switching"] as const) {
+    const s = setup(t);
+    const agent = s.add("a");
+    await s.stop();
+    s.switching(phase);
+    s.usage.limits = [];
+    for (let i = 0; i < 14; i++) await s.goTo(DUE + i * 15 * SECOND);
+    assert.deepEqual([agent.input, s.now()?.state], ["", "set"]);
+    assert.equal(await s.server.messenger.send("a", "hello"), "switching");
+    assert.equal(s.stops.length, 1);
+    s.switching("failed"); // it stays where it is: what was known still holds
+    await s.goTo(DUE + 5 * MINUTE);
+    assert.deepEqual(agent.sent, ["continue working"]);
+  }
+});
+
+test("in the other account the old one's limit means nothing; a message for a time of day stays", async (t) => {
+  const s = setup(t);
+  const [a, b, c] = [s.add("a"), s.add("b"), s.add("c")];
+  await s.stop("a");
+  await s.server.clock.set("b", { at: at(DUE) });
+  await s.server.clock.set("c", { atReset: true });
+  for (const id of ["a", "b", "c"]) {
+    s.switching("switching", "claude", id);
+    s.switching("switching", "other", id);
+    assert.equal(s.now(id)?.state, "set", "nothing changes before it is there");
+    s.switching("opened", "other", id);
+  }
+  assert.deepEqual([s.now("a"), s.now("b")?.state, s.now("c")], [null, "set", null]);
+  assert.deepEqual([s.rows.get("a")?.account, s.rows.get("a")?.seen], ["other", null]);
+  s.usage.others.other = [s.limit("Session", 10, at(4 * HOUR))]; // (the old account's is still used up)
+  await s.goTo(DUE);
+  assert.deepEqual([a.input, b.sent, c.input], ["", ["continue working"], ""]);
+});
+
+test("a session that was moved while the server was down", async (t) => {
+  const s = setup(t);
+  const agent = s.add("a");
+  await s.stop();
+  s.change("a", { account: "other" });
+  s.usage.limits = [];
+  s.restart(DUE);
+  await s.goTo(DUE);
+  assert.deepEqual([s.now(), agent.input], [null, ""]);
+});
+
+test("the limit of the account it runs in now, also when that one stops it as well", async (t) => {
+  const s = setup(t);
+  s.add("a");
+  await s.stop();
+  s.switching("opened", "other");
+  s.usage.others.other = [s.limit("Session", 100, at(4 * HOUR))];
+  await s.stop();
+  assert.deepEqual([s.now()?.state, s.now()?.at], ["set", at(4 * HOUR + MINUTE)]);
+  assert.deepEqual(s.stops.map(({ account, limit, hook, waiting }) => [account, limit.resetsAt, hook, waiting]), [["claude", RESET, true, false], ["other", at(4 * HOUR), true, false]]);
+});
+
+test("the turn it waited for ends on the limit: told only if the switch comes to nothing", async (t) => {
+  const s = setup(t);
+  s.add("a");
+  s.add("b");
+  for (const id of ["a", "b"]) {
+    s.switching("waiting", "claude", id);
+    s.hook("limit", SESSION_LIMIT, id);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual([s.stops, s.usage.askedAt], [[], []]);
+  s.switching("failed", "claude", "a");
+  s.switching("opened", "other", "b");
+  await until(() => s.now("a") !== null, "the limit to be noticed");
+  assert.deepEqual([s.now("a")?.state, s.now("b"), s.stops.length], ["set", null, 1]);
+});
+
+test("the switch begins while the message is on its way: no Enter", async (t) => {
+  const s = setup(t);
+  const agent = s.add("a");
+  await s.stop();
+  s.usage.limits = [];
+  agent.onPaste = () => s.switching("waiting");
+  await s.goTo(DUE);
+  assert.deepEqual([agent.entered, agent.sent], [0, []]);
+});
+
+test("what Claude Code asks when it is opened in another account gets nothing typed, whatever its words", async (t) => {
+  const questions = [
+    ["This session belongs to another account", "", "  ❯ Exit", "    Change login", "    Continue in a copy"],
+    ["Resume this conversation?", "", "❯ 1. Resume from summary (instant, recommended)", "  2. Resume full session as-is", "", "Enter to confirm · Esc to cancel"],
+    ["─".repeat(60), " Something nobody has seen yet", "", " ❯ One way", "   The other way", "─".repeat(60)],
+  ];
+  for (const question of questions) {
+    const s = setup(t, { auto: false });
+    const agent = s.add("a");
+    s.usage.limits = [];
+    agent.above = ["─".repeat(60), "❯ an older prompt", ""];
+    agent.instead = question;
+    assert.notEqual(await s.server.messenger.judge("a"), null);
+    assert.notEqual(await s.server.messenger.send("a", "hello"), "sent");
+    await s.server.clock.set("a", { afterMs: 0 });
+    for (let i = 0; i < 14; i++) await s.goTo(MINUTE + i * 15 * SECOND);
+    assert.deepEqual([s.now()?.state, agent.input], ["unsent", ""], question[0]);
+  }
+});
+
+test("Enter brings up a question instead of sending the message: that is said, and nothing follows", async (t) => {
+  const s = setup(t);
+  const agent = s.add("a");
+  await s.stop();
+  s.usage.limits = [];
+  agent.onSent = () => (agent.instead = ["This session belongs to another account", "  ❯ Exit", "    Continue in a copy"]);
+  await s.goTo(DUE);
+  assert.deepEqual([...reasonOf(s.now()), agent.sent.length], ["unsent", "asking", 1]);
+  await s.goTo(DUE + HOUR);
+  assert.deepEqual([agent.sent.length, agent.entered], [1, 0]);
+});
+
 // ---- across a restart -----------------------------------------------------------------------------------------
 
 test("it survives a restart; a little late is sent, much too late is not", async (t) => {
@@ -513,6 +661,17 @@ test("it survives a restart; a little late is sent, much too late is not", async
     assert.equal(agent.sent.length, sent);
     assert.deepEqual(reasonOf(s.now()), sent ? [undefined, undefined] : ["unsent", "missed"]);
   }
+});
+
+test("the computer sleeps between two tries: much too late is not sent either", async (t) => {
+  const s = setup(t);
+  const agent = s.add("a");
+  await s.stop();
+  await s.goTo(DUE);
+  assert.equal(s.now()?.state, "set");
+  s.usage.limits = [];
+  await s.goTo(DUE + 5 * HOUR);
+  assert.deepEqual([...reasonOf(s.now()), agent.input], ["unsent", "missed", ""]);
 });
 
 test("sent once already: a restart does not send it again, nor does the same limit", async (t) => {
@@ -544,7 +703,7 @@ test("a session that ended while the server was down has no clock any more", asy
 test("by hand: any message at any time, one line that cannot be a command", async (t) => {
   const s = setup(t, { auto: false });
   const agent = s.add("a");
-  const set = (body: unknown) => s.clock.clock.set("a", body);
+  const set = (body: unknown) => s.server.clock.set("a", body);
   const refused = (body: unknown) => assert.rejects(set(body), (err: unknown) => err instanceof ApiFailure && err.status === 400, JSON.stringify(body));
   for (const message of ["", "  ", "/clear", "!rm x", "#note", "?", 7, "x".repeat(301)]) await refused({ afterMs: MINUTE, message });
   for (const time of [{}, { at: "soon" }, { at: at(-HOUR) }, { afterMs: 40 * 24 * HOUR }, { afterMs: 1, at: RESET }, { atReset: false }]) await refused(time);
@@ -560,7 +719,7 @@ test("by hand: any message at any time, one line that cannot be a command", asyn
 test("by hand, with the limit used up at that time: held back, and said when it resets", async (t) => {
   const s = setup(t, { auto: false });
   const agent = s.add("a");
-  await s.clock.clock.set("a", { afterMs: 30 * MINUTE });
+  await s.server.clock.set("a", { afterMs: 30 * MINUTE });
   await s.goTo(30 * MINUTE);
   assert.deepEqual([...reasonOf(s.now()), s.now()?.limit?.resetsAt, agent.input], ["unsent", "limit", RESET, ""]);
 });
@@ -572,16 +731,16 @@ test("by hand in a tmux session TDZ is attached to: the pane that was shown then
   const shell = Object.assign(new Agent(), { instead: ["$ "] });
   s.panes.set("%1", claude).set("%2", shell);
   s.show({ id: "%2", pid: 2 });
-  await assert.rejects(s.clock.clock.set("a", { afterMs: MINUTE }), (err: unknown) => err instanceof ApiFailure && err.status === 409);
+  await assert.rejects(s.server.clock.set("a", { afterMs: MINUTE }), (err: unknown) => err instanceof ApiFailure && err.status === 409);
   s.show({ id: "%1", pid: 1 });
-  await s.clock.clock.set("a", { afterMs: MINUTE });
+  await s.server.clock.set("a", { afterMs: MINUTE });
   s.show({ id: "%2", pid: 2 }); // the person looks at another pane meanwhile
   await s.goTo(MINUTE);
   assert.deepEqual([claude.sent, shell.input, client.input], [["continue working"], "", ""]);
 
-  await s.clock.clock.set("a", { afterMs: MINUTE }).catch(() => {});
+  await s.server.clock.set("a", { afterMs: MINUTE }).catch(() => {});
   s.show({ id: "%1", pid: 1 });
-  await s.clock.clock.set("a", { afterMs: MINUTE });
+  await s.server.clock.set("a", { afterMs: MINUTE });
   s.panes.delete("%1"); // its pane is closed
   for (let i = 0; i < 14; i++) await s.goTo(2 * MINUTE + i * 15 * SECOND);
   assert.deepEqual([...reasonOf(s.now()), shell.input + client.input], ["unsent", "unclear", ""]);
@@ -618,15 +777,53 @@ test("a session without the hook is looked at once it is quiet, and its account 
   assert.equal(agent.input, "");
 });
 
+test("the usage cannot be read when it stops: asked again some minutes later, unless the person goes on", async (t) => {
+  const s = setup(t, { readAgainMs: [200, 200] });
+  for (const id of ["a", "b"]) s.add(id);
+  s.usage.fails = true;
+  for (const id of ["a", "b"]) await s.stop(id);
+  assert.deepEqual([s.now()?.state, s.now()?.at, s.now()?.limit?.session], ["limit", null, true]);
+  s.hook("clear", "", "b");
+  await until(() => s.usage.askedAt.length === 3, "the second try");
+  assert.deepEqual([s.now()?.at, s.usage.askedAt.length], [null, 3], "only for the one that still stands there");
+  s.usage.fails = false;
+  await until(() => s.now()?.state === "set", "the third try");
+  assert.deepEqual([s.now()?.at, s.now("b"), s.stops.length], [at(DUE), null, 3]);
+});
+
+test("without the hook: once its message is gone from the screen the limit is no longer shown", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const s = setup(t, { hook: false, auto: false });
+  const agent = s.add("a");
+  const quiet = async () => {
+    s.printed();
+    t.mock.timers.tick(10 * SECOND);
+    for (let i = 0; i < 50; i++) {
+      t.mock.timers.tick(1);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+  await quiet();
+  assert.equal(s.now()?.state, "limit");
+  assert.deepEqual(s.stops.map(({ hook }) => hook), [false]);
+  agent.above = ["⏺ All done."];
+  await s.goTo(3 * HOUR);
+  await quiet();
+  assert.equal(s.now(), null);
+});
+
 // ---- the rules on their own ------------------------------------------------------------------------------------------
 
 const seen = (rows: string[], cursorRow = 0): Look => ({ rows, solid: rows, cursorRow, bracketedPaste: true });
 
 test("the input box is found in the stand-in's look as well; its question and other agents' prompts are none", () => {
-  const read = (name: keyof typeof screens) => readPrompt(seen([...screens[name].rows], screens[name].cursorRow));
+  const read = (name: keyof typeof screens) => {
+    const { above: _, ...prompt } = readPrompt(seen([...screens[name].rows], screens[name].cursorRow)) ?? { above: "", typed: null, busy: null, limit: null };
+    return prompt;
+  };
   assert.deepEqual(read("claudeIdle"), { typed: "", busy: null, limit: null });
   assert.deepEqual(read("claudeDeclined"), { typed: "", busy: null, limit: null });
-  for (const name of ["claudeAsking", "codexIdle", "codexAsking", "opencodeIdle", "opencodeAsking", "shellAsking"] as const) assert.ok(read(name)?.typed !== "" || read(name)?.busy !== null, name);
+  for (const name of ["claudeAsking", "codexIdle", "codexAsking", "opencodeIdle", "opencodeAsking", "shellAsking"] as const) assert.ok(read(name).typed !== "" || read(name).busy !== null, name);
 });
 
 test("which limit it is, and when it resets", () => {
@@ -642,6 +839,7 @@ test("which limit it is, and when it resets", () => {
   assert.equal(blockingLimit(reading, START, "weekly")?.name, "Session");
   assert.equal(blockingLimit(reading, START, "weekly", true)?.name, "Week, all models");
   assert.equal(blockingLimit(reading, START + 3 * HOUR), null);
+  assert.deepEqual(blockingLimit({ ...reading, at: at(2 * HOUR + SECOND) }, START + 3 * HOUR), { name: "Session", resetsAt: null, session: true }, "read after its reset, and still used up");
   assert.equal(nextReset(reading, START)?.resetsAt, RESET);
   assert.equal(nextReset(reading, START + 3 * HOUR), null);
   assert.equal(nextReset(null, START), null);

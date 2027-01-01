@@ -64,6 +64,12 @@ An added account has a folder of its own, like `~/.claude-work`, and sessions in
 
 Turn sharing off for an account that is your employer's. Removing an account makes TDZ forget it; its folder stays.
 
+## Usage limits
+
+When Claude Code stops on its session limit, TDZ can send it "continue working" a minute after the reset. Turn that on under System, **Continue after a limit**. The session shows until when it waits. If Claude Code waits for the reset by itself, TDZ only steps in when it did not continue.
+
+With the clock button above a Claude Code session you can send any message later. TDZ types only into an empty input box, never into a question, a menu, or text you have begun. If it cannot be sure, it sends nothing and the session says "not sent". TDZ has to be running, and the computer awake, within half an hour after the reset.
+
 ## Security
 
 Anyone who can reach the port can run commands as you. Keep it on your machine or on a private network like Tailscale, and never on the open internet.

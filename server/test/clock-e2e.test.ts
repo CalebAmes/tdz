@@ -4,7 +4,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -19,7 +19,8 @@ const skip = found.path === null && "tmux is not installed";
 
 const MINUTE = 60_000;
 const socketDir = tempDir();
-const env = { ...process.env, TMUX: undefined, TMUX_PANE: undefined, TMUX_TMPDIR: socketDir, SHELL: "/bin/sh", CLAUDE_CONFIG_DIR: undefined, FAKE_AGENT_SPEED: "3", FAKE_AGENT_SEED: "calm", FAKE_AGENT_HOME: join(socketDir, "fake-agent") };
+const dataDir = tempDir();
+const env = { ...process.env, TMUX: undefined, TMUX_PANE: undefined, TMUX_TMPDIR: socketDir, SHELL: "/bin/sh", CLAUDE_CONFIG_DIR: undefined, FAKE_AGENT_SPEED: "3", FAKE_AGENT_SEED: "calm", FAKE_AGENT_HOME: join(socketDir, "fake-agent"), FAKE_AGENT_PROJECTS: "1", HOME: `${dataDir}-home` };
 const tmux = (...args: string[]) => spawnSync(found.path!, ["-u", ...args], { env, encoding: "utf8", timeout: 5000 }).stdout.trim();
 /** What the nth pane of a tmux session shows (by tmux's id: what the first one is numbered is the person's to choose). */
 const paneText = (name: string, n: number) => tmux("capture-pane", "-p", "-t", tmux("list-panes", "-s", "-t", name, "-F", "#{pane_id}").split("\n")[n]!);
@@ -31,13 +32,15 @@ const muchLater = () => (ahead = (minutes += 2) * MINUTE);
 const now = () => Date.now() + ahead;
 let server: TestServer;
 let work: string;
+let port = 0;
+const start = () => startTestServer({ dataDir, home: `${dataDir}-home`, config: { TDZ_PORT: String(port), ...(found.path ? { TDZ_TMUX: found.path } : {}) }, env, closeStepMs: 1500, usage: { read: readAccount, now }, clock: { now, tickMs: 200, stoppedMs: 1000 } });
 
 before(async () => {
   const probe = createServer().listen(0, "127.0.0.1");
   await new Promise((resolve) => probe.once("listening", resolve));
-  const { port } = probe.address() as AddressInfo;
+  port = (probe.address() as AddressInfo).port;
   await new Promise((resolve) => probe.close(resolve));
-  server = await startTestServer({ config: { TDZ_PORT: String(port), ...(found.path ? { TDZ_TMUX: found.path } : {}) }, env, usage: { read: readAccount, now }, clock: { now, tickMs: 200 } });
+  server = await start();
   work = join(server.home, "work");
   mkdirSync(work, { recursive: true });
   await server.api("PATCH", "/settings", { autoContinue: true, tmux: false });
@@ -45,7 +48,7 @@ before(async () => {
 after(async () => {
   if (!skip) tmux("kill-server");
   await server.destroy();
-  rmSync(socketDir, { recursive: true, force: true });
+  for (const dir of [socketDir, `${dataDir}-home`]) rmSync(dir, { recursive: true, force: true });
 });
 
 const sessionOf = async (id: string): Promise<Session> => (await server.api("GET", `/sessions/${id}`)).body;
@@ -75,6 +78,12 @@ async function limited(agent: Running, prompt: string, state: string) {
   await agent.shows("hit your session limit");
   await clockIs(agent.id, state);
 }
+/** Lets the limit reset, and some minutes go by. */
+async function pastReset({ id }: Running) {
+  const resetsAt = Date.parse((await sessionOf(id)).clock!.limit!.resetsAt!);
+  await until(() => Date.now() > resetsAt, "the reset", 20_000);
+  muchLater();
+}
 const echo = "> continue working";
 
 test("the limit is noticed through the hook, and the message sent after the reset", async () => {
@@ -83,9 +92,8 @@ test("the limit is noticed through the hook, and the message sent after the rese
   const { clock, attention } = await sessionOf(agent.id);
   assert.deepEqual([clock?.auto, clock?.limit?.name, clock?.limit?.session], [true, "Session", true]);
   assert.match(attention?.message ?? "", /^You've hit your session limit/);
-  await until(() => Date.now() > Date.parse(clock!.limit!.resetsAt!), "the reset");
   assert.ok(!agent.screen().includes(echo));
-  muchLater();
+  await pastReset(agent);
   await agent.shows(echo);
   await clockIs(agent.id, null);
   await agent.term.close();
@@ -95,7 +103,7 @@ test("the limit's menu: nothing is pressed in it", async () => {
   const agent = await launch();
   await limited(agent, "limit 4s menu", "set");
   await agent.shows("Stop and wait");
-  muchLater();
+  await pastReset(agent);
   await clockIs(agent.id, "unsent", "asking");
   assert.ok(!/continue working|spent money/.test(agent.screen()));
   await agent.term.close();
@@ -113,6 +121,75 @@ test("claude waits and continues by itself: one prompt, and it is not ours", asy
   await agent.term.close();
 });
 
+test("without the hook it is read off the screen", async () => {
+  await server.api("PATCH", "/settings", { hooks: { claude: false } });
+  const agent = await launch();
+  await server.api("PATCH", "/settings", { hooks: { claude: true } });
+  assert.ok(!existsSync(join(dataDir, "sessions", agent.id, "claude-settings.json")));
+  await limited(agent, "limit 8s", "set");
+  const { clock, attention } = await sessionOf(agent.id);
+  assert.deepEqual([clock?.auto, clock?.limit?.name, attention], [true, "Session", null]);
+  await pastReset(agent);
+  await agent.shows(echo);
+  await clockIs(agent.id, null);
+  await agent.term.close();
+});
+
+test("the server is down across the reset: a little late is sent, much too late is not", async () => {
+  const [agent, other] = [await launch(), await launch()];
+  await limited(agent, "limit 6s", "set");
+  other.term.type("limit\r");
+  await clockIs(other.id, "set");
+  const resetsAt = Date.parse((await sessionOf(agent.id)).clock!.limit!.resetsAt!);
+  await server.close();
+  await until(() => Date.now() > resetsAt, "the reset", 20_000);
+  muchLater();
+  server = await start();
+  const both = () => Promise.all([agent, other].map(({ id }) => sessionOf(id)));
+  const [sent] = await until(async () => {
+    const free = (await both()).filter(({ clock }) => clock === null);
+    return free.length === 1 ? free : null;
+  }, "one of them to get its message", 20_000);
+  assert.ok((await watch(sent!.id)).screen().includes(echo));
+  await server.close();
+  ahead = (minutes + 45) * MINUTE; // (the other one was waiting for its turn: sessions of one account go one by one)
+  server = await start();
+  const left = [agent, other].find(({ id }) => id !== sent!.id)!;
+  await clockIs(left.id, "unsent", "missed");
+  assert.ok(!(await watch(left.id)).screen().includes(echo));
+});
+
+test("moved to another account while it waits: the clock goes, and Claude's own question gets nothing typed", async () => {
+  ahead = 0;
+  mkdirSync(join(server.home, ".claude", "projects"), { recursive: true });
+  const other = (await server.api("POST", "/accounts", { cli: "claude", name: "Other", share: true })).body;
+  const agent = await launch();
+  await limited(agent, "limit 5m", "set");
+  const switched = await server.api("POST", `/sessions/${agent.id}/switch`, { account: other.id, when: "now" });
+  assert.equal(switched.status, 200, JSON.stringify(switched.body));
+  await agent.shows("This session belongs to another account");
+  await until(async () => (await sessionOf(agent.id)).switching?.phase === "opened", "the other account");
+  await clockIs(agent.id, null);
+  assert.equal((await sessionOf(agent.id)).account, other.id);
+
+  // a message for a time of day, into that question: given up after a while
+  assert.equal((await server.api("PUT", `/sessions/${agent.id}/clock`, { afterMs: 0, message: "hello there" })).status, 200);
+  await until(async () => {
+    ahead += 5000;
+    return (await sessionOf(agent.id)).clock?.state === "unsent";
+  }, "the message to be given up", 30_000);
+  assert.ok(!agent.screen().includes("hello there"));
+  // answered: now there is an input box, and it arrives
+  agent.term.type("3");
+  await until(() => agent.term.output().lastIndexOf("for shortcuts") > agent.term.output().lastIndexOf("another account"), "the conversation");
+  await server.api("PUT", `/sessions/${agent.id}/clock`, { afterMs: 0, message: "hello there" });
+  ahead += MINUTE;
+  await agent.shows("> hello there");
+  await clockIs(agent.id, null);
+  await agent.term.close();
+  rmSync(join(env.FAKE_AGENT_HOME, "limit.json")); // (so that the first account's limit is over)
+});
+
 test("in tmux: into the pane of the agent, whatever pane is shown by then", { skip }, async () => {
   ahead = 0;
   await server.api("PATCH", "/settings", { tmux: true });
@@ -121,7 +198,7 @@ test("in tmux: into the pane of the agent, whatever pane is shown by then", { sk
   await limited(agent, "limit 4s", "set");
   const { tmux: made } = await sessionOf(agent.id);
   tmux("split-window", "-t", made!.name, "cat");
-  muchLater();
+  await pastReset(agent);
   await until(() => paneText(made!.name, 0).includes(echo), "the message in the agent's pane", 20_000);
   assert.ok(!paneText(made!.name, 1).includes("continue"));
   await clockIs(agent.id, null);

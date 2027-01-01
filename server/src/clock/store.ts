@@ -5,6 +5,8 @@ import type { PaneRef } from "../tmux/index.ts";
 
 export type Kept = {
   clock: SessionClock | null;
+  /** The account the session ran in when this was written: what is kept about limits is about that one. */
+  account: string | null;
   /** The reset for which nothing goes out by itself any more: it has, or the person said no. */
   spent: string | null;
   /** The reset of the limit that was noticed last. */
@@ -14,7 +16,7 @@ export type Kept = {
   /** For a session in tmux: the pane that was meant. */
   pane: PaneRef | null;
 };
-export const NOTHING_KEPT: Kept = { clock: null, spent: null, seen: null, sentAt: null, pane: null };
+export const NOTHING_KEPT: Kept = { clock: null, account: null, spent: null, seen: null, sentAt: null, pane: null };
 
 export type ClockStore = ReturnType<typeof createClockStore>;
 

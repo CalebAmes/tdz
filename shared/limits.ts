@@ -20,11 +20,15 @@ const clockLimit = ({ name, resetsAt }: UsageLimit): ClockLimit => ({ name, rese
  * The limit that stops this account now; of several the one that resets last. Null: none does.
  * `named`: the one the CLI's message was about. A limit of one model only counts when it was that one.
  * `sure`: the message comes from the CLI's own hook, so that limit is used up whatever the percentage says.
+ * One that reads as used up after its own reset still is, for all anyone knows; when it resets is not known then.
  */
-export function blockingLimit({ limits }: UsageReading, now: number, named: string | null = null, sure = false): ClockLimit | null {
-  const blocking = limits.filter((limit) => {
+export function blockingLimit({ at, limits }: UsageReading, now: number, named: string | null = null, sure = false): ClockLimit | null {
+  const blocking = limits.flatMap((limit) => {
     const meant = named !== null && isNamed(limit, named);
-    return (meant || limit.name === SESSION || limit.name === WEEK) && ((meant && sure) || (limit.percent ?? 0) >= USED_UP) && resetAt(limit) > now;
+    if (!meant && limit.name !== SESSION && limit.name !== WEEK) return [];
+    const usedUp = (limit.percent ?? 0) >= USED_UP;
+    if (resetAt(limit) > now) return usedUp || (meant && sure) ? [limit] : [];
+    return usedUp && Date.parse(at) > resetAt(limit) ? [{ ...limit, resetsAt: null }] : [];
   });
   return blocking.length === 0 ? null : clockLimit(blocking.reduce((last, limit) => (resetAt(limit) > resetAt(last) ? limit : last)));
 }
