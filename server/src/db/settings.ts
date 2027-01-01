@@ -14,11 +14,11 @@ export type SettingsOptions = {
   tmuxProblem?: () => string | null;
 };
 
-/** What the settings are until the person changes them; `fakeAgents` comes from the server's configuration. */
+/** What the settings are until the person changes them; `fakeAgents` comes from the server's configuration. `tmux` is a wish here: see `shown`. */
 export function defaultSettings(fakeAgents: boolean): Settings {
   return {
     fakeAgents,
-    tmux: false,
+    tmux: true,
     hooks: { claude: true, codex: true, opencode: true },
     notify: { needsInput: true, turnDone: false, exited: false },
     usage: { claude: "auto", codex: "auto" },
@@ -115,6 +115,11 @@ export function createSettingsStore(db: Db, defaults: Settings, options: Setting
 
   return {
     get,
+    /** The settings as the app is told them: tmux is on only when new sessions really start in it. */
+    shown(): Settings {
+      const settings = get();
+      return { ...settings, tmux: settings.tmux && (options.tmuxProblem?.() ?? null) === null };
+    },
     /** Changes the settings named in `body`; all of them are checked before any is stored. */
     update(body: unknown): Settings {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");

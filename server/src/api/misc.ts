@@ -4,6 +4,7 @@ import type { LocationStore } from "../db/locations.ts";
 import type { SettingsStore } from "../db/settings.ts";
 import { badInput } from "../errors.ts";
 import { listDirs } from "../fsdirs.ts";
+import type { TmuxService } from "../tmux/index.ts";
 
 export function locationsRouter(locations: LocationStore): Router {
   const router = Router();
@@ -27,13 +28,17 @@ export function fsRouter(): Router {
   return router;
 }
 
-export function settingsRouter(settings: SettingsStore): Router {
+/** (Both wait for the look for tmux at startup: before it, whether sessions start in tmux is not known.) */
+export function settingsRouter(settings: SettingsStore, tmux: Pick<TmuxService, "looked">): Router {
   const router = Router();
-  router.get("/", (_req, res) => {
-    res.json(settings.get());
+  router.get("/", async (_req, res) => {
+    await tmux.looked;
+    res.json(settings.shown());
   });
-  router.patch("/", (req, res) => {
-    res.json(settings.update(req.body));
+  router.patch("/", async (req, res) => {
+    await tmux.looked;
+    settings.update(req.body);
+    res.json(settings.shown());
   });
   return router;
 }

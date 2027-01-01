@@ -34,7 +34,7 @@ async function startServerProcess(port: number): Promise<ChildProcess> {
   const child = spawn(process.execPath, [join(repoRoot, "server", "src", "main.ts")], {
     cwd: repoRoot,
     env: {
-      ...process.env, TDZ_PORT: String(port), TDZ_HOST: "127.0.0.1", TDZ_DATA_DIR: dataDir, TDZ_FAKE_AGENTS: "1",
+      ...process.env, TDZ_PORT: String(port), TDZ_HOST: "127.0.0.1", TDZ_DATA_DIR: dataDir, TDZ_FAKE_AGENTS: "1", TDZ_TMUX: join(dataDir, "no-tmux"),
       SHELL: "/bin/sh", FAKE_AGENT_SPEED: "0", FAKE_AGENT_HOME: join(dataDir, "fake-agent"),
     },
     stdio: ["ignore", "pipe", "pipe"],

@@ -248,7 +248,7 @@ test("settings follow the configured default until they are changed", () => {
   const db = openDatabase(":memory:");
   assert.equal(createSettingsStore(db, defaultSettings(true)).get().fakeAgents, true);
   const settings = createSettingsStore(db, defaultSettings(false));
-  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" } });
+  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: true, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" } });
   assert.equal(settings.update({ fakeAgents: true }).fakeAgents, true);
   assert.equal(createSettingsStore(db, defaultSettings(false)).get().fakeAgents, true);
   assert.equal(status(() => settings.update({ fakeAgents: "yes" })), 400);
@@ -288,6 +288,24 @@ test("the usage switches of an older version read as choices: off as never, on a
   assert.deepEqual(settings.update({ usage: { claude: "always" } }).usage, { claude: "always", codex: "never" });
   assert.deepEqual(settings.update({ usage: { codex: "auto" } }).usage, { claude: "always", codex: "auto" });
   for (const bad of [false, "on", null]) assert.equal(status(() => settings.update({ usage: { codex: bad } })), 400);
+  db.close();
+});
+
+test("tmux is on until the person turns it off, and is only shown as on while tmux can be used", () => {
+  const db = openDatabase(":memory:");
+  let problem: string | null = null;
+  const settings = () => createSettingsStore(db, defaultSettings(false), { tmuxProblem: () => problem });
+  const reads = () => [settings().get().tmux, settings().shown().tmux];
+  assert.deepEqual(reads(), [true, true], "never touched");
+  settings().update({ notify: { exited: true } });
+  assert.deepEqual(reads(), [true, true], "a change of something else says nothing about tmux");
+  problem = "tmux was not found";
+  assert.deepEqual(reads(), [true, false], "wanted, but not what happens");
+  problem = null;
+  settings().update({ tmux: false });
+  assert.deepEqual(reads(), [false, false], "off by hand stays off");
+  settings().update({ tmux: true });
+  assert.deepEqual(reads(), [true, true]);
   db.close();
 });
 

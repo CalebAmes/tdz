@@ -3,7 +3,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Session, TermServerMessage, TmuxSession, TmuxStatus } from "../../shared/api.ts";
@@ -31,6 +31,12 @@ function tmux(...args: string[]): { ok: boolean; out: string } {
 /** The names of the tmux sessions there are, as tmux lists them. */
 const names = () => tmux("list-sessions", "-F", "#{session_name}").out.split("\n").filter(Boolean);
 const hasSession = (name: string) => names().includes(name);
+/** Waits until tmux has the session a launch made, ends it, and waits until nothing of it (or, if it was the last one, of the tmux server) is left. */
+async function seenAndKilled(on: TestServer, { id, tmux: made }: Session): Promise<void> {
+  if (made) await until(() => hasSession(made.name), "tmux to have it");
+  assert.equal((await on.api("POST", `/sessions/${id}/kill`)).status, 200);
+  if (made) await until(() => !hasSession(made.name) && (names().length > 0 || !tmux("list-sessions").ok), "tmux to have let go of it");
+}
 /** tmux's id for the session with exactly this name (what a command is safely aimed at). */
 const idOf = (name: string) => tmux("list-sessions", "-F", "#{session_id}:#{session_name}").out.split("\n").find((line) => line.slice(line.indexOf(":") + 1) === name)?.split(":")[0] ?? "";
 const panePids = (name: string) => tmux("list-panes", "-s", "-t", idOf(name), "-F", "#{pane_pid}").out.split("\n").filter(Boolean).map(Number);
@@ -40,7 +46,7 @@ function isGone(pid: number): boolean {
 }
 
 let server: TestServer;
-const start = (over: { dataDir?: string; home?: string } = {}) => startTestServer({ config: { TDZ_TMUX: found.path! }, env: baseEnv(), tmuxStopStepMs: STEP_MS, ...over });
+const start = (over: { dataDir?: string; home?: string; config?: Record<string, string> } = {}) => startTestServer({ config: { TDZ_TMUX: found.path! }, env: baseEnv(), tmuxStopStepMs: STEP_MS, ...over });
 const listed = async (): Promise<TmuxSession[]> => (await server.api("GET", "/tmux")).body.sessions;
 const sessionNow = async (id: string): Promise<Session> => (await server.api("GET", `/sessions/${id}`)).body;
 const ended = (id: string) => until(async () => ((await sessionNow(id)).status === "running" ? null : sessionNow(id)), `session ${id} to end`, 15_000);
@@ -61,6 +67,7 @@ let prefixKey = "\x02";
 before(async () => {
   if (skip) return;
   server = await start();
+  await server.api("PATCH", "/settings", { tmux: false }); // the tests that want it turn it on
 });
 after(async () => {
   if (skip) return;
@@ -85,6 +92,58 @@ test("status: where tmux is, its version and prefix key; no tmux server running 
   assert.equal((await server.api("POST", "/tmux/attach", { name: "nothing" })).status, 404);
   assert.equal((await server.api("POST", "/tmux/kill", { name: "nothing" })).status, 404);
   for (const body of [{}, { name: "" }, { name: 5 }, []]) assert.equal((await server.api("POST", "/tmux/attach", body)).status, 400);
+});
+
+test("a new install starts agents and shells in tmux; turned off by hand it stays off, also after a restart", { skip }, async () => {
+  const fresh = await start();
+  let again: TestServer | null = null;
+  try {
+    assert.equal((await fresh.api("GET", "/settings")).body.tmux, true);
+    for (const command of ["claude", ""]) {
+      const { body } = await fresh.api("POST", "/sessions", { command, cwd: fresh.home });
+      assert.deepEqual(body.tmux, { name: `tdz-${body.id}`, role: "launch" }, command);
+      await seenAndKilled(fresh, body);
+    }
+    assert.equal((await fresh.api("PATCH", "/settings", { tmux: false })).body.tmux, false);
+    await fresh.close();
+    again = await start({ dataDir: fresh.dataDir });
+    assert.equal((await again.api("GET", "/settings")).body.tmux, false);
+    const plain = await again.api("POST", "/sessions", { command: "sleep 30", cwd: again.home });
+    assert.deepEqual([plain.status, plain.body.tmux], [201, null]);
+    await seenAndKilled(again, plain.body);
+  } finally {
+    await (again ?? fresh).destroy();
+    rmSync(fresh.home, { recursive: true, force: true });
+  }
+});
+
+test("a tmux that is gone, or that cannot be used from TDZ's data folder, is not shown as on: sessions start without it", { skip }, async () => {
+  const link = join(socketDir, "tmux-link");
+  symlinkSync(found.path!, link);
+  const around = tempDir();
+  const odd = join(around, "data #1");
+  mkdirSync(odd);
+  const starts = async (on: TestServer) => {
+    const { status, body } = await on.api("POST", "/sessions", { command: "sleep 30", cwd: on.home });
+    assert.equal(status, 201, JSON.stringify(body));
+    await seenAndKilled(on, body);
+    return body.tmux?.role ?? null;
+  };
+  const shown = async (on: TestServer) => (await on.api("GET", "/settings")).body.tmux;
+  const linked = await start({ config: { TDZ_TMUX: link } });
+  const oddly = await start({ dataDir: odd });
+  try {
+    await linked.api("PATCH", "/settings", { tmux: true });
+    assert.deepEqual([await shown(linked), await starts(linked)], [true, "launch"]);
+    rmSync(link);
+    assert.deepEqual([await starts(linked), await shown(linked)], [null, false], "gone, though it was turned on by hand");
+    assert.deepEqual([await shown(oddly), await starts(oddly)], [false, null]);
+    const refused = await oddly.api("PATCH", "/settings", { tmux: true });
+    assert.deepEqual([refused.status, /data folder cannot be used with tmux .*contains "#"/.test(refused.body.reason)], [400, true], refused.body.reason);
+  } finally {
+    for (const one of [linked, oddly]) await one.destroy();
+    rmSync(around, { recursive: true, force: true });
+  }
 });
 
 test("sessions with odd names are listed as tmux names them and attached to exactly — a name that starts another is not that other", { skip }, async (t) => {
@@ -604,8 +663,7 @@ test("no tmux on the machine: the status says why, the setting cannot be turned 
     assert.deepEqual((await plain.api("GET", "/tmux")).body, { status: { available: false, version: null, path: null, reason, prefix: null }, sessions: [] });
     const on = await plain.api("PATCH", "/settings", { tmux: true });
     assert.deepEqual([on.status, on.body.reason], [400, `tmux cannot be turned on: ${reason}`]);
-    assert.equal((await plain.api("GET", "/settings")).body.tmux, false);
-    assert.equal((await plain.api("PATCH", "/settings", { tmux: false })).status, 200);
+    assert.equal((await plain.api("GET", "/settings")).body.tmux, false, "on by default is not on");
     for (const path of ["/tmux/attach", "/tmux/kill"]) {
       const res = await plain.api("POST", path, { name: "work" });
       assert.deepEqual([res.status, /tmux is not available/.test(res.body.reason)], [409, true], path);
@@ -613,6 +671,7 @@ test("no tmux on the machine: the status says why, the setting cannot be turned 
     const started = await plain.api("POST", "/sessions", { command: "echo plain; sleep 30", cwd: plain.home });
     assert.deepEqual([started.status, started.body.tmux, started.body.status], [201, null, "running"]);
     assert.equal((await plain.api("POST", `/sessions/${started.body.id}/kill`)).status, 200);
+    assert.equal((await plain.api("PATCH", "/settings", { tmux: false })).status, 200);
   } finally {
     await plain.destroy();
   }

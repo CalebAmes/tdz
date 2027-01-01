@@ -19,7 +19,8 @@ export function tempDir(): string {
 
 export function testConfig(dataDir: string, env: Record<string, string> = {}): Config {
   // The retired zone folder is looked for inside the temp data directory: a test never sees the real <repo>/zone.
-  return loadConfig({ TDZ_DATA_DIR: dataDir, TDZ_ZONE_DIR: join(dataDir, "zone"), TDZ_PORT: "0", TDZ_HOST: "127.0.0.1", ...env });
+  // Nor the person's tmux, in which sessions would start by default: a test that wants one names it.
+  return loadConfig({ TDZ_DATA_DIR: dataDir, TDZ_ZONE_DIR: join(dataDir, "zone"), TDZ_TMUX: join(dataDir, "no-tmux"), TDZ_PORT: "0", TDZ_HOST: "127.0.0.1", ...env });
 }
 
 export const testGuard = () => createGuard(["127.0.0.1", "localhost"]);

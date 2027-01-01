@@ -436,7 +436,7 @@ What the server does is in `../shared/api.ts` ("Worktrees", "tmux") and
   session is folded behind a "+ 1 TDZ session's own tmux session" line. The whole section is
   absent when the machine has no tmux or no tmux session; SYSTEM → tmux is where its absence is
   explained (the status line with the person's prefix key, and the switch START NEW SESSIONS
-  IN TMUX, which cannot be turned on without tmux).
+  IN TMUX: on unless the person turned it off; off, with the reason, while there is no tmux).
 - **A TDZ session that is a tmux client.** Role "attach" (a window onto a tmux session that was
   there before): STOP reads DETACH everywhere (`stopWords` in `StopButton.tsx`) and needs no
   question; the server then drops the session from the list — the terminal view goes back to

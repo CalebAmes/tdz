@@ -16,7 +16,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
 - **Worktrees.** A session can start on a new branch in a new git worktree.
-- **tmux.** You can attach to the tmux sessions you already have, or have TDZ start its sessions in tmux so you can pick them up from any terminal.
+- **tmux.** If you have tmux, TDZ starts its sessions in it, so you can pick them up from any terminal. You can turn that off under System. You can also attach to the tmux sessions you already have.
 
 | | |
 |---|---|
