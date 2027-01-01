@@ -54,7 +54,7 @@ export function apiRouter(services: Services): Router {
   router.use("/profiles", profilesRouter(services.profiles, services.manager));
   router.use("/locations", locationsRouter(services.locations));
   router.use("/fs", fsRouter());
-  router.use("/settings", settingsRouter(services.settings));
+  router.use("/settings", settingsRouter(services.settings, services.tmux));
   router.use("/context", contextSettingsRouter(context));
   router.use("/agent-roots", agentRootsRouter(context));
   router.use("/agents", agentsRouter(context, services.manager));

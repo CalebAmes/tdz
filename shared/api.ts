@@ -118,7 +118,7 @@ export type Location = {
 export type Settings = {
   /** Replace claude / codex / opencode with TDZ's stand-ins when launching. */
   fakeAgents: boolean;
-  /** Start new sessions inside tmux (when tmux is available). See "tmux". */
+  /** New sessions start inside tmux. On until the person turns it off; false as well, whatever they chose, while tmux cannot be used. See "tmux". */
   tmux: boolean;
   /** Let TDZ pass its hook settings to the CLIs at launch so they can say "I need you" (never edits the CLIs' own config files). */
   hooks: Record<CliName, boolean>;
@@ -689,9 +689,9 @@ export type Worktree = {
 // =================================================================================================
 // tmux
 //
-// Two things: (1) see the tmux sessions that exist on the machine and attach to them from the browser; (2) optionally start TDZ's
-// own sessions inside tmux (Settings.tmux), so they can also be reached with "tmux attach" from any terminal and outlive even the
-// session host.
+// Two things: (1) see the tmux sessions that exist on the machine and attach to them from the browser; (2) start TDZ's own
+// sessions inside tmux (Settings.tmux, on by default), so they can also be reached with "tmux attach" from any terminal and
+// outlive even the session host.
 //  - A TDZ session attached to tmux is an ordinary TDZ session whose terminal runs a tmux CLIENT (Session.tmux set).
 //  - role "attach" (an existing tmux session): STOP/KILL in TDZ only detach — the tmux session lives on. Ending the tmux session
 //    itself is the separate, confirmed action POST /api/tmux/kill. A detached attach-session is not kept: it leaves TDZ's list
@@ -705,8 +705,8 @@ export type Worktree = {
 //    be, the session ends as "done" without a code.
 //  - tmux's own status line is not the agent talking: the rows it occupies are left out of lastLine, the quiet/busy clock and the
 //    question watching (HostMeta.chrome tells the host which rows).
-//  - tmux is looked for through the person's login shell PATH (as sessions are). No tmux → status.available false, the toggle is
-//    disabled with the reason, everything else works as before.
+//  - tmux is looked for through the person's login shell PATH (as sessions are). No tmux → status.available false,
+//    Settings.tmux reads false and cannot be turned on, sessions start without it, everything else works the same.
 
 export type TmuxStatus = {
   available: boolean;

@@ -8,6 +8,7 @@
 // it land on another session. TDZ looks the name up itself, in a list asked for at that moment,
 // by plain string equality, and aims at tmux's own id for the session ("$12"), which holds nothing
 // but digits.
+import { existsSync } from "node:fs";
 import type { PaneBox, TmuxPane, TmuxStatus } from "../../../shared/api.ts";
 import { STOP_STEP_MS } from "../../../host/src/protocol.ts";
 import { run } from "../child.ts";
@@ -81,9 +82,17 @@ export function createTmux(deps: TmuxDeps) {
   }
   const firstLook = look();
 
+  /** Uninstalled since it was found: says so from now on, and has it looked for again at the next chance. */
+  function noticeGone(): void {
+    if (located.path === null || existsSync(located.path)) return;
+    located = { path: null, reason: `${located.path} is gone` };
+    lookedAt = 0;
+  }
+
   /** Where tmux is; the first call waits for the look at startup, and a tmux that was missing is looked for again now and then. */
   async function path(): Promise<string | null> {
     await firstLook;
+    noticeGone();
     if (located.path === null && Date.now() - lookedAt > LOOK_AGAIN_MS) await look();
     return located.path;
   }
@@ -331,8 +340,13 @@ export function createTmux(deps: TmuxDeps) {
       return true;
     },
 
-    /** Why the tmux setting cannot be turned on right now; null when it can. Does not wait: for checks that must answer at once. */
-    problem: (): string | null => (located.path === null ? located.reason : null),
+    /** Over once the look for tmux at startup is: until then `problem` has no answer worth showing. */
+    looked: firstLook,
+    /** Why tmux cannot be used right now; null when it can. Does not wait: for checks that must answer at once. */
+    problem(): string | null {
+      noticeGone();
+      return located.path === null ? located.reason : null;
+    },
 
     async status(): Promise<TmuxStatus> {
       await path();

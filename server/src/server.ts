@@ -28,6 +28,7 @@ import { createSessionManager } from "./sessions/manager.ts";
 import type { SessionManager } from "./sessions/manager.ts";
 import { createHookLaunch, writeSignalTool } from "./signals/inject.ts";
 import { createTmux } from "./tmux/index.ts";
+import { dataFolderProblem } from "./tmux/launch.ts";
 import { createUsageStore } from "./db/usage.ts";
 import { createUsage } from "./usage/index.ts";
 import type { UsageOptions } from "./usage/index.ts";
@@ -74,7 +75,8 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   makePrivate(config.dataDir); // the files the database just created
   const profiles = createProfileStore(db);
   const locations = createLocationStore(db);
-  const settings = createSettingsStore(db, defaultSettings(config.fakeAgents), { tmuxProblem: () => tmux.problem() });
+  const sessionsDir = join(config.dataDir, "sessions");
+  const settings = createSettingsStore(db, defaultSettings(config.fakeAgents), { tmuxProblem: () => tmux.problem() ?? dataFolderProblem(sessionsDir) });
   const home = options.home ?? homedir();
   const accounts = createAccounts({ store: createAccountStore(db), home, env: options.env ?? process.env, log });
   const trash = createTrash(config.dataDir);
@@ -123,7 +125,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     settings,
     accounts,
     host: options.host ?? hostProcesses(options.userUmask),
-    sessionsDir: join(config.dataDir, "sessions"),
+    sessionsDir,
     fakeAgentBin: config.fakeAgentBin,
     maxSessions: config.maxSessions,
     env: options.env,

@@ -29,7 +29,7 @@ function world(over: Partial<SessionManagerDeps> = {}) {
   for (const dir of [dirs.agent, dirs.sub]) mkdirSync(dir, { recursive: true });
   const db = openDatabase(":memory:");
   const hosts = createFakeHosts();
-  const settings = createSettingsStore(db, defaultSettings(false));
+  const settings = createSettingsStore(db, { ...defaultSettings(false), tmux: false });
   const logs: string[] = [];
   const accounts = createAccounts({ store: createAccountStore(db), home: base, env: { SHELL: "/bin/sh" }, log: (line) => logs.push(line) });
   const git = {
@@ -297,7 +297,7 @@ test("the tmux setting is ignored, and said to be once, while there is no tmux",
     const first = await w.manager.create({ command: "claude", cwd: w.dirs.repo });
     const second = await w.manager.create({ command: "claude", cwd: w.dirs.repo });
     assert.deepEqual([first.tmux, second.tmux, w.fakeOf(first.id).meta.file], [null, null, "/bin/sh"]);
-    assert.deepEqual(w.logs.filter((line) => /tmux/.test(line)), ["the tmux setting is on, but tmux is not available: sessions start without it"]);
+    assert.deepEqual(w.logs.filter((line) => /tmux/.test(line)), ["tmux is not available: sessions start without it"]);
   }));
 
 test("a session TDZ started inside tmux IS its tmux session: when its client goes, it gets a new one — same id, still running, nothing forgotten", () =>

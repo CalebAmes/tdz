@@ -133,6 +133,12 @@ export function tmuxTextProblem(path: string): string | null {
   return null;
 }
 
+/** Why no session can be started inside tmux from this folder in TDZ's data folder; null when they can. */
+export function dataFolderProblem(path: string): string | null {
+  const problem = tmuxTextProblem(path);
+  return problem === null ? null : `TDZ's data folder cannot be used with tmux (${path}: ${problem})`;
+}
+
 /**
  * The tmux client for a session TDZ starts itself:  tmux new-session -A -s tdz-<id> "exec /bin/sh '<session directory>/tmux-run.sh'"
  * — to be started IN THE FOLDER THE SESSION WORKS IN: a tmux session remembers the folder of the
@@ -148,8 +154,8 @@ export function tmuxTextProblem(path: string): string | null {
  */
 export function launchClient(tmux: TmuxClient, name: string, sessionDir: string): { file: string; args: string[] } {
   const script = join(sessionDir, RUN_FILE);
-  const problem = tmuxTextProblem(script);
-  if (problem !== null) throw wrongState(`sessions cannot be started inside tmux while TDZ's data folder is ${sessionDir}: ${problem}. Move the data folder, or turn "start in tmux" off`);
+  const problem = dataFolderProblem(script);
+  if (problem !== null) throw wrongState(problem);
   return { file: tmux.file, args: [...tmux.flags, "new-session", "-A", "-s", name, `exec /bin/sh ${shellQuote(script)}`] };
 }
 

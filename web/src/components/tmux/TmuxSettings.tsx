@@ -1,6 +1,6 @@
-// SYSTEM → tmux: the switch that starts TDZ's new sessions inside tmux, which tmux the server
-// found (or why it has none: then the switch cannot be turned on), and how to reach such a
-// session from a terminal.
+// SYSTEM → tmux: the switch for starting TDZ's new sessions inside tmux (on unless it was turned
+// off), which tmux the server found (or why it has none: then sessions run without it, and the
+// switch says so), and how to reach such a session from a terminal.
 import { useServerLink } from '../../hooks/useServerLink.ts';
 import { tmuxStatusLine } from '../../lib/tmux.ts';
 import { ServerSwitch } from '../ServerSwitch.tsx';
@@ -18,9 +18,9 @@ export function TmuxSettings() {
         <ServerSwitch
           label="Start new sessions in tmux"
           hint="Each new session runs inside a tmux session of its own (tdz-…): it can also be reached from any terminal on this machine, and keeps running even without TDZ. Sessions that are already running are not changed."
-          read={(s) => s.tmux}
+          read={(s) => s.tmux && !missing}
           write={(tmux) => ({ tmux })}
-          unavailable={missing ? 'Needs tmux, which TDZ did not find: new sessions start without it.' : null}
+          unavailable={missing ? 'tmux was not found, so sessions run without it.' : null}
         />
       </div>
       <p className={'sys__note mono' + (missing ? ' tmuxline--missing' : '')}>

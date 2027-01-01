@@ -49,6 +49,7 @@ before(async () => {
     if (child.exitCode !== null) throw new Error(`the server exited early:\n${log}`);
     return log.includes("listening on");
   }, "the server to listen", 15_000);
+  await api("PATCH", "/settings", { tmux: false });
 });
 after(async () => {
   if (tmux.path !== null) spawnSync(tmux.path, ["kill-server"], { env: { ...process.env, TMUX: undefined, TMUX_TMPDIR: work } });

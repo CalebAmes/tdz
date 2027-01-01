@@ -22,7 +22,7 @@ import { ApiFailure, badInput, notFound, wrongState } from "../errors.ts";
 import { ID_PATTERN, randomId } from "../ids.ts";
 import { cleanName } from "../names.ts";
 import type { Chrome } from "../tmux/chrome.ts";
-import { DETACHED_PREFIX, detachedLine, readFinalScreen, rememberTmux, rememberedTmux, tmuxNameFor } from "../tmux/launch.ts";
+import { DETACHED_PREFIX, dataFolderProblem, detachedLine, readFinalScreen, rememberTmux, rememberedTmux, tmuxNameFor } from "../tmux/launch.ts";
 import type { KnownTmux, TmuxClient } from "../tmux/launch.ts";
 import { tmuxEnding } from "../tmux/outcome.ts";
 import type { ClientEnd } from "../tmux/outcome.ts";
@@ -698,11 +698,12 @@ export function createSessionManager(deps: SessionManagerDeps) {
       if (client === null) throw wrongState("tmux is not available on this machine (any more)");
       return client;
     }
-    if (client === null && !toldTmuxMissing) {
+    const problem = client === null ? "tmux is not available" : dataFolderProblem(deps.sessionsDir);
+    if (problem !== null && !toldTmuxMissing) {
       toldTmuxMissing = true;
-      log("the tmux setting is on, but tmux is not available: sessions start without it");
+      log(`${problem}: sessions start without it`);
     }
-    return client;
+    return problem === null ? client : null;
   }
 
   /** Starts a session: the worktree it asked for, the pipeline, the host. */
