@@ -170,7 +170,7 @@
     border-color: var(--line-bright);
   }
   .tmx--rows .tmx__end:hover {
-    color: var(--red);
+    color: var(--danger);
   }
 }
 .tmx--rows .tmx__end {
@@ -188,7 +188,7 @@
 }
 .tmx--rows .tmx__end:active {
   background: var(--bg-3);
-  color: var(--red);
+  color: var(--danger);
 }
 @media (min-width: 900px) and (max-width: 1199px) {
   .tmx--rows .panes {

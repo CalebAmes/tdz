@@ -3,6 +3,7 @@
 // The terminal corrects the size itself when it attaches, so being a little off is harmless.
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS } from '../../../../shared/api.ts';
 import { DESKTOP_QUERY } from '../../hooks/useMediaQuery.ts';
+import { isZen } from '../../hooks/useZen.ts';
 import { prefsFor } from './dockPrefs.ts';
 import { readTerminalFontFamily } from './theme.ts';
 import { currentTermFontSize } from './useTermFontSize.ts';
@@ -32,13 +33,18 @@ export function estimateTerminalSize(): { cols: number; rows: number } | null {
   const header = tokenPx(style, '--thead-h');
   let width = window.innerWidth;
   let height = window.innerHeight - header;
-  const desktop = window.matchMedia(DESKTOP_QUERY).matches;
+  const zen = isZen();
+  const desktop = zen || window.matchMedia(DESKTOP_QUERY).matches;
   // the input bars under the terminal (see keybar/KeyBar.css, compose/ComposeBar.css)
   const dock = prefsFor(desktop ? 'desktop' : 'phone');
   const gap = tokenPx(style, '--key-gap');
   if (dock.keys) height -= tokenPx(style, '--keybar-h') + 1;
   if (dock.compose) height -= tokenPx(style, '--tap') + 2 * gap + 1;
-  if (desktop) {
+  if (zen) {
+    // the list, and the margins around the terminal (see zen.css)
+    width -= tokenPx(style, '--slist-w') + tokenPx(style, '--zen-left') + tokenPx(style, '--zen-right');
+    height -= tokenPx(style, '--zen-foot');
+  } else if (desktop) {
     // sidebar, session list, and the page padding around the two panes (see Sessions.css)
     const pad = tokenPx(style, '--sp-4');
     width -= tokenPx(style, '--sidebar-w') + tokenPx(style, '--slist-w') + 3 * pad + 2;

@@ -15,7 +15,7 @@
 }
 .unum--high,
 .ubar--high {
-  color: var(--red);
+  color: var(--danger);
 }
 .ubar {
   display: block;
@@ -256,7 +256,7 @@
 .upanel__failure {
   flex: 1;
   min-width: 0;
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--fs-small);
 }
 .umadeup {

@@ -24,6 +24,7 @@ import { Terminal } from '@xterm/xterm';
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, WS_CLOSE_REFUSED, WS_CLOSE_UNKNOWN_SESSION } from '../../../../shared/api.ts';
 import type { TermClientMessage, TermServerMessage } from '../../../../shared/api.ts';
 import { getTmuxLayout } from '../../api.ts';
+import { isZen, onZenChange } from '../../hooks/useZen.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { openLiveSocket } from '../../lib/liveSocket.ts';
 import type { LiveSocket } from '../../lib/liveSocket.ts';
@@ -240,7 +241,12 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     fontSize,
     scrollback: SCROLLBACK,
     theme: readTerminalTheme(),
-    cursorBlink: true,
+    cursorBlink: !isZen(),
+  });
+  // zen mode has colors of its own, and a still cursor; also for a terminal kept in the background
+  const stopZen = onZenChange(() => {
+    term.options.theme = readTerminalTheme();
+    term.options.cursorBlink = !isZen() && !state.exit;
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -303,6 +309,30 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     return s ? parseFloat(s.paddingTop) + parseFloat(s.paddingBottom) : 0;
   }
 
+  /** At another width xterm wraps the text anew and loses the place someone had scrolled up to: the same text is put at the top again. */
+  function resizeInPlace(cols: number, rows: number) {
+    const buffer = term.buffer.active;
+    const before = term.cols;
+    if (cols === before || buffer.viewportY >= buffer.baseY) return term.resize(cols, rows);
+    let start = buffer.viewportY; // of the line that wraps over the top row
+    while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
+    const into = (buffer.viewportY - start) * before;
+    const marker = term.registerMarker(start - buffer.baseY - buffer.cursorY);
+    term.resize(cols, rows);
+    // xterm knows its new scroll height only right after it has drawn
+    const drawn = term.onRender(() => {
+      drawn.dispose();
+      queueMicrotask(() => {
+        if (marker.line >= 0 && !disposed) {
+          const top = marker.line + Math.round(into / cols);
+          term.scrollToLine(top); // starts from where xterm's scrollbar was before the resize, and can miss;
+          term.scrollToLine(top); // now the two agree
+        }
+        marker.dispose();
+      });
+    });
+  }
+
   /** Bring the terminal on the page in line with who owns the size. Safe to call at any time. */
   function syncSize() {
     if (disposed || !opened || !state.synced || applyingSnapshot) return;
@@ -314,7 +344,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     if (state.owner && !state.exit) {
       const want = fittedSize();
       if (!want) return;
-      if (term.cols !== want.cols || term.rows !== want.rows) term.resize(want.cols, want.rows);
+      if (term.cols !== want.cols || term.rows !== want.rows) resizeInPlace(want.cols, want.rows);
       requestResizeSoon();
     } else {
       // Someone else's size (or the final screen of an ended session): show exactly that grid.
@@ -742,7 +772,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
           applyingSnapshot = false;
           live = false;
           term.options.disableStdin = false;
-          term.options.cursorBlink = true;
+          term.options.cursorBlink = !isZen();
           update({ link: 'open', synced: false, owner: false, following: state.stale && state.following, exit: null });
         } else if (status === 'retrying') {
           connectionNo++;
@@ -847,6 +877,7 @@ export function attachTerminal(options: AttachOptions): TermHandle {
     },
     dispose() {
       disposed = true;
+      stopZen();
       stopWaiting();
       window.clearTimeout(holdTimer);
       document.removeEventListener('visibilitychange', onVisibility);

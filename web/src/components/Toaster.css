@@ -84,7 +84,7 @@
   to { opacity: 0; transform: translateX(24px); }
 }
 .toast--error {
-  --c: var(--red);
+  --c: var(--danger);
 }
 /* a session wants the person: its state's colour, as on its card */
 .toast--needs {

@@ -208,6 +208,19 @@
     touch-action: manipulation;
     transition: color var(--t-fast);
   }
+  /* the way into zen mode: the character it is marked with there, the size of the icon beside it */
+  .nav__zen {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+  .nav__zen-mark {
+    font-family: var(--font-jp);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1;
+  }
   .nav__toggle:active {
     color: var(--text);
     background: var(--bg-3);
@@ -284,7 +297,12 @@
     overflow: hidden;
   }
   :root[data-nav='rail'] .nav__foot {
+    flex-direction: column-reverse; /* the fold button stays at the very foot, where it is in the wide one */
+    align-items: flex-start;
     padding-right: 0;
+  }
+  :root[data-nav='rail'] .nav__zen {
+    width: calc(var(--rail-w) - 1px);
   }
   :root[data-nav='rail'] :is(.nav__jp, .nav__version, .nav__edition) {
     display: none;

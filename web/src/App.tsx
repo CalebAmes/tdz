@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { FxProvider } from './hooks/useFx.tsx';
 import { HealthProvider } from './hooks/useHealth.tsx';
@@ -8,6 +8,8 @@ import { SessionsProvider } from './stores/sessions.tsx';
 import { SettingsProvider } from './stores/settings.tsx';
 import { AgentsProvider } from './stores/agents.tsx';
 import { useIsDesktop } from './hooks/useMediaQuery.ts';
+import { noteSession, placeInZen, useToggleZen, useZen, useZenOffered } from './hooks/useZen.ts';
+import { useCommandKey } from './lib/shortcuts.ts';
 import { useCurrentPageTitle } from './hooks/usePageTitle.ts';
 import { Background } from './components/Background.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
@@ -43,7 +45,18 @@ export function App() {
   // or the Sessions page when the address was opened directly.
   const creating = location.pathname === NEW_SESSION_PATH;
   const background = (location.state as NewSessionRouteState | null)?.background;
-  const pageLocation = creating ? (background ?? { pathname: '/sessions', search: '', hash: '' }) : location;
+  const asked = creating ? (background ?? { pathname: '/sessions', search: '', hash: '' }) : location;
+
+  // Zen mode has the sessions only. However another page's address is come by (a link, a notification,
+  // Back), the sessions are drawn for it at once, and the address follows.
+  const zen = useZen();
+  const toggleZen = useToggleZen();
+  useCommandKey('.', useZenOffered() ? toggleZen : null);
+  const instead = zen ? placeInZen(asked.pathname) : null;
+  const pageLocation = instead === null ? asked : { pathname: instead, search: '', hash: '' };
+  useEffect(() => {
+    if (instead !== null && !creating) navigate(instead, { replace: true });
+  }, [instead, creating, navigate]);
   const section = sectionOf(pageLocation.pathname);
 
   // A single session's terminal: it gets the whole window below the bars on desktop and the
@@ -51,6 +64,10 @@ export function App() {
   const inSessions = section === '/sessions';
   const openSession = matchPath('/sessions/:id', pageLocation.pathname);
   const oneSession = openSession !== null;
+  const openId = openSession?.params.id ?? null;
+  useEffect(() => {
+    if (inSessions) noteSession(openId);
+  }, [inSessions, openId]);
   // An editor is laid out like a terminal: the whole content pane on desktop, the whole screen
   // on a phone.
   const inEditor = EDITOR_ROUTES.some((route) => matchPath(route, pageLocation.pathname) !== null);
@@ -72,12 +89,12 @@ export function App() {
           <SessionsProvider>
             <SettingsProvider>
               <AgentsProvider>
-                <SignalWatcher title={title} openSessionId={openSession?.params.id ?? null} />
+                <SignalWatcher title={title} openSessionId={openId} />
                 <div className={'app' + (inSessions || inEditor ? ' app--fill' : '') + (oneSession || solo ? ' app--one-session' : '')}>
-                  <Background city={section !== '/'} covered={(oneSession || solo) && !desktop} />
-                  <NavBar />
+                  {!zen && <Background city={section !== '/'} covered={(oneSession || solo) && !desktop} />}
+                  {!zen && <NavBar />}
                   <div className="app__main">
-                    <StatusStrip />
+                    {!zen && <StatusStrip />}
                     <main className="app__content">
                       {/* the key restarts the page-in animation when the page changes, not when a session is picked */}
                       <div className="page" key={section}>

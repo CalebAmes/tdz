@@ -61,8 +61,8 @@
   font-size: var(--fs-small);
 }
 .field--error .field__box {
-  border-color: var(--red);
+  border-color: var(--danger);
 }
 .field--error .field__hint {
-  color: var(--red);
+  color: var(--danger);
 }

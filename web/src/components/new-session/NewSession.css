@@ -41,7 +41,7 @@
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
+  border: 1px solid var(--danger);
   border-left-width: 4px;
   background: var(--bg-1);
   color: var(--text);
@@ -256,7 +256,7 @@
 }
 @media (hover: hover) {
   .recent__forget:hover {
-    color: var(--red);
+    color: var(--danger);
   }
 }
 /* a finger needs the full 44px; a mouse is fine with the smaller chips */

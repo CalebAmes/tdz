@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useHealth } from '../hooks/useHealth.tsx';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
+import { useToggleZen, useZenOffered } from '../hooks/useZen.ts';
 import { useDevicePref, writeDevicePref } from '../lib/devicePrefs.ts';
 import { hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
 import { Misprint } from './Misprint.tsx';
@@ -42,6 +43,8 @@ export function NavBar() {
   const collapsed = useDevicePref('tdz.nav.collapsed') === '1';
   const toggle = () => writeDevicePref('tdz.nav.collapsed', collapsed ? null : '1');
   useCommandKey('b', desktop ? toggle : null);
+  const zenOffered = useZenOffered();
+  const toggleZen = useToggleZen();
 
   // On <html>, because --sidebar-w (tokens.css) depends on it and is read from there (estimate.ts);
   // before the paint, so a reload does not show the wide sidebar first.
@@ -89,6 +92,16 @@ export function NavBar() {
             {collapsed ? 'Expand' : 'Collapse'} {hasCommandKey() && <kbd>⌘B</kbd>}
           </span>
         </button>
+        {zenOffered && (
+          <button type="button" className="nav__toggle nav__zen" onMouseDown={(e) => e.preventDefault()} onClick={toggleZen} aria-label="Zen mode" aria-keyshortcuts={hasCommandKey() ? 'Meta+.' : undefined}>
+            <span className="nav__zen-mark" lang="ja" aria-hidden="true">
+              禅
+            </span>
+            <span className="nav__tip" aria-hidden="true">
+              Zen mode {hasCommandKey() && <kbd>⌘.</kbd>}
+            </span>
+          </button>
+        )}
         <span className="nav__version" title="TDZ version">{version ? 'v' + version : 'v—'}</span>
         <span className="nav__edition jp" aria-hidden="true">
           夜版

@@ -27,7 +27,7 @@
   --text-rgb: 236 227 211;
 
   /* the palette */
-  --red: #ff4a3d; /* signal vermilion: the identity; primary actions, danger, "dead" */
+  --red: #ff4a3d; /* signal vermilion: the identity; primary actions */
   --crimson: #a31f2c; /* shadow red: fills, stripes and plates, never text */
   --pink: #ff5c8a; /* hot pink: secondary accent */
   --rose: #d98c98; /* dusty rose: quiet accent */
@@ -48,19 +48,21 @@
   --accent: var(--red);
   --accent-rgb: var(--red-rgb);
   --on-accent: var(--bg-0); /* text printed on a solid accent fill */
+  --danger: var(--red); /* what went wrong, and what cannot be undone */
+  --danger-rgb: var(--red-rgb);
   --state-busy: var(--jade);
   --state-idle: var(--steel);
   --state-waiting: var(--amber); /* the agent says it needs you */
   --state-turn: var(--rose); /* the agent finished its turn: yours now, no hurry */
   --state-quiet: #c0904a; /* quiet for a while, perhaps waiting: the amber with the lamp turned down (6.4:1 on a panel) */
-  --state-dead: var(--red);
+  --state-dead: var(--danger);
   --state-offline: var(--text-faint);
   --state-busy-rgb: var(--jade-rgb);
   --state-idle-rgb: var(--steel-rgb);
   --state-waiting-rgb: var(--amber-rgb);
   --state-turn-rgb: var(--rose-rgb);
   --state-quiet-rgb: 192 144 74;
-  --state-dead-rgb: var(--red-rgb);
+  --state-dead-rgb: var(--danger-rgb);
   --state-offline-rgb: 138 127 116;
 
   /* one colour per kind of agent (tags, profile tiles); each needs its -rgb twin */
@@ -243,5 +245,115 @@
     --topbar-h: 44px;
     --tabbar-h: 46px;
     --fs-h1: 1.75rem;
+  }
+}
+
+/*
+ * Zen mode (hooks/useZen.ts): the same names in another light. Deep water instead of ink: blue-green
+ * near-blacks, sea green where the normal look is red, gray-blue for what is only there, one sand
+ * for "needs you", a muted coral for what went wrong. Text is at least 4.5:1 on every ground.
+ * The shapes that change with it are in zen.css.
+ */
+:root[data-zen] {
+  --bg-0: #0a1315;
+  --bg-1: #0e191c;
+  --bg-2: #111f22;
+  --bg-3: #192a2e;
+  --bg-0-rgb: 10 19 21;
+  --bg-1-rgb: 14 25 28;
+  --line: #1a292d;
+  --line-bright: #2a3d42;
+
+  --text: #c2d2d1;
+  --text-dim: #93a9ab;
+  --text-faint: #7b9295;
+  --text-bright: #e6efed;
+  --text-warm: #cfe0d9;
+  --text-rgb: 194 210 209;
+
+  --red: #86c5b0; /* sea green: the accent here */
+  --red-lit: #98d2bf;
+  --red-pressed: #74b29d;
+  --red-rgb: 134 197 176;
+  --crimson: #2b5750;
+  --crimson-rgb: 43 87 80;
+  --pink: #93bcd8;
+  --pink-rgb: 147 188 216;
+  --rose: #93bcd8;
+  --rose-rgb: 147 188 216;
+  --amber: #e0bd8c;
+  --amber-rgb: 224 189 140;
+  --steel: #84a0a6;
+  --steel-rgb: 132 160 166;
+  --jade: #78bfa5;
+  --jade-rgb: 120 191 165;
+  --danger: #e39c8f;
+  --danger-rgb: 227 156 143;
+  --state-quiet: #84a0a6; /* a guess is not worth a color here */
+  --state-quiet-rgb: 132 160 166;
+  --state-offline-rgb: 123 146 149;
+
+  --agent-claude: #9ccab9;
+  --agent-claude-rgb: 156 202 185;
+  --agent-codex: #93bcd8;
+  --agent-codex-rgb: 147 188 216;
+  --agent-opencode: #a9b4e0;
+  --agent-opencode-rgb: 169 180 224;
+  --agent-shell: #a3b8bb;
+  --agent-shell-rgb: 163 184 187;
+  --agent-custom: #b9aedb;
+  --agent-custom-rgb: 185 174 219;
+
+  --term-font-size: 14px; /* in a narrow window too */
+  --term-fg: #bccccb;
+  --term-selection: rgb(120 180 190 / 0.26);
+  --ansi-black: #1d2d31;
+  --ansi-red: #e39488;
+  --ansi-green: #83c29e;
+  --ansi-yellow: #d8c08e;
+  --ansi-blue: #82b0d2;
+  --ansi-magenta: #b3a5d8;
+  --ansi-cyan: #7cc3c4;
+  --ansi-white: #b4c4c4;
+  --ansi-bright-black: #738a8e;
+  --ansi-bright-red: #f0b0a6;
+  --ansi-bright-green: #a8dbbb;
+  --ansi-bright-yellow: #ead7ab;
+  --ansi-bright-blue: #abcde6;
+  --ansi-bright-magenta: #cdc2ea;
+  --ansi-bright-cyan: #a5dbda;
+  --ansi-bright-white: #e6efed;
+
+  /* one reading face, in sentence case */
+  --font-display: var(--font-ui);
+  --font-label: var(--font-ui);
+  --fs-h2: 1.0625rem;
+  --fs-h3: 1rem;
+  --fs-small: 0.875rem;
+  --fs-label: 0.875rem;
+  --fs-micro: 0.8125rem;
+  --tracking-label: 0;
+
+  --plate-offset: 0;
+  --screentone: none;
+  --regmark: none;
+  --grain: none;
+
+  --tap: 34px; /* only ever with a mouse */
+  --sidebar-w: 0px;
+  --strip-h: 0px;
+  --slist-w: 200px;
+  --thead-h: 44px;
+  /* the margins around the terminal */
+  --zen-left: 16px;
+  --zen-right: 12px;
+  --zen-foot: 14px;
+  --radius: 6px;
+}
+/* no room beside the terminal: the list is its dots (zen.css) */
+@media (max-width: 899px) {
+  :root[data-zen] {
+    --slist-w: 40px;
+    --zen-left: 8px;
   }
 }

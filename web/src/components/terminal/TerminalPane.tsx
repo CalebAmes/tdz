@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import '@xterm/xterm/css/xterm.css';
+import { useZen } from '../../hooks/useZen.ts';
+import { plainWords } from '../../lib/zen.ts';
 import { Misprint } from '../Misprint.tsx';
 import { Sprite } from '../Sprite.tsx';
 import type { SpriteName } from '../Sprite.tsx';
@@ -29,6 +31,8 @@ export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, on
   const gone = link === 'unknown-session' || link === 'refused';
   const stale = !gone && state?.stale === true;
   const following = state !== null && state.following && !gone;
+  const zen = useZen(); // what is wrong is one plain line there
+  const say = (words: string) => (zen ? plainWords(words) : words);
 
   return (
     <>
@@ -72,28 +76,32 @@ export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, on
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="waiting" scale={3} />
             <strong className="term__veil-title">
-              <Misprint text="RECONNECTING" />
+              {zen ? 'Reconnecting' : <Misprint text="RECONNECTING" />}
             </strong>
-            <span className="jp">再接続中</span>
-            <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
+            {!zen && (
+              <>
+                <span className="jp">再接続中</span>
+                <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
+              </>
+            )}
           </div>
         )}
         {switchingTo !== null && !gone && link !== 'reconnecting' && (
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="working" scale={3} />
-            <strong className="term__veil-title">SWITCHING</strong>
-            <span className="term__veil-note">Claude closes and opens again on {switchingTo}.</span>
+            <strong className="term__veil-title">{zen ? 'Switching to ' + switchingTo : 'SWITCHING'}</strong>
+            {!zen && <span className="term__veil-note">Claude closes and opens again on {switchingTo}.</span>}
           </div>
         )}
         {switchingTo === null && !gone && !stale && link !== 'reconnecting' && !state?.synced && (
-          <div className="term__veil" role="status">
-            <span className="term__veil-title cursor">ATTACHING</span>
+          <div className="term__veil term__veil--opening" role="status">
+            <span className={'term__veil-title' + (zen ? '' : ' cursor')}>{zen ? 'Opening' : 'ATTACHING'}</span>
           </div>
         )}
         {gone && (
           <div className="term__veil term__veil--gone" role="alert">
             <Sprite character={character} state="dead" scale={3} />
-            <strong className="term__veil-title">{link === 'refused' ? 'ATTACH REFUSED' : 'NO SUCH SESSION'}</strong>
+            <strong className="term__veil-title">{say(link === 'refused' ? 'ATTACH REFUSED' : 'NO SUCH SESSION')}</strong>
             <span className="term__veil-note">
               {link === 'refused' ? 'The server did not accept this terminal connection.' : 'It may have been deleted on another device.'}
             </span>

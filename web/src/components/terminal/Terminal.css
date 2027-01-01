@@ -128,9 +128,9 @@
   top: var(--sp-3);
   z-index: 6;
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
+  border: 1px solid var(--danger);
   background: rgb(var(--bg-1-rgb) / 0.96);
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--fs-micro);
 }
 
@@ -205,5 +205,5 @@
   background: rgb(var(--bg-0-rgb) / 0.94);
 }
 .term__veil--gone .term__veil-title {
-  color: var(--red);
+  color: var(--danger);
 }
