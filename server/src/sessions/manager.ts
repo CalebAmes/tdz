@@ -7,7 +7,7 @@ import { realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
-import type { AgentKind, Attention, Session, Worktree } from "../../../shared/api.ts";
+import type { AgentKind, Attention, Session, SessionClock, Worktree } from "../../../shared/api.ts";
 import { steadyTitle } from "../../../shared/titles.ts";
 import { isSignIn } from "../accounts/index.ts";
 import type { Accounts } from "../accounts/index.ts";
@@ -101,6 +101,9 @@ export type TmuxPort = {
   end(name: string, known: KnownTmux | null, mode: "polite" | "now", screenDir: string): Promise<void>;
 };
 
+/** See `reach`. In tmux the pane is the one TDZ started the session with (`known`), or the one its client shows (`clientPid`). */
+export type SessionReach = { link: HostLink; tmux: { known: KnownTmux | null; clientPid: number | null } | null };
+
 export type SessionManagerDeps = {
   store: SessionStore;
   profiles: ProfileStore;
@@ -138,6 +141,8 @@ type Entry = {
   viewers: number;
   /** Set while the agent says it is waiting for the person (see "Signals" in shared/api.ts). Lives only as long as the session has a voice (see hasVoice) and this server runs. */
   attention: Attention | null;
+  /** The message that is to go to it later ("The clock" in shared/api.ts), for as long as it has a voice. */
+  clock: SessionClock | null;
   /** The manager's own connection to the host while the session runs. */
   link: HostLink | null;
   /** Pending launch; never rejects. */
@@ -181,7 +186,7 @@ function madeNow({ madeName, cwd, folder, tmux }: SessionRecord): string {
 function toSession(entry: Entry): Session {
   const { originalCommand, socketPath: _socket, signalToken: _token, madeName: _made, number, ...shared } = entry.record;
   const made = madeNow(entry.record);
-  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, signIn: isSignIn(originalCommand) };
+  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, clock: hasVoice(entry) ? entry.clock : null, signIn: isSignIn(originalCommand) };
 }
 
 /** Compares two secrets without telling, through timing, how much of a guess was right. */
@@ -209,7 +214,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
   const log = deps.log ?? (() => {});
   const hookLaunch = deps.hookLaunch ?? plainHookLaunch(join(repoRoot, "bin", "tdz-signal"));
   const entries = new Map<string, Entry>();
-  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [] });
+  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, clock: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [] });
   for (const record of store.all()) entries.set(record.id, newEntry(record));
   let closed = false;
 
@@ -1038,6 +1043,24 @@ export function createSessionManager(deps: SessionManagerDeps) {
       if (now === attention || (now && attention && now.kind === attention.kind && now.source === attention.source && now.at === attention.at && now.message === attention.message)) return;
       entry.attention = attention;
       changed();
+    },
+
+    // -- for the clock --
+
+    /** Sets or clears what is shown of a session's clock. A new object for every change. */
+    setClock(id: string, clock: SessionClock | null): void {
+      const entry = entries.get(id);
+      if (!entry || entry.clock === clock) return;
+      entry.clock = clock;
+      changed();
+    },
+    /** How to reach what runs in a session: its terminal, and for one in tmux what its pane is known by. Null when TDZ has no terminal on it now. */
+    reach(id: string): SessionReach | null {
+      const entry = entries.get(id);
+      if (!entry?.link || entry.record.status !== "running") return null;
+      const { link, record: { tmux } } = entry;
+      if (!tmux) return { link, tmux: null };
+      return { link, tmux: tmux.role === "launch" ? { known: knownTmux(entry), clientPid: null } : { known: null, clientPid: link.state.childPid } };
     },
 
     /**

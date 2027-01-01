@@ -5,6 +5,7 @@ import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../.
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
+import { clockLook, saysLimit, takesClock } from '../../lib/clock.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
 import { stopOnlyDetaches, tmuxAttachCommand } from '../../lib/tmux.ts';
 import { WARN_PERCENT } from '../../lib/usage.ts';
@@ -21,6 +22,8 @@ import { useToast } from '../Toaster.tsx';
 import { UsageLine, UsageSheet, useUsageLine } from '../usage/UsageSheet.tsx';
 import { ViewerCount } from '../ViewerCount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
+import { ClockDialog } from '../clock/ClockDialog.tsx';
+import { ClockIcon, ClockMark } from '../clock/ClockMark.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { WorktreesDialog } from '../git/WorktreesDialog.tsx';
 import type { DockPrefs } from './dockPrefs.ts';
@@ -177,11 +180,12 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
 export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
   const desktop = useIsDesktop();
   const { home } = useSessions();
-  const { display, look } = useSessionDisplay(s);
+  const { display, look, now } = useSessionDisplay(s);
   const actions = useSessionActions();
   const [renaming, setRenaming] = useState(false);
   const [worktrees, setWorktrees] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
+  const [clockOpen, setClockOpen] = useState(false);
   const { line: usage, all: everyUsage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
@@ -190,12 +194,20 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const path = displayPath(folder, home);
   const light = <StatusLight state={look.light} label={display.label} className="shead__light" />;
   // what the agent said it needs ("Claude needs your permission to use Bash"): beside its state where there is room
-  const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail ? display.detail : null;
+  const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail && !(s.clock && saysLimit(display.detail)) ? display.detail : null;
+
+  // the countdown is the way to change it; without one there is a quiet button on the desktop and a line in the phone's menu
+  const clock = s.clock && (
+    <button type="button" className={'shead__tool shead__clock shead__clock--' + s.clock.state} title={clockLook(s.clock, now).words} onClick={() => setClockOpen(true)}>
+      <ClockMark session={s} />
+    </button>
+  );
 
   let tools: ReactNode;
   if (desktop) {
     tools = (
       <>
+        {clock}
         {said && (
           <span className="shead__said" title={said}>
             {said}
@@ -239,6 +251,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
           </button>
         )}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
+        {!clock && takesClock(s) && (
+          <button type="button" className="shead__tool shead__toggle" aria-label="Send a message later" title="Send a message later" onClick={() => setClockOpen(true)}>
+            <ClockIcon size={17} />
+          </button>
+        )}
         <DockToggle icon="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10" title="Key bar: Esc, Ctrl, arrows…" on={dock.keys} onToggle={() => dock.toggle('keys')} />
         <DockToggle icon="M4 5h16v10H9l-5 4zM8 9h8M8 12h5" title="Compose bar: write a message, send it in one go" on={dock.compose} onToggle={() => dock.toggle('compose')} />
         {/* one stray click must not end an agent's work: asked first, as on the cards (detaching ends nothing, so it is not) */}
@@ -251,6 +268,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
     tools = (
       <>
         <span className="shead__spacer" />
+        {clock}
         <ViewerCount count={s.viewers} />
         <Menu
           label={'Session actions' + (own ? '. Usage: ' + own.words : '')}
@@ -278,6 +296,19 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   Usage
                   <span className="shead__usage-line">
                     <UsageLine line={usage} fake={usageFake} />
+                  </span>
+                </MenuItem>
+              )}
+              {(s.clock || takesClock(s)) && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    setClockOpen(true);
+                  }}
+                >
+                  Send later
+                  <span className="shead__usage-line">
+                    <ClockMark session={s} />
                   </span>
                 </MenuItem>
               )}
@@ -364,6 +395,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
       </header>
       {/* (beside the header, not in it: the header's compact button sizes are not for a dialog) */}
       {usageOpen && <UsageSheet onClose={() => setUsageOpen(false)} />}
+      {clockOpen && <ClockDialog session={s} onClose={() => setClockOpen(false)} />}
       {worktrees && <WorktreesDialog dir={s.project ?? folder} onClose={() => setWorktrees(false)} />}
     </>
   );

@@ -6,6 +6,7 @@ import type { Conversation } from '../conversation.ts';
 import { formatCost, formatTokens } from '../conversation.ts';
 import type { Decision, ToolCall } from '../engine.ts';
 import type { InlineSkin, InputState } from '../inline.ts';
+import { resetText } from '../limit.ts';
 import { box } from '../render.ts';
 import type { Choice, SelectList } from '../select.ts';
 import { shortPath, stringWidth, style, truncate, wrapText } from '../term.ts';
@@ -83,8 +84,10 @@ export const claudeSkin: InlineSkin = {
     const right = `${formatTokens(conversation.totals.outputTokens)} tokens`;
     const gap = width - 4 - stringWidth(left) - stringWidth(right);
     const hint = gap >= 2 ? left + ' '.repeat(gap) + right : left;
+    const reset = state.waitingFor;
+    const waiting = reset === null ? [] : [`Usage limit reached · limit resets ${resetText(reset)}`, `Continuing automatically at ${resetText(reset)} · esc to cancel`];
     return {
-      lines: [...box(typed, width, (s) => style.fg(GRAY, s)), '  ' + style.dim(truncate(hint, width - 2))],
+      lines: [...box(typed, width, (s) => style.fg(GRAY, s)), '  ' + style.dim(truncate(hint, width - 2)), ...waiting.map((line) => '  ' + truncate(line, width - 2))],
       cursor: { row: 1 + state.layout.row, col: 4 + state.layout.col },
     };
   },

@@ -8,6 +8,7 @@ import { useChangeCount } from '../hooks/useChangeCount.ts';
 import { useSessionActions } from '../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../hooks/useSessionDisplay.ts';
 import { rememberOrigin } from '../lib/openFrom.ts';
+import { saysLimit } from '../lib/clock.ts';
 import { displayPath, isTmuxDetached, runSeconds } from '../lib/sessionState.ts';
 import { stopOnlyDetaches } from '../lib/tmux.ts';
 import { useSessions } from '../stores/sessions.tsx';
@@ -23,6 +24,7 @@ import { StatusLight } from './StatusLight.tsx';
 import { StopButton, stopWords } from './StopButton.tsx';
 import { ViewerCount } from './ViewerCount.tsx';
 import { AgentName } from './agents/AgentName.tsx';
+import { ClockMark } from './clock/ClockMark.tsx';
 import './SessionCard.css';
 
 export type SessionCardProps = {
@@ -87,7 +89,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
             {display.detail && !saidByAgent && <span className="scard__detail">{display.detail}</span>}
             <ViewerCount count={s.viewers} />
           </div>
-          {saidByAgent && display.detail && (
+          {saidByAgent && display.detail && !saysLimit(display.detail) && (
             <p className="scard__said" title={display.detail}>
               {display.detail}
             </p>
@@ -119,6 +121,8 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
           {'>'}
         </span>
         <span className={'scard__text' + (look.tone === 'busy' || look.tone === 'needs' ? ' cursor' : '')}>{s.lastLine || '\u00a0'}</span>
+        {/* (on this line, which every card has: the card keeps its height) */}
+        <ClockMark session={s} className="scard__clock" />
       </div>
 
       <div className="scard__foot">

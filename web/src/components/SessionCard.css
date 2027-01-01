@@ -246,6 +246,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.scard__clock {
+  margin-left: auto;
+}
 .scard--needs .scard__text {
   color: var(--amber);
 }

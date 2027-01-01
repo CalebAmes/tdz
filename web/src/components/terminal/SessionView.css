@@ -264,6 +264,13 @@
     }
   }
 }
+/* the countdown: a button like the other tools, as quiet as its mark */
+.shead__clock {
+  text-transform: none;
+}
+.shead__clock--unsent {
+  border-color: var(--amber);
+}
 /* inside the phone menu they all come back, and the size buttons are finger-sized */
 .menu .agent-tag {
   display: inline-flex;
@@ -315,6 +322,14 @@
   }
   .shead .light__label {
     letter-spacing: 0.08em;
+  }
+  .shead__clock {
+    height: 36px;
+  }
+  /* beside the countdown the light's color and the character say the state alone: the name needs the room */
+  .shead:has(.shead__clock) .light__label {
+    position: absolute; /* (still read out) */
+    clip-path: inset(50%);
   }
   .shead .rename {
     height: var(--tap); /* a finger-sized target: tap the name to rename */

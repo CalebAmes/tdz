@@ -94,6 +94,7 @@ The stand-ins honour the real tools' launch-time hooks, so that whatever hosts t
 | claude `--settings` → `hooks.Notification` | a permission dialog comes up | through the shell, with `{"hook_event_name":"Notification","message":"Claude needs your permission to use Bash","notification_type":"permission_prompt","session_id":…,"cwd":…}` on stdin |
 | claude `--settings` → `hooks.Stop` | a turn ends (not when it is interrupted) | through the shell, with `{"hook_event_name":"Stop",…}` on stdin |
 | claude `--settings` → `hooks.UserPromptSubmit` | a prompt is sent | through the shell, with `{"hook_event_name":"UserPromptSubmit","prompt":…}` on stdin |
+| claude `--settings` → `hooks.StopFailure` | a turn ends because a limit is used up, instead of `Stop` | through the shell, with `{"hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"You've hit your session limit · resets 3:45pm",…}` on stdin |
 | codex `-c 'notify=["prog","arg"]'` | a turn ends | `prog arg '{"type":"agent-turn-complete","last-assistant-message":…,"input-messages":[…],…}'` |
 
 Only `"type": "command"` hooks are run; matchers are ignored. `notify` must be an array of
@@ -112,11 +113,28 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 | `wide` | lines wider than the terminal, and a table |
 | `unicode` | CJK, emoji, box drawing and combining characters |
 | `write` | really append to `fake-agent-notes.md` in the working directory |
+| `limit` | claude: use up the session limit for a minute, `limit 20s` or `limit 5m` for that long (see "Limits") |
 | `crash` | fail with an error, exit code 1 |
 | `exit N` | answer, then exit with code N |
 
 `write` and `claude auth login` are the only things that ever write outside the state folder; the latter writes one marker
 file into the folder `CLAUDE_CONFIG_DIR` names.
+
+### Limits
+
+After the word `limit` in a prompt every prompt to that claude account, in any session, ends with the real one's
+message until the reset, and `/usage` says the same. `FAKE_AGENT_SPEED` does not change the time. More words
+in the same prompt say what happens next:
+
+| words | effect |
+|---|---|
+| `limit 20s` | the message, and the input box |
+| `limit 20s menu` | a menu as well, which offers to wait and to pay |
+| `limit 20s wait` | it waits for the reset by itself, says so under the input box, and continues |
+| `limit 20s again` | the first prompt after the reset uses it up again, for as long |
+| `limit weekly` | the weekly limit, for three days |
+
+It is kept in the file `limit.json` in the state folder (or the account's own); remove that to end it.
 
 ### Usage
 
@@ -181,6 +199,7 @@ and times. Resuming prints the saved transcript and carries on in the same file.
 | `src/flavors/claude.ts`, `codex.ts` | their looks ("skins" for the inline UI) |
 | `src/flavors/opencode.ts` | the full-screen UI |
 | `src/login.ts` | `claude auth login` |
+| `src/limit.ts` | a limit that is used up |
 | `src/usage.ts` | the made-up limits of `/usage` and `app-server` |
 | `src/oneshot.ts` | plain output for `-p` / `exec` / `run` |
 

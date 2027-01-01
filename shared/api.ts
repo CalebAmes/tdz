@@ -72,6 +72,8 @@ export type Session = {
   account: string | null;
   /** It runs the CLI's own sign-in for `account`, nothing else. */
   signIn: boolean;
+  /** A message TDZ will send to it later, or that it stopped on a usage limit. See "The clock". */
+  clock: SessionClock | null;
 };
 
 export type Attention = {
@@ -126,6 +128,8 @@ export type Settings = {
   notify: { needsInput: boolean; turnDone: boolean; exited: boolean };
   /** Whether this CLI is in the usage display, and is asked for it. See "Usage". */
   usage: Record<UsageCli, UsageChoice>;
+  /** Send CLOCK_MESSAGE to a Claude Code session that stopped on its session limit, once that has reset. Off until the person turns it on. See "The clock". */
+  autoContinue: boolean;
 };
 
 export type CreateSessionInput = {
@@ -178,6 +182,8 @@ export type ApiError = { error: string; reason?: string };
 //   POST   /api/sessions/:id/kill        → Session   kill now
 //   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name
 //                                                    (allowed only when the old one is not running)
+//   PUT    /api/sessions/:id/clock       ClockInput → Session   (409 when TDZ cannot tell Claude Code's prompt there)
+//   DELETE /api/sessions/:id/clock       → Session   nothing is sent, and not by itself either until the next reset
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
 //   GET    /api/profiles                 → Profile[]
 //   POST   /api/profiles                 ProfileInput → 201 Profile
@@ -574,7 +580,8 @@ export type KbHit = {
 //
 // Two sources feed Session.attention:
 //  1. HOOKS. When Settings.hooks[cli] is on, TDZ passes hook settings to the CLI on its command line at launch (it never edits the
-//     person's config files): claude gets "--settings <file in the session's data folder>" with Notification and Stop hooks; codex
+//     person's config files): claude gets "--settings <file in the session's data folder>" with Notification, Stop and
+//     StopFailure hooks; codex
 //     gets "-c notify=[…]". Each hook runs <repo>/bin/tdz-signal, which posts to the server. opencode has no launch-time hook, so it
 //     relies on source 2. Any script or agent can also call it by hand:  "$TDZ_SIGNAL" needs-input "waiting for review"
 //     (the session's environment has TDZ_URL, TDZ_SESSION_ID, TDZ_SIGNAL_TOKEN and TDZ_SIGNAL, the path of the signal program:
@@ -584,7 +591,7 @@ export type KbHit = {
 // Attention is cleared when the person sends input to the session, when a "clear" signal arrives, or (for "screen") when the
 // wording is gone. Not by mere output: a status-line clock or an idle animation prints too.
 //
-//   POST /api/signal   { sessionId, token, kind: "needs-input" | "turn-done" | "clear", message? }  → 204
+//   POST /api/signal   { sessionId, token, kind: "needs-input" | "turn-done" | "limit" | "clear", message? }  → 204
 //        Called by bin/tdz-signal from the server machine itself (needs "X-TDZ: 1"; the token is the session's own secret, so one
 //        session cannot speak for another). Unknown session or wrong token → 403.
 //
@@ -764,7 +771,8 @@ export type TmuxLayout = { panes: PaneBox[] };
 // (account/rateLimits/read), each a short-lived process that uses no tokens. One at a time, at low priority, and never
 // while no page is connected to /ws/events. With one connected: every 10 minutes, after an agent's turn when the reading is
 // over 5 minutes old (the account that session runs in), when the panel is opened and it is over 2, and when a limit has reset.
-// Right after a sign-in its account is read, page or no page. After a failure the pauses grow.
+// Right after a sign-in its account is read, page or no page; so is the account of a session that stopped on its limit ("The clock").
+// After a failure the pauses grow.
 // What a CLI prints is not kept or logged; only the cleaned reading below is stored, the last one per account.
 // With the stand-in agents on, the stand-ins are asked and the numbers are made up (Usage.fake).
 
@@ -829,6 +837,75 @@ export type Usage = { fake: boolean; accounts: UsageAccount[] };
 //   POST   /api/usage/read           { refresh?: boolean } → Usage     the panel was opened: reads what is over 2 minutes old.
 //                                      With refresh: reads every account now. Answers at once (`checking`); the readings follow
 //                                      on /ws/events.
+
+// =================================================================================================
+// The clock: a message that goes to a session later
+//
+// Claude Code stops when a usage limit is used up, and since 2.1.234 mostly waits for the reset by itself and continues. It does
+// not when that was turned off or canceled, for a weekly limit, after three times, or when the computer slept through the reset.
+// TDZ fills in there, and never sends while Claude Code is waiting itself.
+//
+// Noticing: Claude Code's StopFailure hook says so (kind "limit", see "Signals"); in a session without that hook (started before
+// TDZ passed it, or with the hooks off) the message on its screen does, if the account's usage says the same. When the limit
+// resets comes from the usage of the session's own account, never from the message.
+// By itself (Settings.autoContinue) TDZ only answers for the session limit: CLOCK_MESSAGE, a minute after the reset, once per reset
+// and session. When the limit is back right after that, it does not try again. For any other limit only the reset is shown.
+// By hand a message can be set for any Claude Code session, also for one in a tmux session TDZ is merely attached to.
+//
+// Sending: only when the screen shows Claude Code's own input box, empty, with no question, menu or work in sight and no output
+// for some seconds; for an automatic one the limit's message must still be the latest thing above it. Before that the account
+// is read again, and nothing goes out while its limit is used up. The message is pasted, read back off the screen, and only
+// then is Enter pressed. In tmux it goes to the one pane that was meant when it was set. Sessions of one account go one by one.
+// Whatever cannot be told for sure is not sent: the clock then says "unsent" and why.
+// A time that passed while the server was down or the machine slept: up to CLOCK_LATE_MS later it is still sent, after that not.
+// Typing into the session takes the clock off, and so do a prompt sent elsewhere and the session's end.
+
+export const CLOCK_MESSAGE = "continue working";
+export const CLOCK_MESSAGE_MAX = 300;
+export const CLOCK_LATE_MS = 30 * 60_000;
+/** A message for a reset goes out this long after it. */
+export const CLOCK_AFTER_RESET_MS = 60_000;
+
+export type SessionClock = {
+  /** "set": `message` goes out at `at`.
+   *  "claude": Claude Code itself waits for the reset and will continue. With `auto` TDZ steps in some minutes after it if that did not happen.
+   *  "limit": it stopped on a limit and nothing will be sent.
+   *  "unsent": it was to go out at `at` and did not; `reason` says why. */
+  state: "set" | "claude" | "limit" | "unsent";
+  at: string | null;
+  message: string;
+  /** TDZ set it, not the person. */
+  auto: boolean;
+  /** The limit it stopped on, or that a message set by hand waits for. */
+  limit: ClockLimit | null;
+  reason: ClockReason | null;
+};
+
+/** `name` as in UsageLimit; resetsAt null: not known. `session`: it is the session limit, which resets after hours and not days. */
+export type ClockLimit = { name: string; resetsAt: string | null; session: boolean };
+
+export type ClockReason =
+  /** It was asking something, or showed a menu. */
+  | "asking"
+  /** There was text in its input box. */
+  | "typed"
+  | "working"
+  /** TDZ could not tell its input box for sure. */
+  | "unclear"
+  /** The time passed more than CLOCK_LATE_MS ago, unnoticed. */
+  | "missed"
+  /** The limit was still used up. */
+  | "limit"
+  /** Whether the limit has reset could not be found out. */
+  | "unread"
+  /** The text was pasted, but did not show up as it should, or stayed: it may be in the input box. */
+  | "unconfirmed"
+  /** state "limit": it came back right after TDZ had sent its message. */
+  | "again";
+
+/** When, and optionally what (CLOCK_MESSAGE otherwise). One line that begins with a letter or a digit: "/", "!" and the like mean something to the CLI.
+ *  `atReset`: CLOCK_AFTER_RESET_MS after the limit of its account resets (400 when that is not known). */
+export type ClockInput = { at?: string; afterMs?: number; atReset?: true; message?: string };
 
 // =================================================================================================
 // Accounts: more than one sign-in for a CLI

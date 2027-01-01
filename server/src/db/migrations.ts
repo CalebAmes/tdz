@@ -226,4 +226,13 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
     insert.run("claude", "claude", "Claude", new Date().toISOString());
     insert.run("codex", "codex", "Codex", new Date().toISOString());
   },
+  // 11: messages that go to a session later, and which reset they are about ("The clock" in shared/api.ts).
+  (db) => {
+    db.exec(`
+      CREATE TABLE session_clocks (
+        session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+        kept TEXT NOT NULL         -- Kept in clock/store.ts, as JSON
+      );
+    `);
+  },
 ];

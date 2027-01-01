@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { parse as parseToml } from "smol-toml";
-import { CLAUDE_SETTINGS_FILE, createHookLaunch, writeSignalTool } from "../src/signals/inject.ts";
+import { CLAUDE_SETTINGS_FILE, createHookLaunch, saysLimits, writeSignalTool } from "../src/signals/inject.ts";
 import type { HookLaunchInput } from "../src/signals/inject.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -43,7 +43,8 @@ test("claude gets --settings with a hooks file in the session's folder", (t) => 
   assert.equal(hookLaunch(input({ command: "claude" })).command, `claude --settings ${file}`);
   const signal = "/opt/tdz/data/bin/tdz-signal";
   const hook = (kind: string) => [{ hooks: [{ type: "command", command: `${signal} ${kind}` }] }];
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear") } });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), StopFailure: [{ matcher: "rate_limit", ...hook("limit")[0] }] } });
+  assert.deepEqual([saysLimits(sessionDir), saysLimits(join(sessionDir, "nowhere"))], [true, false]);
   assert.equal(statSync(file).mode & 0o077, 0, "private to the person");
 });
 

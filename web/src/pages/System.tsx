@@ -1,3 +1,4 @@
+import { CLOCK_MESSAGE } from '../../../shared/api.ts';
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
 import { useWeather } from '../hooks/useWeather.ts';
@@ -90,6 +91,16 @@ export function System() {
           Every 10 minutes while a page is open, TDZ asks each CLI that is shown how much of its limits is used. It runs claude -p "/usage" or codex app-server for a few seconds, which uses no tokens. The CLI asks with its own login; TDZ never sees it.
         </p>
         <UsageSettings />
+      </Panel>
+      <Panel title="After a limit" jp="再開" accent="steel">
+        <div className="accent-steel">
+          <ServerSwitch
+            label="Continue by itself"
+            hint={`When Claude Code stops on its session limit, TDZ sends "${CLOCK_MESSAGE}" about a minute after the reset. Claude Code often waits and continues by itself; then TDZ only steps in if it did not. Nothing is sent into a question, and never for a weekly limit.`}
+            read={(s) => s.autoContinue}
+            write={(autoContinue) => ({ autoContinue })}
+          />
+        </div>
       </Panel>
       <Panel title="Worktrees" jp="ワークツリー" accent="steel">
         <RecentRepos />

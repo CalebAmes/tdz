@@ -35,6 +35,7 @@ const base: Session = {
   tmux: null,
   account: null,
   signIn: false,
+  clock: null,
 };
 
 export const SAMPLE_SESSIONS: Session[] = [
@@ -51,7 +52,7 @@ export const SAMPLE_SESSIONS: Session[] = [
     lastLine: 'Do you want to proceed?',
     attention: { kind: 'needs-input', source: 'hook', at: ago(95), message: 'Claude needs your permission to use Bash' },
   },
-  { ...base, id: 'sample-turn', name: 'price-watch', agent: 'codex', cwd: '~/agents/neon', createdAt: ago(1900), lastOutputAt: ago(40), lastLine: '› ', attention: { kind: 'turn-done', source: 'hook', at: ago(40), message: '' } },
+  { ...base, id: 'sample-turn', name: 'price-watch', agent: 'codex', cwd: '~/agents/neon', createdAt: ago(1900), lastOutputAt: ago(40), lastLine: '› ', clock: { state: 'set', at: ago(-7800), message: 'continue working', auto: false, limit: null, reason: null }, attention: { kind: 'turn-done', source: 'hook', at: ago(40), message: '' } },
   // nobody said anything: it has only been quiet for a while
   { ...base, id: 'sample-waiting', name: 'opencode · ramen-api 2', named: false, title: 'Broth price rounding is off by one yen', agent: 'opencode', cwd: '~/srv/ramen-api', createdAt: ago(760), lastOutputAt: ago(252), lastLine: 'Thinking…' },
   // a window onto a tmux session that was there before: STOP reads DETACH; and one that let go of it — nothing ended

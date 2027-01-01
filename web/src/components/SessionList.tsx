@@ -8,6 +8,7 @@ import { useFx } from '../hooks/useFx.tsx';
 import { useLingering } from '../hooks/useLingering.ts';
 import { useSessionDisplay } from '../hooks/useSessionDisplay.ts';
 import { rememberOrigin } from '../lib/openFrom.ts';
+import { saysLimit } from '../lib/clock.ts';
 import { displayPath } from '../lib/sessionState.ts';
 import { useSessions } from '../stores/sessions.tsx';
 import { AgentTag } from './AgentTag.tsx';
@@ -18,6 +19,7 @@ import { Sprite } from './Sprite.tsx';
 import { StatusLight } from './StatusLight.tsx';
 import { ViewerCount } from './ViewerCount.tsx';
 import { AgentName } from './agents/AgentName.tsx';
+import { ClockMark } from './clock/ClockMark.tsx';
 import './SessionList.css';
 
 function Row({ session: s, selected, leaving }: { session: Session; selected: boolean; leaving: boolean }) {
@@ -43,14 +45,15 @@ function Row({ session: s, selected, leaving }: { session: Session; selected: bo
             {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} link={false} />}
           </span>
           {/* what the agent said it needs belongs to its state: right under it */}
-          {(look.tone === 'needs' || look.tone === 'turn') && display.detail && (
+          {(look.tone === 'needs' || look.tone === 'turn') && display.detail && !saysLimit(display.detail) && (
             <span className="slist__said" title={display.detail}>
               {display.detail}
             </span>
           )}
           <SessionMarks session={s} />
-          {/* the made-up name shares the folder's line: a row is as tall with a title as without one, and never moves the others */}
+          {/* the clock and the made-up name share the folder's line: a row is as tall with them as without, and never moves the others */}
           <span className="slist__path mono">
+            <ClockMark session={s} className="slist__clock" />
             {byline !== null && <span className="slist__byline">{byline}</span>}
             {displayPath(sessionFolder(s), home)}
           </span>
