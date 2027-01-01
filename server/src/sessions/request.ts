@@ -40,6 +40,8 @@ export type Plan = {
   worktree: { branch: string; base: string | null } | null;
   /** The terminal is to be a client of this existing tmux session instead of running the command itself. */
   tmux: Session["tmux"];
+  /** A restart: the session it is made from, whose place in the list it takes. */
+  restarts?: string;
 };
 
 /** A terminal dimension from the client: a number, rounded and held within the allowed range. */

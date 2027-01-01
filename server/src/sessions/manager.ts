@@ -8,6 +8,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
 import type { AgentKind, Attention, Session, SwitchCheck, Worktree } from "../../../shared/api.ts";
+import { movedPlaces } from "../../../shared/session-order.ts";
+import type { Move } from "../../../shared/session-order.ts";
 import { steadyTitle } from "../../../shared/titles.ts";
 import { isSignIn } from "../accounts/index.ts";
 import type { Accounts } from "../accounts/index.ts";
@@ -288,6 +290,15 @@ export function createSessionManager(deps: SessionManagerDeps) {
         },
       })
     : null;
+
+  // ---- their order -----------------------------------------------------------------------------
+  function reorder(move: Move) {
+    const places = movedPlaces([...entries.values()].map((entry) => entry.record), move);
+    if (places.size === 0) return;
+    store.setPlaces(places);
+    for (const [id, place] of places) entries.get(id)!.record.place = place;
+    changed();
+  }
 
   // ---- names and titles ------------------------------------------------------------------------
   /**
@@ -852,6 +863,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       signal: null,
       createdAt: new Date().toISOString(),
       exitedAt: null,
+      place: Math.max(0, ...[...entries.values()].map((entry) => entry.record.place)) + 1,
       lastOutputAt: null,
       lastLine: "",
       cols: plan.cols,
@@ -876,6 +888,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     if (tmux?.role !== "attach" && !isSignIn(plan.originalCommand)) for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
     const entry = newEntry(record);
     entries.set(id, entry);
+    if (plan.restarts !== undefined) reorder({ id, before: plan.restarts });
     changed();
     if (git === undefined) void gitFacts?.refresh();
 
@@ -937,6 +950,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       project: record.project === null ? null : still(record.project, "project folder"),
       worktree: null,
       tmux: null,
+      restarts: record.id,
     };
   }
 
@@ -945,7 +959,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
 
   // ---- the public face -------------------------------------------------------------------------
   return {
-    /** Newest first. */
+    /** Newest first. (The order on screen is the app's to make, from `place`.) */
     list(): Session[] {
       return [...entries.values()]
         .sort((a, b) => (a.record.createdAt < b.record.createdAt ? 1 : a.record.createdAt > b.record.createdAt ? -1 : a.record.id < b.record.id ? -1 : 1))
@@ -1131,6 +1145,19 @@ export function createSessionManager(deps: SessionManagerDeps) {
       giveNumber(record);
       store.save(record);
       changed();
+      return toSession(entry);
+    },
+
+    /** Puts a running session right above another one, or below all the running ones. */
+    move(id: string, body: unknown): Session {
+      const entry = must(id);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
+      const { before } = body as Record<string, unknown>;
+      if (before !== null && typeof before !== "string") throw badInput("before must be the id of a session, or null");
+      if (before === id) throw badInput("a session cannot go above itself");
+      if (!isLive(entry)) throw wrongState("the session is not running");
+      if (before !== null) must(before); // (one that has just ended still marks the place)
+      reorder({ id, before });
       return toSession(entry);
     },
 

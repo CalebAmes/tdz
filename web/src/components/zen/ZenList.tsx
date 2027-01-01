@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import type { Session } from '../../../../shared/api.ts';
 import { sessionFolder, sessionName } from '../../../../shared/session-name.ts';
 import { useNewSessionLink } from '../../hooks/useNewSessionLink.ts';
+import { MOVE_KEYS, keepLink, useReorder } from '../../hooks/useReorder.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { useToggleZen } from '../../hooks/useZen.ts';
 import { displayPath } from '../../lib/sessionState.ts';
@@ -21,15 +22,15 @@ import { ZenFold } from './ZenFold.tsx';
 /** A click leaves the focus in the terminal. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-function Row({ session: s, selected }: { session: Session; selected: boolean }) {
+function Row({ session: s, selected, held = false, movable = false }: { session: Session; selected: boolean; held?: boolean; /** it can be put in another place */ movable?: boolean }) {
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
   const account = useMarkedAccount(s.account);
   const state = plainWords(display.label);
   const tip = [sessionName(s), [state, display.detail].filter(Boolean).join(' · '), [s.agent === 'custom' ? null : s.agent, account?.name].filter(Boolean).join(' · '), displayPath(sessionFolder(s), home)];
   return (
-    <li>
-      <Link to={'/sessions/' + s.id} className={'zrow zrow--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} data-tip={tip.join('\n')}>
+    <li data-session={s.id} className={held ? 'is-held' : undefined}>
+      <Link onDragStart={keepLink} to={'/sessions/' + s.id} className={'zrow zrow--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} aria-keyshortcuts={movable ? MOVE_KEYS : undefined} data-tip={tip.join('\n')}>
         <span className="zrow__dot" />
         <span className="zrow__name">{sessionName(s)}</span>
         <span className="sr-only">{state}</span>
@@ -38,13 +39,14 @@ function Row({ session: s, selected }: { session: Session; selected: boolean }) 
   );
 }
 
-/** What there is to know about the row under the pointer, beside the list. A row has it in data-tip: the name, then a line each. */
-function useTip() {
+/** What there is to know about the row under the pointer, beside the list. A row has it in data-tip: the name, then a line each. Not while a row is `held`. */
+function useTip(held: boolean) {
   const [tip, setTip] = useState<{ lines: string[]; left: number; top: number } | null>(null);
   const hide = () => setTip(null);
+  if (held && tip) hide();
   const show = (event: { target: EventTarget; currentTarget: HTMLElement }) => {
     const row = (event.target as Element).closest<HTMLElement>('[data-tip]');
-    if (!row) return;
+    if (!row || held) return;
     setTip({ lines: row.dataset['tip']!.split('\n').filter(Boolean), left: event.currentTarget.getBoundingClientRect().right, top: row.getBoundingClientRect().top });
   };
   return {
@@ -66,7 +68,8 @@ export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
   const openNew = useNewSessionLink();
   const leave = useToggleZen();
   const [endedOpen, setEndedOpen] = useState(false);
-  const { handlers, card } = useTip();
+  const { shown, held, handlers: moving, spoken } = useReorder(live);
+  const { handlers, card } = useTip(held !== null);
   const lost = link === 'offline' ? 'No connection' : link === 'polling' ? 'Slow connection' : null;
   return (
     <aside className="zside" aria-label="Sessions">
@@ -78,9 +81,9 @@ export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
         </button>
         <div className="zlist__scroll" ref={rowsRef} {...handlers}>
           {live.length > 0 && (
-            <ul className="zlist__rows">
-              {live.map((s) => (
-                <Row key={s.id} session={s} selected={s.id === selectedId} />
+            <ul className="zlist__rows" {...moving}>
+              {shown.map((s) => (
+                <Row key={s.id} session={s} selected={s.id === selectedId} held={s.id === held} movable />
               ))}
             </ul>
           )}
@@ -93,6 +96,9 @@ export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
             </ZenFold>
           )}
         </div>
+        <p className="sr-only" role="status">
+          {spoken}
+        </p>
         {/* (at the foot, where it moves no row) */}
         {lost !== null && (loaded || link === 'offline') && (
           <p className={'zlist__lost' + (link === 'offline' ? ' zlist__lost--off' : '')} role="status">

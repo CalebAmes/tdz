@@ -6,12 +6,14 @@ import { useChangeCount } from '../hooks/useChangeCount.ts';
 import { useFlip } from '../hooks/useFlip.ts';
 import { useFx } from '../hooks/useFx.tsx';
 import { useLingering } from '../hooks/useLingering.ts';
+import { MOVE_KEYS, keepLink, useReorder } from '../hooks/useReorder.ts';
 import { useSessionDisplay } from '../hooks/useSessionDisplay.ts';
 import { rememberOrigin } from '../lib/openFrom.ts';
 import { displayPath } from '../lib/sessionState.ts';
 import { useSessions } from '../stores/sessions.tsx';
 import { AgentTag } from './AgentTag.tsx';
 import { characterOf } from './characters.ts';
+import { InkWipe } from './InkWipe.tsx';
 import { LEAVE_MS, worthWipe } from './sessionLook.ts';
 import { SessionMarks } from './SessionMarks.tsx';
 import { Sprite } from './Sprite.tsx';
@@ -20,15 +22,17 @@ import { ViewerCount } from './ViewerCount.tsx';
 import { AgentName } from './agents/AgentName.tsx';
 import './SessionList.css';
 
-function Row({ session: s, selected, leaving }: { session: Session; selected: boolean; leaving: boolean }) {
+type RowProps = { session: Session; selected: boolean; leaving: boolean; held: boolean; /** it can be put in another place */ movable: boolean };
+
+function Row({ session: s, selected, leaving, held, movable }: RowProps) {
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
   const byline = sessionByline(s);
   const wipes = useChangeCount(look.tone, worthWipe);
   return (
-    <li data-flip={s.id} className={leaving ? 'is-leaving' : undefined} aria-hidden={leaving || undefined}>
-      <Link to={'/sessions/' + s.id} className={'slist__item slist__item--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} tabIndex={leaving ? -1 : undefined} onClick={(event) => rememberOrigin(event.currentTarget.getBoundingClientRect())}>
-        {wipes > 0 && <span key={wipes} className="inkwipe" aria-hidden="true" />}
+    <li data-flip={s.id} data-session={s.id} className={leaving ? 'is-leaving' : held ? 'is-held' : undefined} aria-hidden={leaving || undefined}>
+      <Link onDragStart={keepLink} to={'/sessions/' + s.id} aria-keyshortcuts={movable ? MOVE_KEYS : undefined} className={'slist__item slist__item--' + look.tone + (selected ? ' is-selected' : '')} aria-current={selected ? 'page' : undefined} tabIndex={leaving ? -1 : undefined} onClick={(event) => rememberOrigin(event.currentTarget.getBoundingClientRect())}>
+        <InkWipe count={wipes} />
         <Sprite character={characterOf(s.agent)} state={look.sprite} scale={2} paused={look.tone === 'stale'} className="slist__who" />
         <span className="slist__what">
           <span className="slist__row">
@@ -60,18 +64,26 @@ function Row({ session: s, selected, leaving }: { session: Session; selected: bo
   );
 }
 
-/** Compact list of sessions: the left pane on desktop, the whole Sessions page on a phone. */
-export function SessionList({ sessions, selectedId }: { sessions: Session[]; selectedId?: string }) {
+/** Compact list of sessions: the left pane on desktop, the whole Sessions page on a phone. `movable`: the person can put them in order. */
+export function SessionList({ sessions, selectedId, movable = false }: { sessions: Session[]; selectedId?: string; movable?: boolean }) {
   const { calm } = useFx();
   const list = useRef<HTMLUListElement>(null);
+  const { shown: ordered, held, handlers, spoken } = useReorder(sessions);
   // a deleted session inks out where it stood, then the rows below step up into its place
-  const shown = useLingering(sessions, (s) => s.id, LEAVE_MS, !calm);
-  useFlip(list, shown.map((e) => e.key).join(' '), !calm);
+  const shown = useLingering(ordered, (s) => s.id, LEAVE_MS, !calm);
+  useFlip(list, shown.map((e) => e.key).join(' '), !calm, held);
   return (
-    <ul className="slist" ref={list}>
-      {shown.map(({ key, item, leaving }) => (
-        <Row key={key} session={item} selected={item.id === selectedId} leaving={leaving} />
-      ))}
-    </ul>
+    <>
+      <ul className="slist" ref={list} {...(movable ? handlers : undefined)}>
+        {shown.map(({ key, item, leaving }) => (
+          <Row key={key} session={item} selected={item.id === selectedId} leaving={leaving} held={item.id === held} movable={movable} />
+        ))}
+      </ul>
+      {movable && (
+        <p className="sr-only" role="status">
+          {spoken}
+        </p>
+      )}
+    </>
   );
 }

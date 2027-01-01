@@ -15,6 +15,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **More than one Claude Code account.** Add a second one, sign in to it once, see what each has left, pick one when you start a session, and move a running session to another one. See [Accounts](#accounts).
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
+- **The list is in your order.** Drag a session to where you want it, or press Alt+Shift+Up and Down on the one that has the focus. It is the same on every device.
 - **Zen mode.** Cmd+. leaves only your sessions, in a dark, quiet look with four color themes. Cmd+. again brings everything back.
 - **Worktrees.** A session can start on a new branch in a new git worktree.
 - **tmux.** If you have tmux, TDZ starts its sessions in it, so you can pick them up from any terminal. You can turn that off under System. You can also attach to the tmux sessions you already have.

@@ -25,6 +25,7 @@ import type {
 } from '../../shared/api.ts';
 import type { KbEntry, KbHit, KbSource } from '../../shared/api.ts';
 import type { Account, AccountPlan, PushDevice, PushInfo, Usage } from '../../shared/api.ts';
+import type { Move } from '../../shared/session-order.ts';
 import type { GitInfo, TmuxLayout, TmuxPane, TmuxSession, TmuxStatus, Worktree } from '../../shared/api.ts';
 
 export class ApiError extends Error {
@@ -112,6 +113,8 @@ const id = (s: string) => encodeURIComponent(s);
 export const listSessions = (signal?: AbortSignal) => api<Session[]>('/sessions', { signal });
 export const createSession = (input: CreateSessionInput) => api<Session>('/sessions', { method: 'POST', body: input, timeoutMs: 15000 });
 export const renameSession = (sessionId: string, name: string) => api<Session>('/sessions/' + id(sessionId), { method: 'PATCH', body: { name } });
+/** Right above session `before`, or below all the running ones (null). */
+export const moveSession = ({ id: sessionId, before }: Move) => api<Session>('/sessions/' + id(sessionId) + '/move', { method: 'POST', body: { before } });
 /** Polite stop: hang-up, then terminate, then kill. */
 export const stopSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/stop', { method: 'POST' });
 export const killSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/kill', { method: 'POST' });

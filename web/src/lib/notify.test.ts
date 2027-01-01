@@ -21,6 +21,7 @@ function session(over: Partial<Session> = {}): Session {
     signal: null,
     createdAt: '2026-11-29T11:50:00.000Z',
     exitedAt: null,
+    place: 1,
     lastOutputAt: '2026-11-29T11:59:59.000Z',
     lastLine: '',
     cols: 80,

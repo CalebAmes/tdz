@@ -62,6 +62,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away), in localStorage | `src/lib/devicePrefs.ts` |
 | The main navigation: the desktop sidebar, wide or folded to a rail of icons, and the phone's tab bar (see "The sidebar") | `src/components/NavBar.tsx` |
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
+| Putting the sessions in order: the pointer, the keys and the drawing; where a dragged row lands (unit-tested); what a move changes, shared with the server (unit-tested here) | `src/hooks/useReorder.ts`, `src/lib/reorder.ts`, `../shared/session-order.ts` |
 | Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | A setting with a few fixed choices | `src/components/Choice.tsx` |
@@ -193,12 +194,29 @@ transitions (`main.tsx`), so the next key already goes to the new session. The k
 list's heading while the pointer or the focus is in the list, on devices that have a Cmd key.
 
 - **The order stands while the presses follow each other.** `lib/sessionWalk.ts` keeps the order
-  of the first press until ten seconds pass without another one, or a session is opened some other
-  way. Sessions that start meanwhile come last.
+  of the first press until ten seconds pass without another one, a session is opened some other
+  way, or the list is put in another order. Sessions that start meanwhile come last.
 - **Where Cmd with an arrow already means something it is left alone** (`arrowsTaken()` in
   `lib/shortcuts.ts`): in text fields, and while a dialog or a menu is open. xterm's own hidden
   text field does not count as one.
 - `Sessions.tsx` listens, not the list, so it does not depend on the list being on screen.
+
+## Putting the sessions in order
+
+A live session can be dragged up and down the Sessions list and zen mode's list, with a mouse or a pen;
+there is no handle. Alt+Shift+Up and Down move the row that has the focus and say its new place to a
+screen reader. `hooks/useReorder.ts` does both, for both lists.
+
+- **The order is the server's**: `Session.place`, the higher the nearer the top. A new session gets the
+  highest, a restarted one the place above the one it was made from, and nothing else changes it but a move.
+- **A move is small** ("this one above that one", or below all), so it stays right when sessions start or
+  end meanwhile or another tab moves one too. `showMove` in `stores/sessions.tsx` shows it until the
+  server's list has it, and takes it back when it could not be stored.
+- **While a row is dragged the list is drawn in the order it would get**, and that row is shifted to the
+  pointer. In calm mode, and so in zen mode, the others take their places without a movement.
+- **A click stays a click** up to five pixels. Escape puts the row back. Touch is left alone: there a drag scrolls.
+- React moves rows in the page, which starts their CSS animations again. One that is to play once has to be
+  gone afterwards, like `InkWipe.tsx` and the cards' entrance.
 
 ## The Agents pages and the editor
 
@@ -501,8 +519,8 @@ app's part is to make that unmistakable without noise.
   permission to use Bash"; "asking on its screen" when the knowledge comes from the screen
   and there are no words); "turn-done" is YOUR TURN. Both win over anything read off the
   clock and count how long they have stood once that is a minute ("NEEDS YOU 4m"). They do
-  not move the session: a live one keeps its place in every list, the most recently started
-  on top (`sortSessions`), so it is found where it was. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
+  not move the session: a live one keeps its place in every list (`sortSessions`), so it is
+  found where it was. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
   weaker. The Zone's header counts them ("2 NEED YOU", "1 YOUR TURN", "1 quiet"). The words
   are on the card (two lines), in the Sessions list's row (two lines, all of it in the
   tooltip) and, on desktop, in the terminal's header, where the session's labels step aside

@@ -135,7 +135,7 @@ for (const tmux of [false, true]) {
     assert.equal(isAlive(before.old), false);
     assert.deepEqual([moved.account, moved.switching!.from, moved.switching!.to, moved.status], [work.id, "claude", work.id, "running"]);
     assert.match(moved.command, new RegExp(`claude --resume ${conversation} --dangerously-skip-permissions --model fake-opus-4-1$`));
-    for (const field of ["id", "name", "cwd", "createdAt", "project", "git", "tmux", "profileId"] as const) assert.deepEqual(moved[field], before.record[field], field);
+    for (const field of ["id", "name", "cwd", "createdAt", "place", "project", "git", "tmux", "profileId"] as const) assert.deepEqual(moved[field], before.record[field], field);
 
     // the page that was open all along shows Claude's own question, with the other folder behind it
     await shows(moving, "This session belongs to another account");

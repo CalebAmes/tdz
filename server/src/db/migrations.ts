@@ -234,4 +234,14 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
       ALTER TABLE sessions ADD COLUMN switching TEXT;     -- a switch that waits, is under way or was not put away yet; survives a restart in the middle
     `);
   },
+  // 12: the order of the sessions is the person's ("place" in shared/api.ts). It begins as the one they were listed in: the last started on top.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sessions ADD COLUMN place INTEGER NOT NULL DEFAULT 0;  -- the higher, the nearer the top
+      UPDATE sessions SET place = (
+        SELECT COUNT(*) FROM sessions AS other
+        WHERE other.created_at < sessions.created_at OR (other.created_at = sessions.created_at AND other.id >= sessions.id)
+      );
+    `);
+  },
 ];
