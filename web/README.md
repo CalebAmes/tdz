@@ -73,6 +73,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
 | The terminal (see below) | `src/components/terminal/` |
 | The new-session dialog (a route: `/sessions/new`) | `src/components/new-session/` |
+| The folder that dialog starts from: one the person chose, else the home folder for a shell and the folder used last for an agent (unit-tested) | `src/lib/startFolder.ts` |
 | The agent roots and the agents found under them (GET /api/agents), loaded once the server is reachable and again after every change | `src/stores/agents.tsx` |
 | The tree of agents under a root, cascade labels, instruction names and links, routes, name checks (unit-tested) | `src/lib/agents.ts` |
 | The Agents pages' pieces: the tree, the cascade and its levels, the agent header, launch picker, dialogs, context settings, the notice about old links | `src/components/agents/` |
