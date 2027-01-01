@@ -1,0 +1,42 @@
+/* a setting with a few fixed choices: the words on the left, the choices as small buttons */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--tap);
+  /* its words start where the switches' words do: past a switch's track (Toggle.css) and gap */
+  padding: var(--sp-2) 0 var(--sp-2) calc(52px + var(--sp-3));
+}
+.choices .choice {
+  padding-left: 0; /* no switch beside them to line up with */
+}
+@media (max-width: 479px) {
+  .choice {
+    padding-left: 0;
+  }
+}
+.choice__text {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.choice__label {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.choice__hint {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.choice__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}

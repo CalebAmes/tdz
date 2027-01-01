@@ -248,7 +248,7 @@ test("settings follow the configured default until they are changed", () => {
   const db = openDatabase(":memory:");
   assert.equal(createSettingsStore(db, defaultSettings(true)).get().fakeAgents, true);
   const settings = createSettingsStore(db, defaultSettings(false));
-  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: true, codex: true } });
+  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" } });
   assert.equal(settings.update({ fakeAgents: true }).fakeAgents, true);
   assert.equal(createSettingsStore(db, defaultSettings(false)).get().fakeAgents, true);
   assert.equal(status(() => settings.update({ fakeAgents: "yes" })), 400);
@@ -269,6 +269,25 @@ test("grouped settings change one switch at a time; nothing is stored when any p
   db.prepare("UPDATE settings SET value = ? WHERE key = 'hooks'").run(JSON.stringify({ claude: false, codex: "x", extra: true }));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'notify'").run("not json");
   assert.deepEqual([settings.get().hooks, settings.get().notify], [{ claude: false, codex: true, opencode: true }, { needsInput: true, turnDone: false, exited: false }]);
+  db.close();
+});
+
+test("the usage switches of an older version read as choices: off as never, on as automatic", () => {
+  const db = openDatabase(":memory:");
+  const settings = createSettingsStore(db, defaultSettings(false));
+  settings.update({ usage: {} });
+  const stored = (value: unknown) => {
+    db.prepare("UPDATE settings SET value = ? WHERE key = 'usage'").run(JSON.stringify(value));
+    return settings.get().usage;
+  };
+  assert.deepEqual(stored({ claude: true, codex: false }), { claude: "auto", codex: "never" });
+  assert.deepEqual(stored({ codex: true }), { claude: "auto", codex: "auto" });
+  assert.deepEqual(stored({ claude: "always", codex: "sometimes" }), { claude: "always", codex: "auto" });
+  // a change of one of them stores the other as it reads now
+  stored({ claude: true, codex: false });
+  assert.deepEqual(settings.update({ usage: { claude: "always" } }).usage, { claude: "always", codex: "never" });
+  assert.deepEqual(settings.update({ usage: { codex: "auto" } }).usage, { claude: "always", codex: "auto" });
+  for (const bad of [false, "on", null]) assert.equal(status(() => settings.update({ usage: { codex: bad } })), 400);
   db.close();
 });
 

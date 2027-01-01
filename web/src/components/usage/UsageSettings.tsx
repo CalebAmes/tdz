@@ -1,17 +1,51 @@
-import type { UsageCli } from '../../../../shared/api.ts';
-import { ServerSwitch } from '../ServerSwitch.tsx';
+import { useState } from 'react';
+import type { UsageChoice, UsageCli } from '../../../../shared/api.ts';
+import { useServerLink } from '../../hooks/useServerLink.ts';
+import { CLI_NAME } from '../../lib/usage.ts';
+import { useServerSettings } from '../../stores/settings.tsx';
+import { useUsage } from '../../stores/usage.ts';
+import { Choice } from '../Choice.tsx';
 
-const HINTS: { cli: UsageCli; label: string; hint: string }[] = [
-  { cli: 'claude', label: 'Claude Code', hint: 'Runs claude -p "/usage" for a few seconds. It uses no tokens.' },
-  { cli: 'codex', label: 'Codex', hint: 'Starts codex app-server for a moment and asks it for the rate limits.' },
+const CLIS: readonly UsageCli[] = ['claude', 'codex'];
+const CHOICES: { choice: UsageChoice; label: string }[] = [
+  { choice: 'auto', label: 'Automatic' },
+  { choice: 'always', label: 'Always' },
+  { choice: 'never', label: 'Never' },
 ];
 
-/** Settings.usage: may TDZ ask a CLI how much of its limits is used? */
+function UsageSetting({ cli }: { cli: UsageCli }) {
+  const online = useServerLink().status === 'online';
+  const { settings, error, saving, patch } = useServerSettings();
+  const usage = useUsage();
+  const [refused, setRefused] = useState<string | null>(null);
+  const chosen = settings?.usage[cli] ?? null;
+
+  function words(): string {
+    if (refused) return 'Not changed: ' + refused;
+    if (chosen === null) return !online ? 'Not known while the server cannot be reached.' : error ? 'Could not read the setting: ' + error : '';
+    if (chosen === 'always') return 'Shown, used or not.';
+    if (chosen === 'never') return 'Not shown, and never asked.';
+    const now = usage && (usage.accounts.some((account) => account.cli === cli) ? ' Now: shown.' : ' Now: hidden.');
+    return 'Shown if you started a session with it in the last 30 days, or one still runs.' + (now ?? '');
+  }
+  return (
+    <Choice
+      label={CLI_NAME[cli]}
+      hint={words()}
+      choices={CHOICES}
+      chosen={chosen}
+      disabled={saving}
+      onChoose={(choice) => void patch({ usage: { ...settings!.usage, [cli]: choice } }).then(setRefused)}
+    />
+  );
+}
+
+/** Settings.usage: which CLIs are in the usage display, and are asked for it. */
 export function UsageSettings() {
   return (
-    <div className="accent-steel">
-      {HINTS.map(({ cli, label, hint }) => (
-        <ServerSwitch key={cli} label={label} hint={hint} read={(s) => s.usage[cli]} write={(on, s) => ({ usage: { ...s.usage, [cli]: on } })} />
+    <div className="choices">
+      {CLIS.map((cli) => (
+        <UsageSetting key={cli} cli={cli} />
       ))}
     </div>
   );

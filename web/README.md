@@ -64,6 +64,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
 | Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
+| A setting with a few fixed choices | `src/components/Choice.tsx` |
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
 | How much of each account's limits is used: which limit stands for an account, colors, reset times, every missing state, in words (unit-tested) | `src/lib/usage.ts` |
 | The same on screen: the sidebar's rows and panel, the phone's line and sheet, the switches on the SYSTEM page (see "Usage") | `src/components/usage/`, `src/stores/usage.ts` |
@@ -138,11 +139,14 @@ phone's tab bar has nothing to fold.
 How much of the Claude Code and Codex limits is used. What the server asks and when is in
 `../shared/api.ts` ("Usage"); the whole list arrives on `/ws/events` after every change.
 
+- The server lists only the CLIs to show: those in use, unless the System page says always or never
+  (`UsageSettings`). With an empty list none of the places below is there.
+
 - **Desktop**: a row per account at the foot of the sidebar (`UsageWidget`), a mark and a number in the
   rail. A click opens the panel over the page beside the sidebar. It is positioned, so it
   resizes nothing; Esc, a click elsewhere or its button closes it and the focus goes back.
-- **Phone**: the top strip shows one mark and percent per CLI (`UsageStrip`), for its fullest account. The clock
-  gives way to it below 480px. A tap opens a sheet from the bottom (`UsageSheet`), closed by a swipe down,
+- **Phone**: the top strip shows one mark and percent per CLI (`UsageStrip`), for its fullest account. Where
+  it is there, the clock gives way to it below 480px. A tap opens a sheet from the bottom (`UsageSheet`), closed by a swipe down,
   a tap beside it or its button. A session has no strip: the same line is in its "..." menu, and from
   80 percent the session's own CLI has its number inside that menu's button, where it moves nothing.
 - One limit stands for an account: the one the CLI marks as active, else the fullest that has not reset.

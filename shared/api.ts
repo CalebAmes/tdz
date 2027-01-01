@@ -117,8 +117,8 @@ export type Settings = {
   hooks: Record<CliName, boolean>;
   /** Which events notify the person (in the app, as browser notifications, and as push messages to subscribed devices). */
   notify: { needsInput: boolean; turnDone: boolean; exited: boolean };
-  /** Whether TDZ may ask this CLI how much of its limits is used. See "Usage". */
-  usage: Record<UsageCli, boolean>;
+  /** Whether this CLI is in the usage display, and is asked for it. See "Usage". */
+  usage: Record<UsageCli, UsageChoice>;
 };
 
 export type CreateSessionInput = {
@@ -755,6 +755,10 @@ export type TmuxLayout = { panes: PaneBox[] };
 
 export type UsageCli = Exclude<CliName, "opencode">;
 
+/** "auto": only while it is in use, which is when a session with it was started in the last 30 days (also one that was removed
+ *  since) or still runs. Sessions of the stand-ins count only while those are on. A CLI that is not shown is never run for this. */
+export type UsageChoice = "auto" | "always" | "never";
+
 export type UsageLimit = {
   /** What it limits, in words made from the CLI's own: "Session", "Week, all models", "5 hours". */
   name: string;
@@ -801,7 +805,7 @@ export type UsageAccount = {
   checking: boolean;
 };
 
-/** Accounts of a CLI whose switch (Settings.usage) is off are left out. */
+/** Accounts of a CLI that is not shown (Settings.usage) are left out. */
 export type Usage = { fake: boolean; accounts: UsageAccount[] };
 
 //   GET    /api/usage                → Usage

@@ -7,7 +7,7 @@ import { realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
-import type { Attention, Session, Worktree } from "../../../shared/api.ts";
+import type { AgentKind, Attention, Session, Worktree } from "../../../shared/api.ts";
 import { steadyTitle } from "../../../shared/titles.ts";
 import { repoRoot } from "../config.ts";
 import { isDir } from "../disk.ts";
@@ -371,7 +371,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     const { id, socketPath } = entry.record;
     removeDir(id);
     removeTempSocket(socketPath);
-    store.remove(id);
+    store.forget(entry.record);
     entries.delete(id);
     changed();
   }
@@ -867,6 +867,19 @@ export function createSessionManager(deps: SessionManagerDeps) {
     },
     get(id: string): Session {
       return toSession(must(id));
+    },
+
+    /**
+     * Was a session with this agent started since `since`, or does one still run (also one that is merely detached)?
+     * One that was removed counts like any other; one with the stand-ins only when `fakes` says so.
+     */
+    inUse(agent: AgentKind, since: number, fakes: boolean): boolean {
+      const recent = (at: string | null) => at !== null && Date.parse(at) >= since;
+      for (const entry of entries.values()) {
+        const { record } = entry;
+        if (record.agent === agent && (fakes || !record.fake) && (hasVoice(entry) || recent(record.createdAt))) return true;
+      }
+      return recent(store.removedStart(agent, false)) || (fakes && recent(store.removedStart(agent, true)));
     },
 
     /** Called when anything in list() changed. Returns the unsubscribe function. */

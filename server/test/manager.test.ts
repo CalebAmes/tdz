@@ -869,3 +869,50 @@ test("a shell in tmux is where its person took it: folder, name and branch go al
     const { session: again } = await w.manager.restart(two.id);
     assert.deepEqual([again.name, again.folder, again.cwd], ["shell · app 2", null, w.dirs.repo]);
   }, { tmuxPanesMs: 50 }));
+
+test("an agent is in use while a session with it runs and as long as one was started lately, also a removed one; stand-ins count only when asked for", () =>
+  withWorld(async (w) => {
+    const day = 24 * 60 * 60_000;
+    const inUse = (agent: "claude" | "codex") => w.manager.inUse(agent, Date.now() - 30 * day, false);
+    /** Moves the start of a session back, as the next server finds it. */
+    const age = async (id: string, days: number) => {
+      w.db.prepare("UPDATE sessions SET created_at = ? WHERE id = ?").run(new Date(Date.now() - days * day).toISOString(), id);
+      await w.again();
+    };
+    assert.deepEqual([inUse("claude"), inUse("codex")], [false, false]);
+    const session = await w.manager.create({ profileId: "claude", cwd: w.dirs.repo });
+    assert.deepEqual([inUse("claude"), inUse("codex")], [true, false]);
+    await age(session.id, 40);
+    assert.equal(inUse("claude"), true, "started long ago, and still running");
+    w.fakeOf(session.id).exit(0);
+    await w.ended(session.id);
+    assert.equal(inUse("claude"), false);
+    await age(session.id, 29);
+    assert.equal(inUse("claude"), true);
+    w.manager.remove(session.id);
+    assert.equal(inUse("claude"), true, "clearing the list does not undo that it was used");
+    await w.again();
+    assert.equal(inUse("claude"), true);
+    assert.equal(w.manager.inUse("claude", Date.now() - 28 * day, true), false, "the removed one counts from its start");
+
+    // one TDZ is merely detached from still runs
+    const detached = await w.inTmux({ profileId: "codex", cwd: w.dirs.repo });
+    await giveUp(w, detached.id);
+    assert.equal(w.manager.inUse("codex", Date.now() + day, false), true);
+
+    w.settings.update({ fakeAgents: true });
+    const fake = await w.manager.create({ command: "opencode", cwd: w.dirs.repo });
+    assert.equal(fake.fake, true);
+    const openCode = () => [false, true].map((fakes) => w.manager.inUse("opencode", Date.now() - day, fakes));
+    assert.deepEqual(openCode(), [false, true]);
+    w.fakeOf(fake.id).exit(0);
+    await w.ended(fake.id);
+    w.manager.remove(fake.id);
+    assert.deepEqual(openCode(), [false, true]);
+
+    // nothing ran: nothing was used
+    w.settings.update({ fakeAgents: false });
+    w.hosts.launchError = new Error("no");
+    await assert.rejects(w.manager.create({ command: "opencode", cwd: w.dirs.repo }));
+    assert.deepEqual(openCode(), [false, true]);
+  }));

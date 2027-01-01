@@ -56,7 +56,7 @@ Anyone who can reach the port can run commands as you. Keep it on your machine o
 
 TDZ does protect you from other websites in your browser. It refuses requests for a name it does not know, requests that come from another page, and being loaded inside a frame. HTML files from your notes open in a sandbox. It does not protect you from other people or programs on the same machine.
 
-While a page is open, TDZ asks Claude Code and Codex every 10 minutes how much of your limits is used, by running `claude -p "/usage"` and `codex app-server` for a few seconds. That uses no tokens. TDZ does not read your logins, and keeps only the limits, the plan name, and any credits. You can turn it off for each of them under System.
+While a page is open, TDZ asks Claude Code and Codex every 10 minutes how much of your limits is used, each only if you started a session with it in the last 30 days. It does that by running `claude -p "/usage"` and `codex app-server` for a few seconds. That uses no tokens. TDZ does not read your logins, and keeps only the limits, the plan name, and any credits. Under System you can have each of them always or never shown instead. One that is not shown is not asked.
 
 ## Settings
 

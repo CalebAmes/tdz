@@ -1,5 +1,6 @@
 // Session records. The session manager keeps the live copy in memory; this is what survives a restart.
 import type { AgentKind, Session, SessionStatus } from "../../../shared/api.ts";
+import { transaction } from "./database.ts";
 import type { Db } from "./database.ts";
 
 /**
@@ -73,6 +74,10 @@ const toRecord = (row: Row): SessionRecord => ({
   signalToken: row.signal_token,
 });
 
+/** The row of the settings table with what removed sessions leave behind: when one with each agent was last started. */
+const REMOVED_KEY = "removedStarts";
+const startsKey = (agent: AgentKind, fake: boolean) => (fake ? `fake-${agent}` : agent);
+
 export type SessionStore = ReturnType<typeof createSessionStore>;
 
 export function createSessionStore(db: Db) {
@@ -84,6 +89,21 @@ export function createSessionStore(db: Db) {
   // (tmux_name: what its tmux session is called follows a rename there; the role never changes)
   const update = db.prepare(`UPDATE sessions SET name = ?, profile_id = ?, status = ?, exit_code = ?, signal = ?, exited_at = ?,
     last_output_at = ?, last_line = ?, cols = ?, rows = ?, git = ?, tmux_name = ?, named = ?, number = ?, title = ?, folder = ? WHERE id = ?`);
+  const readRemoved = db.prepare("SELECT value FROM settings WHERE key = ?");
+  const writeRemoved = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  function removedStarts(): Record<string, unknown> {
+    const row = readRemoved.get(REMOVED_KEY) as { value: string } | undefined;
+    try {
+      const value: unknown = row ? JSON.parse(row.value) : null;
+      return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  function removedStart(agent: AgentKind, fake: boolean): string | null {
+    const at = removedStarts()[startsKey(agent, fake)];
+    return typeof at === "string" ? at : null;
+  }
   const gitText = (s: SessionRecord) => (s.git === null ? null : JSON.stringify(s.git));
 
   return {
@@ -100,5 +120,14 @@ export function createSessionStore(db: Db) {
     remove(id: string): void {
       db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
     },
+    /** Removes a session that did run: that its agent was used stays known. */
+    forget({ id, agent, fake, createdAt }: SessionRecord): void {
+      transaction(db, () => {
+        if ((removedStart(agent, fake) ?? "") < createdAt) writeRemoved.run(REMOVED_KEY, JSON.stringify({ ...removedStarts(), [startsKey(agent, fake)]: createdAt }));
+        this.remove(id);
+      });
+    },
+    /** When the last of the forgotten sessions with this agent was started; null when there was none. */
+    removedStart,
   };
 }

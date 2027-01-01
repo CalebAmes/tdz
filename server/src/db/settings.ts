@@ -3,7 +3,7 @@
 // One row per top-level key of Settings, stored as JSON. Each key has one entry in KEYS below: how
 // a stored value is read back (anything that does not fit falls back to the default, so an older or
 // hand-edited database cannot break the server) and how a value from a PATCH is checked and merged.
-import type { CliName, Settings } from "../../../shared/api.ts";
+import type { CliName, Settings, UsageChoice } from "../../../shared/api.ts";
 import { badInput } from "../errors.ts";
 import type { Db } from "./database.ts";
 
@@ -21,7 +21,7 @@ export function defaultSettings(fakeAgents: boolean): Settings {
     tmux: false,
     hooks: { claude: true, codex: true, opencode: true },
     notify: { needsInput: true, turnDone: false, exited: false },
-    usage: { claude: true, codex: true },
+    usage: { claude: "auto", codex: "auto" },
   };
 }
 
@@ -42,23 +42,31 @@ function flag(name: string): Key<boolean> {
   };
 }
 
-/** A group of named on/off switches. A PATCH may name only some of them; the others keep their value. */
-function flags<N extends string>(name: string, names: readonly N[]): Key<Record<N, boolean>> {
+type Kind<V> = { fits(value: unknown): value is V; words: string };
+const ON_OFF: Kind<boolean> = { fits: (value) => typeof value === "boolean", words: "true or false" };
+const USAGE_CHOICE: Kind<UsageChoice> = { fits: (value) => value === "auto" || value === "always" || value === "never", words: "auto, always or never" };
+
+/**
+ * A group of named settings of one kind. A PATCH may name only some of them; the others keep their value.
+ * `today`: what a stored value of an older version means now.
+ */
+function group<N extends string, V>(name: string, names: readonly N[], kind: Kind<V>, today: (stored: unknown) => unknown = (stored) => stored): Key<Record<N, V>> {
   const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
-  const merged = (onto: Record<N, boolean>, from: Record<string, unknown>) => {
+  const merged = (onto: Record<N, V>, from: Record<string, unknown>) => {
     const next = { ...onto };
     for (const key of names) {
-      if (typeof from[key] === "boolean") next[key] = from[key];
+      const value = from[key];
+      if (kind.fits(value)) next[key] = value;
     }
     return next;
   };
   return {
-    read: (stored, fallback) => (isRecord(stored) ? merged(fallback, stored) : fallback),
+    read: (stored, fallback) => (isRecord(stored) ? merged(fallback, Object.fromEntries(Object.entries(stored).map(([key, value]) => [key, today(value)]))) : fallback),
     parse(given, current) {
       if (!isRecord(given)) throw badInput(`${name} must be an object of ${names.join(", ")}`);
       for (const [key, value] of Object.entries(given)) {
         if (!(names as readonly string[]).includes(key)) throw badInput(`${name}.${key} is not a setting (${names.join(", ")})`);
-        if (typeof value !== "boolean") throw badInput(`${name}.${key} must be true or false`);
+        if (!kind.fits(value)) throw badInput(`${name}.${key} must be ${kind.words}`);
       }
       return merged(current, given);
     },
@@ -78,9 +86,10 @@ const KEYS: { [K in keyof Settings]: Key<Settings[K]> } = {
       return on;
     },
   },
-  hooks: flags("hooks", CLIS),
-  notify: flags("notify", ["needsInput", "turnDone", "exited"]),
-  usage: flags("usage", ["claude", "codex"]),
+  hooks: group("hooks", CLIS, ON_OFF),
+  notify: group("notify", ["needsInput", "turnDone", "exited"], ON_OFF),
+  // (It was a switch. Off was chosen by hand; on was the default, and stored along when the other one was changed.)
+  usage: group("usage", ["claude", "codex"], USAGE_CHOICE, (stored) => (stored === false ? "never" : stored === true ? "auto" : stored)),
 };
 const NAMES = Object.keys(KEYS) as (keyof Settings)[];
 
