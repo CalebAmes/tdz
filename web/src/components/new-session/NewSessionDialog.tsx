@@ -8,6 +8,7 @@ import type { NewSessionRouteState } from '../../hooks/useNewSessionLink.ts';
 import { hasLaunch } from '../../lib/agents.ts';
 import { projectProfileFor, usesProjectPlaceholder } from '../../lib/git.ts';
 import { displayPath } from '../../lib/sessionState.ts';
+import { folderInBox, HOME, opensShell } from '../../lib/startFolder.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { useAgents } from '../../stores/agents.tsx';
 import { useAccountChoice } from '../accounts/AccountChoice.tsx';
@@ -67,7 +68,9 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   const [attempt, setAttempt] = useState(0);
 
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [location, setLocation] = useState(() => (asked !== undefined ? displayPath(asked, home) : (remembered(LAST_LOCATION_KEY) ?? '')));
+  /** The folder the person chose; null while there is only the suggestion. */
+  const [chosen, setChosen] = useState<string | null>(() => (asked !== undefined ? displayPath(asked, home) : null));
+  const [suggested, setSuggested] = useState(() => remembered(LAST_LOCATION_KEY) ?? '');
   const [check, setCheck] = useState<LocationCheck>('checking');
   const [name, setName] = useState('');
   /** Starting from an agent folder: it is the working directory, and its saved launch is used unless another profile is picked here. */
@@ -88,7 +91,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
         const fitting = route?.account === undefined ? profiles : profiles.filter((p) => accountCliOf(p.command, p.agent) === 'claude');
         const last = remembered(LAST_PROFILE_KEY);
         setProfileId((prev) => prev ?? fitting.find((p) => p.id === last)?.id ?? fitting[0]?.id ?? profiles[0]?.id ?? null);
-        setLocation((prev) => prev || (locations.find((l) => l.exists)?.display ?? '~/'));
+        setSuggested((prev) => prev || (locations.find((l) => l.exists)?.display ?? '~/'));
       })
       .catch((err: unknown) => {
         if (!aborter.signal.aborted) setLoadError(errorText(err));
@@ -107,11 +110,13 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const cwd = withoutTrailingSlash(location);
+  const profile = data?.profiles.find((p) => p.id === profileId);
+  const shell = opensShell(profile);
+  const location = folderInBox(chosen, shell, suggested);
+  const cwd = withoutTrailingSlash(location) || (shell ? HOME : '');
   const fromAgent = agentPath !== null ? agents.find((a) => a.path === agentPath) : undefined;
   /** The agent has a launch of its own and no other profile was picked: nothing but the folder needs sending. */
   const agentsOwnLaunch = fromAgent !== undefined && hasLaunch(fromAgent) && !profileChosen;
-  const profile = data?.profiles.find((p) => p.id === profileId);
   // A plain session can start in a new worktree of the folder's repository; an agent keeps its
   // own folder and may be given a project to work on instead (with the same choice).
   const worktree = useWorktreeChoice(!fromAgent && cwd !== '' && check === 'exists' ? cwd : null, profile?.name ?? '');
@@ -147,15 +152,18 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
     setAgentPath(agent.path);
     setProfileChosen(false);
     if (agent.profileId) setProfileId(agent.profileId);
-    setLocation(agent.display);
+    setChosen(agent.display);
   }
   // another profile for this agent is fine; another folder is no longer this agent
   function chooseProfile(id: string) {
     setProfileId(id);
     setProfileChosen(true);
+    // an emptied box is no choice; a new worktree asked for in the suggested folder is one
+    if (location.trim() === '') setChosen(null);
+    else if (worktree.input) setChosen(location);
   }
   function changeLocation(value: string) {
-    setLocation(value);
+    setChosen(value);
     setAgentPath(null);
   }
 
@@ -180,7 +188,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
       const session = await start();
       if (!fromAgent) {
         remember(LAST_PROFILE_KEY, profileId ?? '');
-        remember(LAST_LOCATION_KEY, cwd);
+        if (!shell || chosen?.trim()) remember(LAST_LOCATION_KEY, cwd); // home by default says nothing about where the next agent works
         account.remember();
       } else if (!hasLaunch(fromAgent) || project.input.project !== undefined) {
         void refreshAgents(); // the server remembered the launch, or the project, for this agent
@@ -316,7 +324,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
             )}
-            <LocationField value={location} onChange={changeLocation} onCheck={onCheck} />
+            <LocationField value={location} onChange={changeLocation} onCheck={onCheck} emptyHint={shell ? 'Left empty, the shell starts in the home folder' : undefined} />
             <WorktreeChoiceRow choice={worktree} cwd={cwd} purpose="session" />
           </fieldset>
 

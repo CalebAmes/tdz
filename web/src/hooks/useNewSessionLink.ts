@@ -7,7 +7,7 @@ export const NEW_SESSION_PATH = '/sessions/new';
 /**
  * Router state carried by the dialog's route: the page it was opened over, which stays visible
  * behind it, and the folder to start from when it was opened for one (a worktree's "open a
- * session here"); without it the sheet starts from the folder used last. `account`: the one to
+ * session here"); without it the sheet suggests one (`lib/startFolder.ts`). `account`: the one to
  * start in, when it was opened from that account.
  */
 export type NewSessionRouteState = { background?: { pathname: string; search: string; hash: string }; cwd?: string; account?: string };
