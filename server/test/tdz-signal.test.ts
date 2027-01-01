@@ -83,6 +83,21 @@ test("claude's hook payload on stdin supplies the message, and the kind when non
   ]);
 });
 
+test("which conversation claude is in goes along with every kind, also from hooks with the arguments of an older TDZ", async (t) => {
+  const tdz = await listener(t);
+  const event = (name: string, more: object = {}) => JSON.stringify({ hook_event_name: name, session_id: "an-id", transcript_path: "/p/an-id.jsonl", cwd: "/tmp", ...more });
+  quiet(await run(["clear"], session(tdz.url), event("UserPromptSubmit", { prompt: "private words" })));
+  quiet(await run(["turn-done"], session(tdz.url), event("Stop", { background_tasks: [{ id: "1", type: "shell", description: "dev server", command: "npm  run dev" }, { type: "subagent", description: "review" }, 7] })));
+  quiet(await run(["session"], session(tdz.url), event("SessionStart", { source: "startup" })));
+  const said = tdz.received.map((r) => r.body as { kind: string; message: string; claude: object });
+  assert.deepEqual(said.map(({ kind, message, claude }) => [kind, message, claude]), [
+    ["clear", "", { event: "UserPromptSubmit", id: "an-id", file: "/p/an-id.jsonl" }],
+    ["turn-done", "", { event: "Stop", id: "an-id", file: "/p/an-id.jsonl", tasks: [{ type: "shell", what: "npm run dev" }, { type: "subagent", what: "review" }, { type: "", what: "" }] }],
+    ["session", "", { event: "SessionStart", id: "an-id", file: "/p/an-id.jsonl", source: "startup" }],
+  ]);
+  assert.ok(!JSON.stringify(said).includes("private words"));
+});
+
 test("claude's one-minute idle reminder is a finished turn, not a question", async (t) => {
   const tdz = await listener(t);
   quiet(await run(["needs-input"], session(tdz.url), JSON.stringify({ hook_event_name: "Notification", message: "Claude is waiting for your input" })));

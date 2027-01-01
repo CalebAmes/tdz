@@ -1,10 +1,10 @@
 // The folder of an added account: made once, and only ever written in by adding links that are missing.
 // Nothing here opens, changes or removes anything in the first account's folder; the links lead into it.
-import { mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createFile, lstatOrNull, statOrNull } from "../disk.ts";
 import { wrongState } from "../errors.ts";
-import { displayPath } from "../paths.ts";
+import { displayPath, isInside } from "../paths.ts";
 
 /** Where Claude Code keeps the first account's things. */
 const firstFolder = (home: string) => join(home, ".claude");
@@ -105,3 +105,23 @@ export const isOwnFolder = (dir: string) => lstatOrNull(dir)?.isDirectory() === 
 
 /** The first account's plugins, for a shared one: they are found by a variable, not in the config folder. */
 export const pluginFolder = (home: string) => join(firstFolder(home), PLUGINS);
+
+const realPath = (path: string) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Would Claude find the conversation saved in `file` from an account whose folder is `configDir` (null: the first one)? Looks at where
+ * the paths lead, not into the file. A shared folder without "projects" gets its link at the next start (linkMissing).
+ */
+export function findsConversation(home: string, configDir: string | null, file: string): boolean {
+  const first = join(firstFolder(home), "projects");
+  const own = configDir === null ? first : join(configDir, "projects");
+  const saved = realPath(file);
+  const there = realPath(lstatOrNull(own) === null ? first : own);
+  return saved !== null && there !== null && isInside(there, saved);
+}

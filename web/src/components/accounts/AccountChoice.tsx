@@ -66,7 +66,10 @@ export function useAccountChoice(command: string | null, kind: AgentKind, kept: 
   };
 }
 
-function AccountTiles({ choices, chosen, onChoose }: { choices: readonly Account[]; chosen: string; onChoose: (id: string) => void }) {
+export type TileNote = { text: string; /** It cannot be chosen. */ off?: boolean; warn?: boolean };
+
+/** `noteOf`: what else there is to say on an account's tile. */
+export function AccountTiles({ choices, chosen, onChoose, noteOf }: { choices: readonly Account[]; chosen: string | null; onChoose: (id: string) => void; noteOf?: (account: Account) => TileNote | null }) {
   const usage = useUsage();
   const now = useNow(USAGE_TICK_MS);
   return (
@@ -74,8 +77,9 @@ function AccountTiles({ choices, chosen, onChoose }: { choices: readonly Account
       {choices.map((account) => {
         const known = usage?.accounts.find((a) => a.id === account.id);
         const s = known && summaryOf(known, now);
+        const note = noteOf?.(account);
         return (
-          <button key={account.id} type="button" role="radio" aria-checked={account.id === chosen} className={'accpick__one agent-' + account.cli + (account.id === chosen ? ' is-selected' : '')} style={colorStyle(account.color)} onClick={() => onChoose(account.id)}>
+          <button key={account.id} type="button" role="radio" aria-checked={account.id === chosen} disabled={note?.off} className={'accpick__one agent-' + account.cli + (account.id === chosen ? ' is-selected' : '')} style={colorStyle(account.color)} onClick={() => onChoose(account.id)}>
             <span className="accpick__name">{account.name}</span>
             {s && (
               <>
@@ -93,6 +97,7 @@ function AccountTiles({ choices, chosen, onChoose }: { choices: readonly Account
                 <UsageBar percent={s.percent} tone={s.tone} />
               </>
             )}
+            {note && <span className={'accpick__say' + (note.warn ? ' accpick__say--warn' : '')}>{note.text}</span>}
           </button>
         );
       })}

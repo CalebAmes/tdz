@@ -35,6 +35,7 @@ const base: Session = {
   tmux: null,
   account: null,
   signIn: false,
+  switching: null,
 };
 
 export const SAMPLE_SESSIONS: Session[] = [

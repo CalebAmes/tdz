@@ -7,7 +7,7 @@ import { ApiFailure, badInput, notFound, wrongState } from "../errors.ts";
 import { cleanName } from "../names.ts";
 import { displayPath } from "../paths.ts";
 import { loginShell } from "../sessions/command.ts";
-import { freeFolder, isOwnFolder, linkMissing, makeFolder, shares } from "./folder.ts";
+import { findsConversation, freeFolder, isOwnFolder, linkMissing, makeFolder, shares } from "./folder.ts";
 import { setupLines } from "./variables.ts";
 
 /** For added accounts; none is a CLI's own color or one that says how a session is doing. */
@@ -125,6 +125,18 @@ export function createAccounts({ store, home, env, log }: AccountsDeps) {
       }
       if (cli === null) return null;
       return kept.find((id) => id !== null && find(id)?.cli === cli) ?? all.find((account) => account.cli === cli)?.id ?? null;
+    },
+
+    /**
+     * Why a conversation of `from` cannot go on in `to`, as a sentence; null when it can. `file`: where it is saved; null when nothing
+     * was said in it yet, so that there is nothing to find.
+     */
+    moveProblem(from: string, to: string, file: string | null): string | null {
+      const [old, next] = [must(from), must(to)];
+      if (old.cli !== "claude" || next.cli !== "claude") return "Only Claude Code sessions can be switched.";
+      if (next.configDir !== null && !isOwnFolder(next.configDir)) return `Its folder is gone: ${displayPath(next.configDir, home)}`;
+      for (const account of [old, next]) if (account.configDir !== null && !account.shared) return `${account.name} keeps its conversations to itself.`;
+      return file === null || findsConversation(home, next.configDir, file) ? null : "It does not have this conversation in its folder.";
     },
 
     /** The shell lines to put in front of a command that runs in this account. Refuses when that account is no longer there. */

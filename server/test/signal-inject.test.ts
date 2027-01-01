@@ -43,7 +43,7 @@ test("claude gets --settings with a hooks file in the session's folder", (t) => 
   assert.equal(hookLaunch(input({ command: "claude" })).command, `claude --settings ${file}`);
   const signal = "/opt/tdz/data/bin/tdz-signal";
   const hook = (kind: string) => [{ hooks: [{ type: "command", command: `${signal} ${kind}` }] }];
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear") } });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), SessionStart: hook("session") } });
   assert.equal(statSync(file).mode & 0o077, 0, "private to the person");
 });
 

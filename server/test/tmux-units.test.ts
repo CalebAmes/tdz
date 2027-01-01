@@ -41,8 +41,8 @@ test("what tmux says about a session is read for that session alone: odd names a
 });
 
 test("a session's panes: decimal process ids only, tmux's own pane ids, and which one is showing", () => {
-  assert.equal(PANES_FORMAT, "#{pane_pid} #{pane_id} #{window_active}#{pane_active}");
-  assert.deepEqual(parsePanes("4242 %0 11\n4300 %1 10\n4400 %7 01\n"), [{ pid: 4242, id: "%0", showing: true }, { pid: 4300, id: "%1", showing: false }, { pid: 4400, id: "%7", showing: false }]);
+  assert.equal(PANES_FORMAT, "#{pane_pid} #{pane_id} #{window_active}#{pane_active}#{pane_dead}");
+  assert.deepEqual(parsePanes("4242 %0 110\n4300 %1 101\n4400 %7 01\n"), [{ pid: 4242, id: "%0", showing: true, dead: false }, { pid: 4300, id: "%1", showing: false, dead: true }, { pid: 4400, id: "%7", showing: false, dead: false }]);
   // what Number() would have let through as a pid to signal
   assert.deepEqual(parsePanes(["1e3 %0 11", "0x10 %1 11", " 12 %2 11", "1 %3 11", "0 %4 11", "-5 %5 11", "99999999999 %6 11", "abc %7 11", "77 $1 11", "78 %8", ""].join("\n")), []);
 });

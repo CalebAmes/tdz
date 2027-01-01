@@ -3,7 +3,8 @@
 //
 //   claude --settings <file-or-json>   hooks.Notification run when a permission dialog comes up,
 //                                      hooks.Stop when a turn ends, hooks.UserPromptSubmit when a
-//                                      prompt is sent; each is a shell command that gets the event
+//                                      prompt is sent, hooks.SessionStart when a conversation begins,
+//                                      is resumed or cleared; each is a shell command that gets the event
 //                                      as a JSON object on stdin.
 //   codex -c 'notify=["prog","arg"]'   the program is run when a turn ends, with the event as a
 //                                      JSON object in one more argument.
@@ -26,9 +27,11 @@ export interface Hooks {
   turnEnd: HookCommand[];
   /** Run when the user sends a prompt. */
   prompt: HookCommand[];
+  /** Run when a conversation begins, is resumed, cleared or copied. */
+  start: HookCommand[];
 }
 
-export const NO_HOOKS: Hooks = { permission: [], turnEnd: [], prompt: [] };
+export const NO_HOOKS: Hooks = { permission: [], turnEnd: [], prompt: [], start: [] };
 
 const HOOK_TIMEOUT_MS = 10_000;
 
@@ -59,7 +62,7 @@ export function claudeHooks(setting: string): Hooks {
     throw new Error('--settings is not valid JSON');
   }
   const hooks = isObject(settings) && isObject(settings.hooks) ? settings.hooks : {};
-  return { permission: commandsOf(hooks.Notification), turnEnd: commandsOf(hooks.Stop), prompt: commandsOf(hooks.UserPromptSubmit) };
+  return { permission: commandsOf(hooks.Notification), turnEnd: commandsOf(hooks.Stop), prompt: commandsOf(hooks.UserPromptSubmit), start: commandsOf(hooks.SessionStart) };
 }
 
 /**
@@ -121,6 +124,10 @@ export interface HookContext {
   cwd: string;
   /** The id of the conversation as it is now (it changes with /clear and on resume). */
   sessionId(): string;
+  /** Where that conversation is saved. */
+  transcript(): string;
+  /** What runs in the background: one command line each. */
+  background(): string[];
 }
 
 /** Fires the hooks at the right moments, with the events the real tools send. */
@@ -139,7 +146,11 @@ export class HookRunner {
   }
 
   private claudeEvent(name: string, more: Record<string, unknown>): Record<string, unknown> {
-    return { hook_event_name: name, session_id: this.context.sessionId(), cwd: this.context.cwd, ...more };
+    return { hook_event_name: name, session_id: this.context.sessionId(), transcript_path: this.context.transcript(), cwd: this.context.cwd, ...more };
+  }
+
+  started(source: 'startup' | 'resume' | 'clear' | 'fork'): void {
+    this.run(this.hooks.start, this.claudeEvent('SessionStart', { source }));
   }
 
   promptSubmitted(prompt: string): void {
@@ -156,7 +167,10 @@ export class HookRunner {
     this.turns++;
     const event = this.context.flavor === 'codex'
       ? { type: 'agent-turn-complete', 'thread-id': this.context.sessionId(), 'turn-id': String(this.turns), cwd: this.context.cwd, 'input-messages': [prompt], 'last-assistant-message': lastMessage }
-      : this.claudeEvent('Stop', { stop_hook_active: false });
+      : this.claudeEvent('Stop', {
+          stop_hook_active: false,
+          background_tasks: this.context.background().map((command, i) => ({ id: `task-${i + 1}`, type: 'shell', status: 'running', description: command, command })),
+        });
     this.run(this.hooks.turnEnd, event);
   }
 }

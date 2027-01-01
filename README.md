@@ -12,7 +12,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **It tells you when an agent is waiting.** A card says NEEDS YOU when the agent asks something and YOUR TURN when it is done. It can also send a notification to your phone.
 - **It works on a phone.** There is a row of keys for Esc, arrows, Ctrl, and Tab, plus a normal text box for writing prompts. The same session can be open on your phone and your desktop at once.
 - **It shows how much of your limits is used.** Claude Code and Codex, always in sight: at the foot of the sidebar, or in the top bar on a phone. Open it for every limit and when it resets.
-- **More than one Claude Code account.** Add a second one, sign in to it once, see what each has left, and pick one when you start a session. See [Accounts](#accounts).
+- **More than one Claude Code account.** Add a second one, sign in to it once, see what each has left, pick one when you start a session, and move a running session to another one. See [Accounts](#accounts).
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
 - **Worktrees.** A session can start on a new branch in a new git worktree.
@@ -56,6 +56,8 @@ TDZ asks Tailscale for the names of the machine when it starts and accepts those
 The Claude Code account you have needs no setup, and TDZ changes nothing about it. To add another, press **Add account** in the open usage panel or under System, give it a name, and sign in: Claude Code's own sign-in opens in a terminal. From then on New session asks which account to use, and a session's label has the color of its account.
 
 An added account has a folder of its own, like `~/.claude-work`, and sessions in it get that as `CLAUDE_CONFIG_DIR`. Unless you turn sharing off, the folder has links to the settings, skills, commands, agents, rules, conversations, and file history in `~/.claude`, imports your `CLAUDE.md`, and uses the same plugins. MCP servers you added yourself and the folders you trust belong to one account, so those you set up again. The Agents pages and the hook check look at the first account.
+
+**Switch account**, in the bar above a running Claude Code session (on the phone in its ... menu), moves that one session to another account and keeps the conversation. Nothing else changes: not the other sessions, not the logins, not the account new sessions start with. Claude Code closes and opens again for it, so what it runs in the background stops, and it asks again for what you allowed for the session. In the middle of a turn, TDZ can wait for the turn to end. Claude Code may then say that the conversation belongs to another account: choose to continue in a copy. If it does not open there, TDZ says so and offers to reopen it where it was. Both accounts have to share their conversations. It works for sessions started in TDZ, not for tmux sessions you only opened in it. A session that was running before you updated TDZ needs one more message first, so that TDZ learns which conversation it is in.
 
 Turn sharing off for an account that is your employer's. Removing an account makes TDZ forget it; its folder stays.
 

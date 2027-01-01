@@ -55,6 +55,9 @@ export const TEST_HOOKS: readonly (readonly [string, string])[] = [
   ['write', 'really append to fake-agent-notes.md in the working directory'],
   ['crash', 'fail with an error, exit code 1'],
   ['exit N', 'answer, then exit with code N'],
+  ['background', 'claude: leave a real "sleep" running, and say so when the turn ends'],
+  ['stubborn', 'claude: from then on take four seconds to end when told to'],
+  ['unmovable', 'claude: make this conversation fail to open in another account'],
 ];
 
 export const NOTES_FILE = 'fake-agent-notes.md';
@@ -117,7 +120,7 @@ export function parseSpeed(value: string | undefined): number | null {
 
 // ---------------------------------------------------------------- planning
 
-function hasWord(prompt: string, word: string): boolean {
+export function hasWord(prompt: string, word: string): boolean {
   return new RegExp('\\b' + word + '\\b', 'i').test(prompt);
 }
 
