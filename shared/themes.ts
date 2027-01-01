@@ -4,7 +4,7 @@
 //
 // Imported by the server and the web app: no dependencies outside this folder, erasable TypeScript only.
 
-export type ThemeId = "night-city" | "original";
+export type ThemeId = "night-city" | "concrete" | "deep-sea" | "midnight" | "forest" | "slate" | "original";
 
 export type Theme = {
   id: ThemeId;
@@ -22,6 +22,11 @@ export type Theme = {
 /** In the order they are offered. */
 export const THEMES: readonly Theme[] = [
   { id: "night-city", name: "Night city", quiet: true, city: true, ground: "#0a0c10", dot: "#f2b04a" },
+  { id: "concrete", name: "Concrete", quiet: true, city: false, ground: "#37393c", dot: "#f7bc57" },
+  { id: "deep-sea", name: "Deep sea", quiet: true, city: false, ground: "#042533", dot: "#f0c279" },
+  { id: "midnight", name: "Midnight", quiet: true, city: false, ground: "#181d43", dot: "#f0c279" },
+  { id: "forest", name: "Forest", quiet: true, city: false, ground: "#0b291d", dot: "#f0c279" },
+  { id: "slate", name: "Slate", quiet: true, city: false, ground: "#232b33", dot: "#f0c279" },
   { id: "original", name: "Original", quiet: false, city: true, ground: "#0c0a09", dot: "#ff4a3d" },
 ];
 

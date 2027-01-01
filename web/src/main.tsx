@@ -13,8 +13,8 @@ import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
 import './styles/fonts.css'; // JetBrains Mono complete, symbol fallbacks, the Japanese display face
 
 import './styles/tokens.css';
-import './styles/themes.css';
 import './styles/zen-themes.css';
+import './styles/themes.css'; // after it: four themes start from zen's colors
 import './styles/base.css';
 import './styles/effects.css';
 

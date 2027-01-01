@@ -1,6 +1,7 @@
 .tswatch {
   flex: none;
-  margin: 6px 0 6px calc(6px - var(--sp-3)); /* the button's edge is as far from it at the side as above */
+  outline: 1px solid var(--line-bright); /* some are as dark as what they lie on */
+  outline-offset: -1px;
 }
 .tswatch__ground,
 .tswatch__bar { fill: var(--bg-0); }

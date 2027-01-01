@@ -54,7 +54,7 @@ test("served: every address that is not a file is the page in the theme chosen n
     if (path !== "/favicon.ico") assert.equal(res.headers.get("cache-control"), "no-cache", path);
     return { type: res.headers.get("content-type"), body: Buffer.from(await res.arrayBuffer()) };
   };
-  for (const id of ["night-city", "original", "night-city"] as const) {
+  for (const { id } of THEMES) {
     chosen = id;
     for (const path of ["/", "/sessions/abc"]) {
       const { type, body } = await get(path);
@@ -66,6 +66,7 @@ test("served: every address that is not a file is the page in the theme chosen n
     assert.equal(body.toString(), dress(manifest, id));
     assert.deepEqual((await get("/favicon.ico")).body, readFileSync(join(WEB, "public", id === "original" ? "" : iconFolder(id), "favicon.ico")));
   }
+  chosen = "night-city";
   assert.equal((await get("/manifest.webmanifest?theme=original")).body.toString(), manifest);
   assert.equal((await get("/manifest.webmanifest?theme=../x")).body.toString(), dress(manifest, "night-city"));
 });

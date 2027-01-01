@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { THEMES, iconFolder } from '../../../shared/themes.ts';
 
 const ORIGIN = 'https://tdz.example';
 const source = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
@@ -47,10 +48,12 @@ test('a push shows the notice the server sent', async () => {
 
 test('its icons are those of the theme the server names, and only ever its own', async () => {
   const sw = worker();
-  const icons = ['/icons/night-city/', '/icons/', undefined, 'https://else.where/', '/icons/../api/', '/icons//x/'];
-  for (const sent of icons) await sw.push({ title: 'x', body: '', tag: 'x', url: '/', icons: sent });
-  assert.deepEqual(sw.shown.map((s) => s.options.icon), ['/icons/night-city/icon-192.png', ...Array(5).fill('/icons/icon-192.png')]);
-  assert.deepEqual(sw.shown.slice(0, 2).map((s) => s.options.badge), ['/icons/night-city/badge-96.png', '/icons/badge-96.png']);
+  const own = THEMES.map(({ id }) => iconFolder(id));
+  const others = [undefined, 'https://else.where/', '/icons/../api/', '/icons//x/'];
+  for (const sent of [...own, ...others]) await sw.push({ title: 'x', body: '', tag: 'x', url: '/', icons: sent });
+  const folders = [...own, ...others.map(() => '/icons/')];
+  assert.deepEqual(sw.shown.map((s) => s.options.icon), folders.map((folder) => folder + 'icon-192.png'));
+  assert.deepEqual(sw.shown.map((s) => s.options.badge), folders.map((folder) => folder + 'badge-96.png'));
 });
 
 test('a push is never silent: what cannot be read is shown as text', async () => {

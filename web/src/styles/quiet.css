@@ -2,7 +2,7 @@
  * The quiet style (<html data-quiet>, hooks/useTheme.ts): how every quiet theme looks, whatever its colors
  * (themes.css). What it shares with zen mode is in plain.css, and what a token can say (edges, capitals, weights,
  * sizes) in tokens.css. Here is the rest: rounded boxes with one hairline, room instead of rules, states told by a
- * small sign and a word. Red is for the main action and for where you are.
+ * small sign and a word. The accent (--red) is for the main action and for where you are.
  */
 :root[data-quiet] {
   /* ---------- type ---------- */
@@ -292,6 +292,17 @@
   }
   .choices .choice {
     padding-left: 0;
+  }
+  @media (max-width: 479px) {
+    .choice--tiles {
+      padding-left: 0;
+    }
+  }
+  .choice :is(.tswatch, .zswatch) {
+    border-radius: 4px;
+  }
+  .choice .zswatch::after {
+    border-radius: 50%;
   }
   :is(.choice__label, .sig__fixed-label, .sig__label) {
     font-size: 0.875rem;

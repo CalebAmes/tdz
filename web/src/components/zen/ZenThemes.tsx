@@ -19,7 +19,7 @@ const CHOICES = ZEN_THEMES.map(({ id, name }) => ({
   ),
 }));
 
-export const ZenThemeSetting = () => <Choice label="Zen theme" choices={CHOICES} chosen={useZenTheme()} onChoose={chooseZenTheme} />;
+export const ZenThemeSetting = () => <Choice label="Zen theme" hint="Only zen mode, on this device." choices={CHOICES} chosen={useZenTheme()} onChoose={chooseZenTheme} tiles />;
 
 /** In a menu. It stays open, to compare them. */
 export function ZenThemeRow() {

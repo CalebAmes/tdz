@@ -7,11 +7,11 @@
  * Contrast: every colour used for text is at least 4.5:1 on --bg-2 (checked for body text,
  * labels, states and agent colours).
  *
- * The colors here are those of the theme "original" (also of its preview, components/ThemeSetting.tsx); the other
- * themes give the same names other ones, in themes.css.
+ * The colors here are those of the theme "original"; the other themes give the same names other ones, in themes.css.
+ * (.tswatch is the preview of a theme, components/ThemeSetting.tsx: what is made of other tokens is made anew in it.)
  */
 :root,
-.tswatch--original {
+.tswatch {
   /* ink: surfaces, darkest first. Warm, never blue. The -rgb twins are for translucent use. */
   --bg-0: #0c0a09; /* page, terminal */
   --bg-1: #110e0d; /* bars, wells, inputs */

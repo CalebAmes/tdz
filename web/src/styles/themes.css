@@ -1,7 +1,8 @@
 /*
  * The colors of the app's themes, one block per theme (<html data-theme="...">, hooks/useTheme.ts): the names of
  * tokens.css in another light; those of "original" are there. What every quiet theme looks like apart from its
- * colors is in quiet.css. Text is at least 4.5:1 on every ground (lib/themes.test.ts).
+ * colors is in quiet.css. Four themes begin in zen-themes.css, which is loaded before this. Text is at least 4.5:1 on
+ * every ground (lib/themes.test.ts).
  * The preview of a theme (components/ThemeSetting.tsx) takes its colors from the same block.
  */
 /* Night city: cold near-black and bone. Red is the main action and where you are, nothing else. */
@@ -91,4 +92,111 @@
   --ansi-bright-magenta: #d2bbe0;
   --ansi-bright-cyan: #a5d4d6;
   --ansi-bright-white: #f3f0e8;
+}
+
+/* Concrete: cool grays and a faded red. The red is a fill and a mark, never text: what went wrong is a light coral. */
+:root[data-theme='concrete'],
+.tswatch--concrete {
+  --bg-0: #37393c;
+  --bg-0-rgb: 55 57 60;
+  --bg-1: #3c3e41;
+  --bg-1-rgb: 60 62 65;
+  --bg-2: #404245;
+  --bg-3: #4d5053;
+  --line: #494c4f;
+  --line-bright: #626568;
+  --text: #e2e4e6;
+  --text-rgb: 226 228 230;
+  --text-dim: #d1d4d7;
+  --text-faint: #c0c4c8;
+  --text-bright: #f6f7f8;
+  --text-warm: #e1ddd7;
+  --red: #d9675f;
+  --red-rgb: 217 103 95;
+  --red-lit: #e7746b;
+  --red-pressed: #cd5c55;
+  --on-accent: #131517; /* the ground is too light for words on the red */
+  --crimson: #71403c;
+  --crimson-rgb: 113 64 60;
+  --pink: #a3c7e7;
+  --pink-rgb: 163 199 231;
+  --rose: #94c2f3;
+  --rose-rgb: 148 194 243;
+  --amber: #f7bc57;
+  --amber-rgb: 247 188 87;
+  --steel: #afb9c3;
+  --steel-rgb: 175 185 195;
+  --jade: #85d1a9;
+  --jade-rgb: 133 209 169;
+  --danger: #faa498;
+  --danger-rgb: 250 164 152;
+  --state-quiet: #ceb68a;
+  --state-quiet-rgb: 206 182 138;
+  --state-offline-rgb: 192 196 200;
+  --agent-claude: #deb39c;
+  --agent-claude-rgb: 222 179 156;
+  --agent-codex: #a3c3d7;
+  --agent-codex-rgb: 163 195 215;
+  --agent-opencode: #c5b6d8;
+  --agent-opencode-rgb: 197 182 216;
+  --agent-shell: #b7c2ae;
+  --agent-shell-rgb: 183 194 174;
+  --agent-custom: #b9bec4;
+  --agent-custom-rgb: 185 190 196;
+  --term-fg: #dcdee0;
+  --term-cursor-text: #131517;
+  --term-selection: rgb(160 175 192 / 0.3);
+  --tmux-bar: #4f5357;
+  --tmux-bar-text: #d1d5d8;
+  --ansi-black: #585b5e;
+  --ansi-red: #f1968f;
+  --ansi-green: #88d1a2;
+  --ansi-yellow: #e5be77;
+  --ansi-blue: #8fbeee;
+  --ansi-magenta: #cea9df;
+  --ansi-cyan: #81cdd1;
+  --ansi-white: #d1d3d5;
+  --ansi-bright-black: #b3b7bc;
+  --ansi-bright-red: #fcb4ad;
+  --ansi-bright-green: #ace4be;
+  --ansi-bright-yellow: #f5d6a0;
+  --ansi-bright-blue: #afd3fa;
+  --ansi-bright-magenta: #e0c3ee;
+  --ansi-bright-cyan: #a7e0e3;
+  --ansi-bright-white: #f6f7f8;
+}
+
+/*
+ * Deep sea, Midnight, Forest and Slate: the colors of the zen themes of those names, in zen-themes.css. Here is what the
+ * app has otherwise, as its states stand among more: a warm "quiet" and Claude, and no "busy" or "your turn" like the accent.
+ */
+:root[data-theme='deep-sea'],
+.tswatch--deep-sea,
+:root[data-theme='midnight'],
+.tswatch--midnight,
+:root[data-theme='forest'],
+.tswatch--forest,
+:root[data-theme='slate'],
+.tswatch--slate {
+  --state-quiet: #c9b38a;
+  --state-quiet-rgb: 201 179 138;
+  --agent-claude: #e0b398;
+  --agent-claude-rgb: 224 179 152;
+}
+:root[data-theme='deep-sea'],
+.tswatch--deep-sea {
+  --jade: #93d684;
+  --jade-rgb: 147 214 132;
+}
+:root[data-theme='forest'],
+.tswatch--forest {
+  --jade: #6ccfdb;
+  --jade-rgb: 108 207 219;
+  --rose: #adbaf5;
+  --rose-rgb: 173 186 245;
+}
+:root[data-theme='slate'],
+.tswatch--slate {
+  --rose: #c1b3f2;
+  --rose-rgb: 193 179 242;
 }

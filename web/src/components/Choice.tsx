@@ -12,13 +12,15 @@ export type ChoiceProps<T extends string> = {
   chosen: T | null;
   onChoose: (choice: T) => void;
   disabled?: boolean;
+  /** Every label is a picture with its name under it: seven in a row, or four where that is too much. */
+  tiles?: boolean;
 };
 
 /** A setting with a few fixed choices: what Toggle is for two. */
-export function Choice<T extends string>({ label, hint, choices, chosen, onChoose, disabled = false }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, hint, choices, chosen, onChoose, disabled = false, tiles = false }: ChoiceProps<T>) {
   const id = useId();
   return (
-    <div className="choice">
+    <div className={'choice' + (tiles ? ' choice--tiles' : '')}>
       <div className="choice__text">
         <span className="choice__label" id={id + '-label'}>
           {label}

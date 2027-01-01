@@ -4,8 +4,11 @@
  * lighter. --red is the accent, --rose "your turn", --jade "busy"; sand (--amber) is "needs you" and coral
  * (--danger) what went wrong in all of them. Text is at least 4.5:1 on every ground.
  * A swatch (components/zen/ZenThemes.tsx) takes its colors from the same block.
+ * The first four are themes of the whole app too (<html data-theme="...">); what differs there is in themes.css.
  */
 /* Deep sea: teal and navy */
+:root[data-theme='deep-sea'],
+.tswatch--deep-sea,
 :root[data-zen='deep-sea'],
 .zswatch--deep-sea {
   --bg-0: #042533;
@@ -76,6 +79,8 @@
 }
 
 /* Midnight: blue to indigo */
+:root[data-theme='midnight'],
+.tswatch--midnight,
 :root[data-zen='midnight'],
 .zswatch--midnight {
   --bg-0: #181d43;
@@ -146,6 +151,8 @@
 }
 
 /* Forest: a cool green */
+:root[data-theme='forest'],
+.tswatch--forest,
 :root[data-zen='forest'],
 .zswatch--forest {
   --bg-0: #0b291d;
@@ -216,6 +223,8 @@
 }
 
 /* Slate: a cool gray-blue */
+:root[data-theme='slate'],
+.tswatch--slate,
 :root[data-zen='slate'],
 .zswatch--slate {
   --bg-0: #232b33;
