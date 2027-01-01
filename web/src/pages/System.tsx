@@ -1,7 +1,7 @@
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
 import { useWeather } from '../hooks/useWeather.ts';
-import { Button } from '../components/Button.tsx';
+import { Choice } from '../components/Choice.tsx';
 import { PageHead } from '../components/PageHead.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { ProfilesEditor } from '../components/ProfilesEditor.tsx';
@@ -39,23 +39,13 @@ const WEATHER_CHOICES: { choice: WeatherChoice; label: string }[] = [
 function WeatherSetting() {
   const { weather, choice, choose } = useWeather();
   return (
-    <div className="sys__choice">
-      <div className="sys__choice-text">
-        <span className="sys__choice-label" id="weather-label">
-          City weather
-        </span>
-        <span className="sys__choice-hint">
-          {choice === 'auto' ? 'It rains on about one night in four. Tonight: ' + (weather === 'rain' ? 'rain.' : 'clear.') : 'Fixed on this device. In calm mode the rain stands still.'}
-        </span>
-      </div>
-      <div className="sys__choice-buttons" role="group" aria-labelledby="weather-label">
-        {WEATHER_CHOICES.map((c) => (
-          <Button key={c.choice} size="sm" pressed={choice === c.choice} onClick={() => choose(c.choice)}>
-            {c.label}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <Choice
+      label="City weather"
+      hint={choice === 'auto' ? 'It rains on about one night in four. Tonight: ' + (weather === 'rain' ? 'rain.' : 'clear.') : 'Fixed on this device. In calm mode the rain stands still.'}
+      choices={WEATHER_CHOICES}
+      chosen={choice}
+      onChoose={choose}
+    />
   );
 }
 
@@ -92,7 +82,7 @@ export function System() {
       </Panel>
       <Panel title="Usage" jp="使用量" accent="steel">
         <p className="sys__lead dim">
-          While a page is open, TDZ asks each CLI every 10 minutes how much of its limits is used. The CLI does the asking with its own login; TDZ never sees it.
+          Every 10 minutes while a page is open, TDZ asks each CLI that is shown how much of its limits is used. It runs claude -p "/usage" or codex app-server for a few seconds, which uses no tokens. The CLI asks with its own login; TDZ never sees it.
         </p>
         <UsageSettings />
       </Panel>

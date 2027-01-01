@@ -26,9 +26,23 @@ function service(t: TestContext, db: Db = openDatabase(":memory:")) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: START });
   const settings = createSettingsStore(db, defaultSettings(false));
   const asked: string[] = [];
+  /** When a session with each CLI was last started, and the ones with the stand-ins. */
+  const started: Record<string, number> = { claude: START, codex: START, "fake-claude": START, "fake-codex": START };
+  const listeners = new Set<() => void>();
+  const sessions = {
+    inUse: (agent: string, since: number, fakes: boolean) => [agent, ...(fakes ? [`fake-${agent}`] : [])].some((key) => (started[key] ?? 0) >= since),
+    onChange(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const start = (key: string) => {
+    started[key] = Date.now();
+    listeners.forEach((listener) => listener());
+  };
   const answers: Record<string, Answer | Promise<Answer>> = { claude: good(), codex: good() };
   const usage = createUsage({
-    store: createUsageStore(db), settings, env: {}, dataDir: tempDir(), fakeAgentBin: "/fake", log: () => {},
+    store: createUsageStore(db), settings, sessions, env: {}, dataDir: tempDir(), fakeAgentBin: "/fake", log: () => {},
     read: async (account) => {
       asked.push(account.id);
       return answers[account.id] ?? good();
@@ -44,7 +58,7 @@ function service(t: TestContext, db: Db = openDatabase(":memory:")) {
     return asked.splice(0);
   };
   const account = (id: string) => usage.get().accounts.find((a) => a.id === id)!;
-  return { usage, settings, answers, pass, account, db };
+  return { usage, settings, answers, pass, account, db, started, start };
 }
 
 test("nobody is asked without a page; with one, at once and then every ten minutes", async (t) => {
@@ -143,19 +157,59 @@ test("the last reading survives a restart; one of somebody who signed out does n
   assert.deepEqual(await pass(2000), ["codex"], "what is still fresh is not read again");
 });
 
-test("a CLI that is switched off is not asked and not listed; the stand-ins' numbers are kept apart", async (t) => {
+test("a CLI that is never to be shown is not asked and not listed; the stand-ins' numbers are kept apart", async (t) => {
   const { usage, settings, pass } = service(t);
-  settings.update({ usage: { claude: false } });
+  settings.update({ usage: { claude: "never" } });
   usage.pagesConnected(1);
   assert.deepEqual(await pass(2000), ["codex"]);
   assert.deepEqual(usage.get().accounts.map((a) => a.id), ["codex"]);
   usage.ask(true);
   assert.deepEqual(await pass(1), ["codex"]);
-  settings.update({ usage: { claude: true } });
+  settings.update({ usage: { claude: "auto" } });
   assert.deepEqual(await pass(1), ["claude"]);
   settings.update({ fakeAgents: true });
   assert.deepEqual([usage.get().fake, usage.get().accounts.map((a) => a.reading)], [true, [null, null]]);
   assert.deepEqual(await pass(1), ["fake-claude", "fake-codex"]);
+});
+
+test("a CLI that is not in use is neither asked nor listed; it comes with its first session and goes after thirty days", async (t) => {
+  const { usage, pass, started, start } = service(t);
+  const shown = () => usage.get().accounts.map((a) => a.id);
+  delete started.codex;
+  start("claude");
+  let told = 0;
+  usage.onChange(() => told++);
+  usage.pagesConnected(1);
+  assert.deepEqual([shown(), await pass(2000)], [["claude"], ["claude"]]);
+  usage.ask(true);
+  usage.turnDone("codex");
+  assert.deepEqual(await pass(1), ["claude"]);
+  const before = told;
+  start("claude"); // (nothing comes or goes)
+  assert.equal(told, before);
+  start("codex");
+  assert.deepEqual([shown(), told > before], [["claude", "codex"], true]);
+  assert.deepEqual(await pass(1), ["codex"], "read at once");
+  // the clock moves on, and only claude is used again
+  t.mock.timers.setTime(START + 30 * 24 * 60 * MINUTE);
+  start("claude");
+  await pass(1);
+  const last = told;
+  assert.deepEqual(await pass(2 * MINUTE), []);
+  assert.deepEqual([shown(), told > last], [["claude"], true], "the pages are told without anything else happening");
+});
+
+test("a choice made by hand wins over what is in use; the stand-ins' sessions count only while they are on", async (t) => {
+  const { usage, settings, started } = service(t);
+  const shown = () => usage.get().accounts.map((a) => a.id);
+  delete started.codex;
+  assert.deepEqual(shown(), ["claude"]);
+  settings.update({ usage: { claude: "never", codex: "always" } });
+  assert.deepEqual(shown(), ["codex"]);
+  settings.update({ usage: { claude: "never", codex: "auto" } });
+  assert.deepEqual(shown(), []);
+  settings.update({ fakeAgents: true });
+  assert.deepEqual(shown(), ["fake-codex"]);
 });
 
 // ---- the stand-in CLIs, as real processes -------------------------------------------------------
@@ -211,13 +265,22 @@ after(() => server.destroy());
 
 test("the readings reach a page over its socket, and the API hands them out", async () => {
   const events = await openEvents(server);
+  // nobody has used either of them here yet
+  assert.deepEqual(await until(() => events.usage[0], "the usage to be told"), { fake: true, accounts: [] });
+  const { body: session } = await server.api("POST", "/sessions", { profileId: "claude", cwd: server.home });
+  await until(() => events.usage.at(-1)?.accounts[0]?.reading, "claude to come and be read");
+  assert.deepEqual(events.usage.at(-1)!.accounts.map((a) => a.cli), ["claude"]);
+  await server.api("POST", `/sessions/${session.id}/kill`);
+  await until(async () => (await server.api("GET", `/sessions/${session.id}`)).body.status === "exited", "the session to end");
+  assert.equal((await server.api("DELETE", `/sessions/${session.id}`)).status, 204);
+  await server.api("PATCH", "/settings", { usage: { codex: "always" } });
   const settled = await until(() => events.usage.find((u) => u.accounts.length === 2 && u.accounts.every((a) => !a.checking && (a.reading || a.problem))), "both accounts to be read");
   assert.equal(settled.fake, true);
   assert.deepEqual(settled.accounts.map((a) => [a.name, a.reading?.limits[0]?.percent, a.problem?.detail]), [["Claude", 33, undefined], ["Codex", undefined, "did not answer"]]);
   assert.deepEqual((await server.api("GET", "/usage")).body, settled);
   assert.equal((await server.api("POST", "/usage/read", { refresh: 1 })).status, 400);
   assert.equal((await server.api("POST", "/usage/read", { refresh: true })).body.accounts[0].checking, true);
-  await server.api("PATCH", "/settings", { usage: { codex: false } });
-  await until(() => events.usage.at(-1)?.accounts.length === 1, "the account that was switched off to go");
+  await server.api("PATCH", "/settings", { usage: { codex: "never" } });
+  await until(() => events.usage.at(-1)?.accounts.length === 1, "the account that is no longer shown to go");
   await events.close();
 });

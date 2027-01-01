@@ -98,17 +98,23 @@
   color: var(--text);
 }
 
-/* a phone held upright: the clock goes (the phone shows the time anyway), so there is room for the
-   usage, and the switch keeps its FX label and never reads as a lone "ON" */
+/* a phone held upright: the clock goes where there is usage to show (the phone shows the time anyway) */
 @media (max-width: 479px) {
+  .strip:has(.ustrip) {
+    gap: var(--sp-2);
+  }
+  .strip:has(.ustrip) .strip__clock {
+    display: none;
+  }
+}
+/* very narrow phones: it always goes, so the switch keeps its FX label and never reads as a lone "ON" */
+@media (max-width: 359px) {
   .strip {
     gap: var(--sp-2);
   }
   .strip__clock {
     display: none;
   }
-}
-@media (max-width: 359px) {
   .strip__logo {
     font-size: 1.5rem;
   }

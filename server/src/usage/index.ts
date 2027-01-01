@@ -2,9 +2,10 @@
 // See "Usage" in shared/api.ts; asking one is read.ts.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentKind, Usage, UsageProblem, UsageReading } from "../../../shared/api.ts";
+import type { AgentKind, Usage, UsageCli, UsageProblem, UsageReading } from "../../../shared/api.ts";
 import type { SettingsStore } from "../db/settings.ts";
 import type { UsageStore } from "../db/usage.ts";
+import type { SessionManager } from "../sessions/manager.ts";
 import { readAccount } from "./read.ts";
 import type { Account, Answer, ReadOptions } from "./read.ts";
 
@@ -20,10 +21,14 @@ const RETRY_MAX_MS = 60 * MINUTE;
 const TICK_MS = MINUTE / 2;
 /** A page that connects first gets its terminals. */
 const SETTLE_MS = 1500;
+/** A CLI on "auto" is shown this long after a session with it was last started. */
+const IN_USE_MS = 30 * 24 * 60 * MINUTE;
 
 export type UsageOptions = {
   store: UsageStore;
   settings: SettingsStore;
+  /** Says which CLIs are in use. */
+  sessions: Pick<SessionManager, "inUse" | "onChange">;
   /** The environment sessions inherit. */
   env: NodeJS.ProcessEnv;
   dataDir: string;
@@ -53,7 +58,7 @@ const ACCOUNTS: readonly Account[] = [
 ];
 
 export function createUsage(options: UsageOptions) {
-  const { store, settings, log } = options;
+  const { store, settings, sessions, log } = options;
   const read = options.read ?? readAccount;
   const now = options.now ?? Date.now;
   const cwd = join(options.dataDir, "usage");
@@ -65,10 +70,11 @@ export function createUsage(options: UsageOptions) {
   let pages = 0;
   let timers: NodeJS.Timeout[] = [];
 
-  /** The stand-ins' readings are kept apart from the real ones. */
+  /** The ones that are shown; no other is ever asked. The stand-ins' readings are kept apart from the real ones. */
   function accounts(): Account[] {
     const { fakeAgents, usage } = settings.get();
-    return ACCOUNTS.filter((account) => usage[account.cli]).map((account) => (fakeAgents ? { ...account, id: `fake-${account.id}` } : account));
+    const shows = (cli: UsageCli) => usage[cli] === "always" || (usage[cli] === "auto" && sessions.inUse(cli, now() - IN_USE_MS, fakeAgents));
+    return ACCOUNTS.filter(({ cli }) => shows(cli)).map((account) => (fakeAgents ? { ...account, id: `fake-${account.id}` } : account));
   }
 
   function stateOf(id: string): State {
@@ -120,7 +126,7 @@ export function createUsage(options: UsageOptions) {
       settle(account, answer);
       changed();
     }
-    wanted.clear(); // what is left was switched off meanwhile
+    wanted.clear(); // what is left is no longer shown
   }
 
   async function ask(account: Account): Promise<Answer> {
@@ -152,10 +158,30 @@ export function createUsage(options: UsageOptions) {
 
   const routine = () => want(({ id }) => isDue(id, ROUTINE_MS));
 
-  const unsubscribe = settings.onChange(() => {
+  const shownNow = () => accounts().map(({ id }) => id).join();
+  let shown = shownNow();
+  /** Tells the pages when an account has come or gone, because its CLI is now in use or no longer is. */
+  function lookAtUse() {
+    const next = shownNow();
+    if (next === shown) return;
+    shown = next;
     changed();
     if (pages > 0) routine();
-  });
+  }
+
+  const unsubscribe = [
+    sessions.onChange(lookAtUse),
+    settings.onChange(() => {
+      shown = shownNow();
+      changed();
+      if (pages > 0) routine();
+    }),
+  ];
+
+  function tick() {
+    lookAtUse();
+    routine();
+  }
 
   return {
     get,
@@ -169,7 +195,7 @@ export function createUsage(options: UsageOptions) {
       pages = aborter.signal.aborted ? 0 : count;
       if (pages > 0 === before > 0) return;
       timers.forEach(clearTimeout);
-      timers = pages > 0 ? [setTimeout(routine, options.settleMs ?? SETTLE_MS), setInterval(routine, TICK_MS)] : [];
+      timers = pages > 0 ? [setTimeout(routine, options.settleMs ?? SETTLE_MS), setInterval(tick, TICK_MS)] : [];
       timers.forEach((timer) => timer.unref());
       if (pages === 0) wanted.clear();
     },
@@ -183,7 +209,7 @@ export function createUsage(options: UsageOptions) {
     },
     close() {
       aborter.abort();
-      unsubscribe();
+      unsubscribe.forEach((stop) => stop());
       timers.forEach(clearTimeout);
       timers = [];
       listeners.clear();

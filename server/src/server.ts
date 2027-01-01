@@ -138,7 +138,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   // …but telling devices only from here on: a question that was already waiting before this start is not news.
   const notifier = createNotifier({ attention, manager, settings, push, settleMs: options.signals?.settleMs, minGapMs: options.signals?.minGapMs });
 
-  const usage = createUsage({ store: createUsageStore(db), settings, env: options.env ?? process.env, dataDir: config.dataDir, fakeAgentBin: config.fakeAgentBin, log, ...options.usage });
+  const usage = createUsage({ store: createUsageStore(db), settings, sessions: manager, env: options.env ?? process.env, dataDir: config.dataDir, fakeAgentBin: config.fakeAgentBin, log, ...options.usage });
   attention.onRaised((id, kind) => {
     if (kind === "turn-done") usage.turnDone(manager.find(id)?.agent);
   });
