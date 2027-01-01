@@ -69,7 +69,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | How much of each account's limits is used: which limit stands for an account, colors, reset times, every missing state, in words (unit-tested) | `src/lib/usage.ts` |
 | The same on screen: the sidebar's rows and panel, the phone's line and sheet, the switches on the SYSTEM page (see "Usage") | `src/components/usage/`, `src/stores/usage.ts` |
 | The accounts of a CLI: which one a start begins with, how a sign-in went (unit-tested) | `src/lib/accounts.ts`, `src/stores/accounts.ts` |
-| Moving a running session to another account: who is offered it, what the dialog says (unit-tested) | `src/lib/switching.ts` |
+| Moving a running session to another account: who is offered it, what the dialog says, the server's reasons in short (unit-tested) | `src/lib/switching.ts` |
 | Adding, signing in, the list on the SYSTEM page, the choice at a start, moving a running session (see "Accounts") | `src/components/accounts/` |
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
 | The terminal (see below) | `src/components/terminal/` |
@@ -174,11 +174,13 @@ arrives on `/ws/events`. **With one account per CLI none of this shows**, except
 - `useAccountChoice` is the choice at a start: the new-session dialog, an agent's launch picker and start dialog.
   It begins with what the agent keeps, then the profile, then (new-session dialog only) the one used last on
   this device (`tdz.new.account.<cli>`). Which CLI a command runs is `../shared/command.ts`, the server's rule too.
-- `AgentTag` draws the account as a colored edge inside its own padding, so nothing moves; the name is in the hint.
-- `SwitchAccount.tsx` moves a running session ("Switching" in `../shared/api.ts`). Opened from the session's bar or the phone's menu, its
-  dialog asks the server every 2 seconds what a switch would meet, since a turn may end meanwhile. All that follows is drawn
-  from `session.switching`, so every page shows the same: a strip above the terminal (waiting, opened, not switched), the
-  SWITCHING veil in `TerminalPane`, and "Reopen on ..." in the exit banner. It never writes `tdz.new.account.<cli>`.
+- `AgentTag` draws the account as a colored edge inside its own padding, so nothing moves; the name is in the hint. In a session's
+  bar the account's own button says it instead. All names lie in one place there, so the button is as wide whichever is shown.
+- `SwitchAccount.tsx` moves a running session ("Switching" in `../shared/api.ts`). Opened from the account's button in the
+  session's bar or from the phone's menu, its dialog asks the server every 2 seconds what a switch would meet, since a turn may
+  end meanwhile. All that follows is drawn from `session.switching`, so every page shows the same: a strip above the terminal
+  (waiting, opened, failed; "opened" goes with the first message or after a minute), the SWITCHING veil in `TerminalPane`,
+  and "Reopen on ..." in the exit banner. It never writes `tdz.new.account.<cli>`.
 - The cascade and the MCP panel show the first account's folder, and say so where another one differs.
 
 ## Switching sessions from the keyboard

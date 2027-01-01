@@ -5,7 +5,7 @@ import type { Account, Session, SwitchCheck } from '../../../../shared/api.ts';
 import { errorText, getSwitchCheck } from '../../api.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { accountsOf, looksLikeSameLogin } from '../../lib/accounts.ts';
-import { switchLines } from '../../lib/switching.ts';
+import { shortProblem, switchLine } from '../../lib/switching.ts';
 import { useAccounts } from '../../stores/accounts.ts';
 import { useUsage } from '../../stores/usage.ts';
 import { Button } from '../Button.tsx';
@@ -16,6 +16,8 @@ import './Accounts.css';
 
 /** A turn may end, and a first message be sent, while the dialog is open. */
 const CHECK_MS = 2000;
+/** How long "Now on ..." stays. */
+const OPENED_MS = 60_000;
 
 /** What the server says about switching this session, asked again while it is open. */
 function useSwitchCheck(sessionId: string): { check: SwitchCheck | null; error: string | null } {
@@ -51,11 +53,11 @@ export function SwitchAccountDialog({ session, onClose }: { session: Session; on
 
   const readingOf = (id: string | null) => usage?.accounts.find((account) => account.id === id)?.reading ?? null;
   function noteOf(account: Account): TileNote | null {
-    if (account.id === session.account) return { text: 'It runs here now', off: true };
+    if (account.id === session.account) return { text: 'Current', off: true };
     const problem = check?.accounts.find(({ id }) => id === account.id)?.problem;
-    if (problem) return { text: problem, off: true };
+    if (problem) return { text: shortProblem(problem), off: true };
     const [here, there] = [readingOf(session.account), readingOf(account.id)];
-    if (here && there && looksLikeSameLogin(here, there)) return { text: 'Looks like the same login as now: switching would change nothing', warn: true };
+    if (here && there && looksLikeSameLogin(here, there)) return { text: 'Same login', warn: true };
     return check === null || check.problem !== null ? { text: '', off: true } : null;
   }
   const open = choices.filter((account) => !noteOf(account)?.off);
@@ -80,18 +82,18 @@ export function SwitchAccountDialog({ session, onClose }: { session: Session; on
           <Button variant="ghost" onClick={onClose} data-autofocus>
             Cancel
           </Button>
-          {ready && check.working ? (
+          {check?.working && check.problem === null ? (
             <>
-              <Button variant="danger" className="switchacc__now" onClick={() => void go('now')} disabled={busy}>
-                Switch now
+              <Button variant="danger" onClick={() => void go('now')} disabled={!ready || busy}>
+                Now
               </Button>
-              <Button variant="primary" onClick={() => void go('turn-end')} disabled={busy}>
-                Switch when the turn ends
+              <Button variant="primary" onClick={() => void go('turn-end')} disabled={!ready || busy}>
+                After this turn
               </Button>
             </>
           ) : (
             <Button variant="primary" onClick={() => void go('now')} disabled={!ready || busy}>
-              {target ? 'Switch to ' + target.name : 'Switch'}
+              Switch
             </Button>
           )}
         </>
@@ -101,20 +103,10 @@ export function SwitchAccountDialog({ session, onClose }: { session: Session; on
         <AccountTiles choices={choices} chosen={target?.id ?? session.account} onChoose={setPicked} noteOf={noteOf} />
         {(error ?? check?.problem) && (
           <p className="switchacc__problem" role="alert">
-            {check?.problem ?? 'Could not ask the server: ' + error}
+            {check?.problem ? shortProblem(check.problem) : error}
           </p>
         )}
-        {ready && check.working && (
-          <p className="switchacc__turn">Claude is in the middle of a turn. Switching now cuts it off; the conversation is kept, and you can tell Claude to go on.</p>
-        )}
-        {ready && (
-          <ul className="switchacc__what">
-            {switchLines(check, target.name).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {check !== null && check.problem === null && target === null && open.length > 0 && <p className="switchacc__problem">Choose the account this session goes on in. Only this session moves.</p>}
+        {ready && <p className="switchacc__what">{switchLine(check)}</p>}
       </div>
     </Modal>
   );
@@ -130,6 +122,13 @@ export function SwitchNotice({ session }: { session: Session }) {
   const actions = useSessionActions();
   const nameOf = useName();
   const { switching } = session;
+  // That it is done needs no answer: it goes by itself (and with the first message, which the server sees).
+  const opened = switching?.phase === 'opened';
+  useEffect(() => {
+    if (!opened) return;
+    const timer = window.setTimeout(() => void actions.dismissSwitch(session.id), OPENED_MS);
+    return () => window.clearTimeout(timer);
+  }, [opened, actions, session.id]);
   if (!switching || switching.phase === 'switching') return null;
   const to = nameOf(switching.to);
   const close = (label: string) => (
@@ -143,11 +142,11 @@ export function SwitchNotice({ session }: { session: Session }) {
         {switching.phase === 'waiting' && (
           <>
             <span>
-              Switches to <strong>{to}</strong> when this turn ends.
+              Switching to <strong>{to}</strong> after this turn.
             </span>
             <span className="signin__acts">
               <Button size="sm" variant="ghost" onClick={() => void actions.switchTo(session.id, switching.to, 'now')}>
-                Switch now
+                Now
               </Button>
               {close('Cancel')}
             </span>
@@ -156,7 +155,7 @@ export function SwitchNotice({ session }: { session: Session }) {
         {switching.phase === 'opened' && (
           <>
             <span>
-              Now on <strong>{to}</strong>. If Claude asks about the account, choose to continue in a copy.
+              Now on <strong>{to}</strong>. If Claude asks, continue in a copy.
             </span>
             <span className="signin__acts">{close('OK')}</span>
           </>
@@ -164,7 +163,7 @@ export function SwitchNotice({ session }: { session: Session }) {
         {switching.phase === 'failed' && (
           <>
             <span>
-              Not switched to <strong>{to}</strong>. {switching.reason}
+              Couldn't switch to <strong>{to}</strong>. {shortProblem(switching.reason ?? '')}.
             </span>
             <span className="signin__acts">{close('OK')}</span>
           </>

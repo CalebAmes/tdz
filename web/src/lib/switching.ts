@@ -13,26 +13,25 @@ export function switchOffer(session: Session, accounts: readonly Account[]): 'ye
   if (session.tmux?.role === 'attach') return 'attached';
   return accounts.find((account) => account.id === session.account)?.cli === 'claude' ? 'yes' : null;
 }
-export const ATTACHED_WORDS = 'Switch account: only for sessions started in TDZ';
+export const ATTACHED_WORDS = "Can't switch: not started in TDZ";
 
-/** What the background line says. Claude names what it has running when a turn ends; that it named nothing is no proof that there is nothing. */
-export function backgroundWords(background: SwitchCheck['background']): string {
-  const stops = 'Background commands and subagents stop';
-  if (background === null) return stops + '. TDZ cannot tell whether there are any.';
-  if (background.length === 0) return stops + '. Claude named none when its last turn ended, but there may be some by now.';
-  return stops + '. Running when its last turn ended: ' + background.join(', ') + '.';
-}
+/** What the server says stands in the way, in a few words and without the full stop; a sentence not known here stays as it is. */
+const SHORT: readonly (readonly [RegExp, string])[] = [
+  [/^Send it one message first\b/, 'Send it one message first'],
+  [/^TDZ did not start this one\b/, 'Not started in TDZ'],
+  [/^Only Claude Code sessions\b/, 'Claude Code only'],
+  [/^It is not running\b/, 'Not running'],
+  [/^Its folder is gone\b/, 'Folder is gone'],
+  [/^It was started without TDZ's hooks\b/, "Started without TDZ's hooks"],
+  [/^TDZ cannot open (this one|it) again by itself\b/, "TDZ can't reopen its command"],
+  [/ keeps its conversations to itself\.$/, "Doesn't share conversations"],
+  [/^It does not have this conversation\b/, "Doesn't have this conversation"],
+];
+export const shortProblem = (sentence: string): string => SHORT.find(([pattern]) => pattern.test(sentence))?.[1] ?? sentence.replace(/\.$/, '');
 
-/** What happens, a line each. `to`: the account's name. */
-export function switchLines(check: SwitchCheck, to: string): string[] {
-  const unsent = 'Text typed in the terminal and not sent is lost.';
-  if (check.fresh) return [`Nothing has been said in it yet, so Claude closes and starts afresh on ${to}.`, unsent];
-  return [
-    `Claude closes and opens again with the same conversation on ${to}. The whole conversation goes to that account.`,
-    backgroundWords(check.background),
-    'What you allowed for this session is asked again.',
-    unsent,
-    'The first message there may cost more, because Claude reads the whole conversation again.',
-    'If Claude then asks about the account, choose to continue in a copy.',
-  ];
+/** What a switch ends, in a line. Claude names what it has running when a turn ends; that it named nothing is no proof that there is nothing. */
+export function switchLine({ fresh, background }: Pick<SwitchCheck, 'fresh' | 'background'>): string {
+  if (fresh) return 'Claude restarts. Unsent text is lost.';
+  if (background?.length) return `Claude restarts with this conversation. This stops: ${background.join(', ')}. Unsent text is lost.`;
+  return 'Claude restarts with this conversation. Background tasks and unsent text are lost.';
 }

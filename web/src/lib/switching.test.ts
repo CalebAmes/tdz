@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Account, Session, SwitchCheck } from '../../../shared/api.ts';
-import { backgroundWords, switchLines, switchOffer } from './switching.ts';
+import type { Account, Session } from '../../../shared/api.ts';
+import { shortProblem, switchLine, switchOffer } from './switching.ts';
 
 const account = (id: string, cli: 'claude' | 'codex' = 'claude'): Account => ({ id, cli, name: id, color: null, folder: null, display: null, shared: true });
 const session = (more: Partial<Session> = {}) => ({ id: 's', status: 'running', account: 'a', signIn: false, tmux: null, switching: null, ...more }) as Session;
@@ -15,14 +15,17 @@ test('offered on a running Claude session, when there is another account to go t
   assert.equal(switchOffer(session({ account: null, tmux: { name: 'mine', role: 'attach' } }), two), 'attached');
 });
 
-test('never claims that nothing runs in the background', () => {
-  assert.match(backgroundWords(null), /cannot tell/);
-  assert.match(backgroundWords([]), /there may be some/);
-  assert.match(backgroundWords(['npm run dev', 'subagent: review']), /: npm run dev, subagent: review\.$/);
+test('says what stops, by name where Claude gave names, and never that nothing does', () => {
+  const unnamed = 'Claude restarts with this conversation. Background tasks and unsent text are lost.';
+  assert.equal(switchLine({ fresh: false, background: null }), unnamed);
+  assert.equal(switchLine({ fresh: false, background: [] }), unnamed);
+  assert.equal(switchLine({ fresh: false, background: ['npm run dev', 'subagent: review'] }), 'Claude restarts with this conversation. This stops: npm run dev, subagent: review. Unsent text is lost.');
+  assert.equal(switchLine({ fresh: true, background: null }), 'Claude restarts. Unsent text is lost.');
 });
 
-test('a conversation with nothing in it is not said to go anywhere', () => {
-  const check: SwitchCheck = { problem: null, working: false, background: [], fresh: false, accounts: [] };
-  assert.match(switchLines(check, 'Work').join(' '), /whole conversation goes to that account/);
-  assert.doesNotMatch(switchLines({ ...check, fresh: true }, 'Work').join(' '), /whole conversation|copy/);
+test('shortens what the server says stands in the way, and keeps what it does not know', () => {
+  assert.equal(shortProblem('Send it one message first. TDZ does not know yet which conversation it is in.'), 'Send it one message first');
+  assert.equal(shortProblem('Work keeps its conversations to itself.'), "Doesn't share conversations");
+  assert.equal(shortProblem('Its folder is gone: ~/code/site'), 'Folder is gone');
+  assert.equal(shortProblem('tmux did not answer.'), 'tmux did not answer');
 });

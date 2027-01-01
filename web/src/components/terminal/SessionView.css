@@ -201,17 +201,41 @@
 .shead__switch {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 6px;
   color: var(--text-dim);
   white-space: nowrap;
+}
+.shead__switch svg {
+  flex: none;
+}
+/* every account's name in the same place, the widest making the width; a long one is cut */
+.shead__accounts {
+  display: grid;
+  max-width: 160px;
+}
+.shead__accounts > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  visibility: hidden;
+}
+.shead__accounts > .is-shown {
+  visibility: visible;
 }
 .shead__switch:disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* its words need a wide pane; the sign stays */
-@container sview (max-width: 800px) {
-  .shead__switch span {
+@container sview (max-width: 860px) {
+  .shead__accounts {
+    max-width: 88px;
+  }
+}
+/* no room for a name that says anything: its color and the sign stay */
+@container sview (max-width: 520px) {
+  .shead__accounts {
     display: none;
   }
 }
@@ -266,8 +290,12 @@
    only read. The list beside it shows all of it but the font's size. */
 @media (min-width: 900px) {
   @container sview (max-width: 620px) {
-    .shead__said {
+    .shead__said,
+    .shead:has(.shead__switch) > .viewers {
       display: none;
+    }
+    .shead__accounts {
+      max-width: 56px;
     }
   }
   @container sview (max-width: 520px) {
