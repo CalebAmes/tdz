@@ -1,8 +1,10 @@
-// The color blocks of the app's themes (styles/themes.css; the original's are in tokens.css), read as text.
+// The color blocks of the app's themes (styles/themes.css; the original's are in tokens.css) and of zen mode's
+// (styles/zen-themes.css), read as text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { THEMES } from '../../../shared/themes.ts';
+import { ZEN_THEMES } from './zen.ts';
 
 const read = (name: string) => readFileSync(new URL('../styles/' + name, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 /** The tokens of the rule that begins with these selectors. */
@@ -13,6 +15,7 @@ function block(css: string, head: string): Map<string, string> {
 }
 const original = block(read('tokens.css'), ':root,\n.tswatch--original {');
 const colorsOf = (id: string) => (id === 'original' ? original : block(read('themes.css'), `:root[data-theme='${id}'],\n.tswatch--${id} {`));
+const zenColorsOf = (id: string) => block(read('zen-themes.css'), `:root[data-zen='${id}'],\n.zswatch--${id} {`);
 
 function luminance(hex: string): number {
   assert.match(hex, /^#[0-9a-f]{6}$/);
@@ -46,5 +49,24 @@ test('text is at least 4.5:1 on every ground it stands on, in the quiet themes',
     const own = colorsOf(id);
     const words = ['--text', '--text-dim', '--text-faint', '--text-bright', '--text-warm', '--red', '--pink', '--rose', '--amber', '--steel', '--jade', '--danger', '--state-quiet', ...[...own.keys()].filter((name) => /^--(agent-[a-z]+|ansi-bright-[a-z]+|term-fg)$/.test(name) && !name.endsWith('-rgb'))];
     for (const name of words) for (const ground of ['--bg-0', '--bg-1', '--bg-2']) assert.ok(contrast(own.get(name)!, own.get(ground)!) >= 4.5, `${id}: ${name} on ${ground}`);
+  }
+});
+
+test("zen mode's night city has the ground, the text and the terminal of the app's, and its own accent", () => {
+  const [app, zen] = [colorsOf('night-city'), zenColorsOf('night-city')];
+  for (const [name, value] of app) if (/^--(bg|line|text|ansi|term)/.test(name)) assert.equal(zen.get(name), value, name);
+  assert.notEqual(zen.get('--red'), app.get('--red'));
+});
+
+test('text is at least 4.5:1 on every ground it stands on, in zen mode', () => {
+  for (const { id } of ZEN_THEMES) {
+    const own = zenColorsOf(id);
+    for (const [name, value] of own) {
+      if (/^--ansi-(?!black)/.test(name) || name === '--term-fg') assert.ok(contrast(value, own.get('--bg-0')!) >= 4.5, `${id}: ${name}`); // (only ever on the ground)
+      const twin = own.get(name + '-rgb');
+      if (twin) assert.equal(twin, [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)).join(' '), id + ' ' + name);
+      if (/^--(text|red|pink|rose|amber|steel|jade|danger|state-quiet|agent)/.test(name) && !name.endsWith('-rgb')) for (const ground of ['--bg-0', '--bg-1', '--bg-2']) assert.ok(contrast(value, own.get(ground)!) >= 4.5, `${id}: ${name} on ${ground}`);
+    }
+    assert.ok(contrast(own.get('--tmux-bar-text')!, own.get('--tmux-bar')!) >= 4.5, id + ": tmux's line");
   }
 });

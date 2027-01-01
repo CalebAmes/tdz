@@ -36,7 +36,7 @@ The choice on the System page, the page and manifest the server writes, the term
 ## Zen mode
 The one place that leaves all of this behind, on purpose: **deep water, not ink.**
 
-- **Palette.** One flat, deep, cool ground that reads as a color, never as black, and never a gradient. Four themes: Deep sea (teal and navy), Midnight (blue to indigo), Forest (cool green), Slate (gray-blue), each with accents of its own family. Sand means "needs you", a muted coral means something went wrong. No red.
+- **Palette.** One flat, deep, cool ground, never a gradient. Five themes: Deep sea (teal and navy), Midnight (blue to indigo), Forest (cool green) and Slate (gray-blue), whose grounds read as a color, never as black; and Night city, the near-black of the app's theme with a pale blue accent. Each has accents of its own family. Sand means "needs you", a muted coral means something went wrong. No red.
 - **Type.** The plain condensed sans in sentence case. The only Japanese is its mark, 禅.
 - **Shapes.** Text, a dot and space. No frames, plates, stripes, texture or sprites; small soft corners on what opens.
 - **Motion.** One short fade in and out of it. Nothing else moves.

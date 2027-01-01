@@ -28,15 +28,18 @@
   font-size: 2.75rem;
 }
 .zpick__themes {
-  display: grid;
-  grid-template-columns: repeat(4, 168px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 28px;
+  width: 952px; /* all five in a row */
 }
 .zpick__one {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  width: 168px;
   padding: 0;
   border: 0;
   background: none;
@@ -60,10 +63,15 @@
   outline: 2px solid var(--red);
   outline-offset: 4px;
 }
-/* two by two where four do not fit */
-@media (max-width: 899px) {
+/* three and two where five do not fit, then two by two */
+@media (max-width: 1099px) {
   .zpick__themes {
-    grid-template-columns: repeat(2, 168px);
+    width: 560px;
+  }
+}
+@media (max-width: 719px) {
+  .zpick__themes {
+    width: 364px;
   }
 }
 
