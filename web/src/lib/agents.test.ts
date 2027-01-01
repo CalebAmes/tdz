@@ -45,6 +45,7 @@ function agent(relPath: string, over: Partial<AgentSummary> = {}): AgentSummary 
     hasKb: false,
     profileId: null,
     command: null,
+    account: null,
     kind: 'custom',
     note: '',
     color: '#ff4a3d',

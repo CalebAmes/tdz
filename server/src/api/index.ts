@@ -1,6 +1,7 @@
 // Everything under /api apart from /api/health. See shared/api.ts for the list.
 import { Router } from "express";
 import type { ErrorRequestHandler } from "express";
+import type { Accounts } from "../accounts/index.ts";
 import type { Context } from "../context/index.ts";
 import type { LocationStore } from "../db/locations.ts";
 import type { ProfileStore } from "../db/profiles.ts";
@@ -13,6 +14,7 @@ import type { Kb } from "../kb/index.ts";
 import type { Push } from "../push/index.ts";
 import type { AttentionService } from "../signals/attention.ts";
 import type { UsageService } from "../usage/index.ts";
+import { accountsRouter } from "./accounts.ts";
 import { agentRootsRouter, agentsRouter, contextSettingsRouter, filesRouter, skillsRouter } from "./context.ts";
 import { kbRouter } from "./kb.ts";
 import { legacyZoneRouter } from "./legacy-zone.ts";
@@ -30,6 +32,7 @@ export type Services = {
   profiles: ProfileStore;
   locations: LocationStore;
   settings: SettingsStore;
+  accounts: Accounts;
   context: Context;
   kb: Kb;
   attention: AttentionService;
@@ -62,6 +65,7 @@ export function apiRouter(services: Services): Router {
   router.use("/tmux", tmuxRouter(services.tmux, services.manager, services.home));
   router.use("/signal", signalRouter(services.attention));
   router.use("/push", pushRouter(services.push));
+  router.use("/accounts", accountsRouter(services.accounts, services.manager, services.home));
   router.use("/usage", usageRouter(services.usage));
   router.use("/legacy-zone", legacyZoneRouter(services.legacyZone.zoneDir, services.legacyZone.home, context.discovery.invalidate));
   return router;

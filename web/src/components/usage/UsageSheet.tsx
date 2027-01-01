@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useNow } from '../../hooks/useNow.ts';
-import { summaryPerCli } from '../../lib/usage.ts';
+import { summaryLine, summaryOf } from '../../lib/usage.ts';
 import type { UsageSummary } from '../../lib/usage.ts';
 import { useUsage } from '../../stores/usage.ts';
 import { USAGE_TICK_MS, UsageDetails, UsageFoot, UsageHead, useUsageReader } from './UsageDetails.tsx';
@@ -15,11 +15,12 @@ const SLOP_PX = 4;
 const PULL_PX = 90;
 const FLICK = 0.5;
 
-/** The numbers for a phone, one per CLI; empty when there is nothing to show. */
-export function useUsageLine(): { line: UsageSummary[]; fake: boolean } {
+/** The numbers for a phone's line, empty when there is nothing to show; `all`: of every account, also those the line has no room for. */
+export function useUsageLine(): { line: UsageSummary[]; all: UsageSummary[]; fake: boolean } {
   const usage = useUsage();
   const now = useNow(USAGE_TICK_MS);
-  return { line: usage ? summaryPerCli(usage.accounts, now) : [], fake: usage?.fake === true };
+  const accounts = usage?.accounts ?? [];
+  return { line: summaryLine(accounts, now), all: accounts.map((account) => summaryOf(account, now)), fake: usage?.fake === true };
 }
 
 /** The line as it is drawn, on the strip and in a session's menu. */
@@ -28,7 +29,7 @@ export function UsageLine({ line, fake }: { line: readonly UsageSummary[]; fake:
     <>
       {fake && <span className="usim">SIM</span>}
       {line.map((s) => (
-        <UsageFigure key={s.cli} summary={s} />
+        <UsageFigure key={s.id} summary={s} />
       ))}
     </>
   );
@@ -130,15 +131,15 @@ export function UsageSheet({ onClose }: { onClose: () => void }) {
       <div className="usheet__sheet" ref={sheet} tabIndex={-1}>
         <UsageHead onClose={dismiss} />
         <div className="upanel__body" ref={body}>
-          {usage && <UsageDetails usage={usage} />}
+          {usage && <UsageDetails usage={usage} onLeave={onClose} />}
         </div>
-        <footer className="upanel__foot">{usage && <UsageFoot usage={usage} reader={reader} />}</footer>
+        <footer className="upanel__foot">{usage && <UsageFoot usage={usage} reader={reader} onLeave={onClose} />}</footer>
       </div>
     </dialog>
   );
 }
 
-/** The phone's top strip: a mark and a percent per CLI, always there; a tap opens the sheet. */
+/** The phone's top strip: a mark and a percent per account or CLI, always there; a tap opens the sheet. */
 export function UsageStrip() {
   const { line, fake } = useUsageLine();
   const [open, setOpen] = useState(false);

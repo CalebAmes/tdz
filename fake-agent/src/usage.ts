@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import type { Flavor } from './engine.ts';
 import { createPace, parseSpeed } from './engine.ts';
 import { defaultHome } from './history.ts';
+import { configFolder, isSignedIn } from './login.ts';
 
 export const SCENES = ['normal', 'high', 'past', 'partial', 'none', 'api-key', 'signed-out', 'broken', 'hang'] as const;
 export type Scene = (typeof SCENES)[number];
@@ -21,14 +22,22 @@ export function sceneIn(text: string, flavor: Flavor): Scene {
   return SCENES.find((scene) => scene === word) ?? 'normal';
 }
 
+/** With CLAUDE_CONFIG_DIR set, claude answers for the account in that folder: its own file "usage", else whether anybody signed in there. */
 function currentScene(flavor: Flavor): Scene {
+  const folder = flavor === 'claude' ? configFolder() : null;
   let text = process.env.FAKE_AGENT_USAGE ?? '';
   try {
-    text ||= readFileSync(join(defaultHome(), 'usage'), 'utf8');
+    text ||= readFileSync(join(folder ?? defaultHome(), 'usage'), 'utf8');
   } catch {
-    // no such file: the normal one
+    if (!text && folder !== null && !isSignedIn(folder)) return 'signed-out';
   }
   return sceneIn(text, flavor);
+}
+
+/** What the account in this folder has used more than the first one, so that two accounts do not look the same. */
+function extraPercent(): number {
+  const folder = configFolder();
+  return folder === null ? 0 : [...folder].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 47, 7) + 3;
 }
 
 const print = (message: unknown) => process.stdout.write(JSON.stringify(message) + '\n');
@@ -64,7 +73,7 @@ function claudeLimits(scene: Scene): unknown {
     case 'none':
       return [];
     default:
-      return [limit('session', 42, 2.2, { is_active: true }), limit('weekly_all', 23, 62), limit('weekly_scoped', 9, 62, model)];
+      return [limit('session', 42 + extraPercent(), 2.2, { is_active: true }), limit('weekly_all', 23 + extraPercent(), 62), limit('weekly_scoped', 9, 62, model)];
   }
 }
 

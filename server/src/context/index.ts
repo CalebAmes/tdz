@@ -4,6 +4,7 @@ import type { KbRef, Session } from "../../../shared/api.ts";
 import { createAgentMetaStore } from "../db/agent-meta.ts";
 import { createAgentRootStore } from "../db/agent-roots.ts";
 import type { Db } from "../db/database.ts";
+import type { Accounts } from "../accounts/index.ts";
 import type { ProfileStore } from "../db/profiles.ts";
 import type { Trash } from "../disk.ts";
 import { createAgents } from "./agents.ts";
@@ -19,6 +20,7 @@ import { createSkills } from "./skills.ts";
 export type ContextDeps = {
   db: Db;
   profiles: ProfileStore;
+  accounts: Pick<Accounts, "find">;
   trash: Trash;
   /** What "~" means: the server's home directory, or a stand-in under test. */
   home: string;
@@ -55,7 +57,7 @@ export function createContext(deps: ContextDeps) {
   const roots = createRoots({ store: createAgentRootStore(deps.db), places, home, changed, log: deps.log });
   const scope = createScope({ settings: settingsStore.get, roots: () => roots.rows().map((row) => row.path), standaloneKbs: deps.standaloneKbs, places, home });
   const discovery = createDiscovery({ settings: settingsStore.get, reader: scope.reader, cacheMs: deps.scanCacheMs, log: deps.log });
-  const agents = createAgents({ roots, meta, profiles, settings: settingsStore, scope, discovery, home, sessions: deps.sessions, kbRef: deps.kbRef, mcp: createMcp({ home, env: deps.env, log: deps.log }) });
+  const agents = createAgents({ roots, meta, profiles, accounts: deps.accounts, settings: settingsStore, scope, discovery, home, sessions: deps.sessions, kbRef: deps.kbRef, mcp: createMcp({ home, env: deps.env, log: deps.log }) });
   const files = createFiles({ scope, settings: settingsStore, trash, home, changed });
   const skills = createSkills({ scope, settings: settingsStore, roots, trash, home, changed });
 

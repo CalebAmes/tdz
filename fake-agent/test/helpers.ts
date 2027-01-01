@@ -34,6 +34,7 @@ export function cli(command: string, args: string[], options: CliOptions = {}): 
       cwd: options.cwd ?? tmpdir(),
       env: {
         ...process.env,
+        CLAUDE_CONFIG_DIR: '', // (the tests may run in a session of the real thing)
         FAKE_AGENT_SPEED: '0',
         FAKE_AGENT_SEED: 'test',
         FAKE_AGENT_HOME: options.home ?? tempDir('home'),

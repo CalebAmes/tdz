@@ -3,8 +3,10 @@ import { after, before, test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { UsageReading } from "../../shared/api.ts";
+import { basename, join } from "node:path";
+import type { Session, UsageReading } from "../../shared/api.ts";
+import { createAccounts } from "../src/accounts/index.ts";
+import { createAccountStore } from "../src/db/accounts.ts";
 import { openDatabase } from "../src/db/database.ts";
 import type { Db } from "../src/db/database.ts";
 import { createSettingsStore, defaultSettings } from "../src/db/settings.ts";
@@ -25,12 +27,16 @@ const failed: Answer = { problem: { kind: "failed", detail: "did not answer" } }
 function service(t: TestContext, db: Db = openDatabase(":memory:")) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: START });
   const settings = createSettingsStore(db, defaultSettings(false));
+  const home = tempDir();
+  const accounts = createAccounts({ store: createAccountStore(db), home, env: {}, log: () => {} });
   const asked: string[] = [];
   /** When a session with each CLI was last started, and the ones with the stand-ins. */
   const started: Record<string, number> = { claude: START, codex: START, "fake-claude": START, "fake-codex": START };
   const listeners = new Set<() => void>();
+  const signingIn = new Set<string>();
   const sessions = {
     inUse: (agent: string, since: number, fakes: boolean) => [agent, ...(fakes ? [`fake-${agent}`] : [])].some((key) => (started[key] ?? 0) >= since),
+    inAccount: (id: string) => (signingIn.has(id) ? [{ signIn: true } as Session] : []),
     onChange(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -42,10 +48,11 @@ function service(t: TestContext, db: Db = openDatabase(":memory:")) {
   };
   const answers: Record<string, Answer | Promise<Answer>> = { claude: good(), codex: good() };
   const usage = createUsage({
-    store: createUsageStore(db), settings, sessions, env: {}, dataDir: tempDir(), fakeAgentBin: "/fake", log: () => {},
-    read: async (account) => {
-      asked.push(account.id);
-      return answers[account.id] ?? good();
+    store: createUsageStore(db), settings, accounts, sessions, home, env: {}, dataDir: tempDir(), fakeAgentBin: "/fake", log: () => {},
+    read: async ({ cli, variables }) => {
+      const key = variables.CLAUDE_CONFIG_DIR ? basename(variables.CLAUDE_CONFIG_DIR) : cli;
+      asked.push(key);
+      return answers[key] ?? good();
     },
   });
   t.after(() => usage.close());
@@ -58,7 +65,7 @@ function service(t: TestContext, db: Db = openDatabase(":memory:")) {
     return asked.splice(0);
   };
   const account = (id: string) => usage.get().accounts.find((a) => a.id === id)!;
-  return { usage, settings, answers, pass, account, db, started, start };
+  return { usage, settings, accounts, signingIn, answers, pass, account, db, started, start };
 }
 
 test("nobody is asked without a page; with one, at once and then every ten minutes", async (t) => {
@@ -169,7 +176,9 @@ test("a CLI that is never to be shown is not asked and not listed; the stand-ins
   assert.deepEqual(await pass(1), ["claude"]);
   settings.update({ fakeAgents: true });
   assert.deepEqual([usage.get().fake, usage.get().accounts.map((a) => a.reading)], [true, [null, null]]);
-  assert.deepEqual(await pass(1), ["fake-claude", "fake-codex"]);
+  assert.deepEqual(await pass(1), ["claude", "codex"]);
+  settings.update({ fakeAgents: false });
+  assert.equal(usage.get().accounts[0]?.reading?.limits[0]?.percent, 10);
 });
 
 test("a CLI that is not in use is neither asked nor listed; it comes with its first session and goes after thirty days", async (t) => {
@@ -209,7 +218,43 @@ test("a choice made by hand wins over what is in use; the stand-ins' sessions co
   settings.update({ usage: { claude: "never", codex: "auto" } });
   assert.deepEqual(shown(), []);
   settings.update({ fakeAgents: true });
-  assert.deepEqual(shown(), ["fake-codex"]);
+  assert.deepEqual(shown(), ["codex"]);
+});
+
+test("each account is read by itself: shown without being used, not while its sign-in runs, and right after that", async (t) => {
+  const { usage, settings, accounts, signingIn, answers, pass, account, started } = service(t);
+  delete started.claude;
+  delete started.codex;
+  assert.deepEqual(usage.get().accounts, []);
+  const work = accounts.add({ cli: "claude", name: "Work", share: false });
+  signingIn.add(work.id);
+  answers[".claude-work"] = { problem: { kind: "signed-out", detail: null } };
+  assert.deepEqual(usage.get().accounts.map((a) => [a.id, a.name, a.color]), [["claude", "Claude", null], [work.id, "Work", work.color]]);
+  usage.pagesConnected(1);
+  assert.deepEqual(await pass(2000), ["claude"]);
+  usage.ask(true);
+  assert.deepEqual(await pass(1), ["claude"]);
+  // left without signing in
+  signingIn.clear();
+  usage.signInEnded(work.id);
+  assert.deepEqual(await pass(1), [".claude-work"]);
+  assert.deepEqual([account(work.id).problem?.kind, account(work.id).reading], ["signed-out", null]);
+  // and signed in at the second try, with no page looking: read at once all the same
+  usage.pagesConnected(0);
+  answers[".claude-work"] = good(77);
+  usage.signInEnded(work.id);
+  assert.deepEqual(await pass(1), [".claude-work"]);
+  assert.deepEqual([account(work.id).reading?.limits[0]?.percent, account("claude").reading?.limits[0]?.percent], [77, 10]);
+  // a turn is the account's whose session it was
+  usage.pagesConnected(1);
+  await pass(6 * MINUTE);
+  usage.turnDone(work.id);
+  assert.deepEqual(await pass(1), [".claude-work"]);
+  settings.update({ usage: { claude: "never" } });
+  assert.deepEqual(usage.get().accounts, []);
+  settings.update({ usage: { claude: "auto" } });
+  accounts.remove(work.id, 0);
+  assert.deepEqual(usage.get().accounts, [], "without an added account it is the use that counts again");
 });
 
 // ---- the stand-in CLIs, as real processes -------------------------------------------------------
@@ -217,7 +262,7 @@ test("a choice made by hand wins over what is in use; the stand-ins' sessions co
 const cwd = tempDir();
 const env = (usage: string) => ({ ...process.env, SHELL: "/bin/sh", FAKE_AGENT_SPEED: "0", FAKE_AGENT_USAGE: usage });
 const { fakeAgentBin } = testConfig(cwd);
-const accountOf = (cli: "claude" | "codex"): Account => ({ id: cli, cli, name: cli, configDir: null });
+const accountOf = (cli: "claude" | "codex"): Account => ({ cli, variables: {} });
 const ask = (cli: "claude" | "codex", scene: string, timeoutMs = 20_000) =>
   readAccount(accountOf(cli), { env: env(scene), cwd, fakeAgentBin, signal: new AbortController().signal, timeoutMs: { claude: timeoutMs, codex: timeoutMs } });
 
@@ -250,7 +295,7 @@ test("the CLI gets the account's folder and nothing an agent or tmux around the 
   assert.deepEqual(Object.keys(given).filter((key) => /CLAUDE|TMUX|TDZ/.test(key)), []);
   const script = join(cwd, "say");
   writeFileSync(script, '#!/bin/sh\necho "noise"\nprintf \'{"dir":"%s","kept":"%s"}\\n\' "$CODEX_HOME" "$KEPT"\n', { mode: 0o755 });
-  const { result, leftover } = await converse("codex", { command: script, configDir: "/some where", cwd, env: given, timeoutMs: 10_000, signal: new AbortController().signal, onMessage: (message) => message });
+  const { result, leftover } = await converse({ command: script, variables: { CODEX_HOME: "/some where" }, cwd, env: given, timeoutMs: 10_000, signal: new AbortController().signal, onMessage: (message) => message });
   assert.deepEqual([result, leftover], [{ answer: { dir: "/some where", kept: "yes" } }, null]);
 });
 

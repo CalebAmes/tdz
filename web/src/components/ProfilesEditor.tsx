@@ -2,7 +2,10 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AgentKind, Profile, ProfileInput } from '../../../shared/api.ts';
+import { accountCliOf } from '../../../shared/command.ts';
 import { createProfile, deleteProfile, errorText, listProfiles, updateProfile } from '../api.ts';
+import { accountsOf, colorStyle } from '../lib/accounts.ts';
+import { useAccounts } from '../stores/accounts.ts';
 import { AgentTag } from './AgentTag.tsx';
 import { Button } from './Button.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
@@ -10,21 +13,24 @@ import { TextField } from './TextField.tsx';
 import './ProfilesEditor.css';
 
 const KINDS: AgentKind[] = ['claude', 'codex', 'opencode', 'shell', 'custom'];
-const BLANK: ProfileInput = { name: '', agent: 'custom', command: '' };
+const BLANK: ProfileInput = { name: '', agent: 'custom', command: '', account: null };
 
-/** The add / edit form. Saving is the caller's job; this only collects and checks the three fields. */
+/** The add / edit form. Saving is the caller's job; this only collects and checks the fields. */
 function ProfileForm({ initial, submitLabel, onSubmit, onCancel }: { initial: ProfileInput; submitLabel: string; onSubmit: (input: ProfileInput) => Promise<void>; onCancel: () => void }) {
   const kindLabelId = useId();
+  const accountLabelId = useId();
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const accounts = accountsOf(useAccounts(), accountCliOf(draft.command.trim(), draft.agent));
+  const kept = accounts.find((account) => account.id === draft.account) ?? null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ ...draft, name: draft.name.trim(), command: draft.command.trim() });
+      await onSubmit({ ...draft, name: draft.name.trim(), command: draft.command.trim(), account: kept?.id ?? null });
     } catch (err) {
       setError(errorText(err));
       setSaving(false);
@@ -60,6 +66,21 @@ function ProfileForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Pr
         placeholder="claude -r"
         hint="Run through your login shell in the chosen folder. Leave empty for a plain shell."
       />
+      {accounts.length > 1 && (
+        <div className="field">
+          <span className="field__label" id={accountLabelId}>
+            Account
+          </span>
+          <div className="pform__kinds" role="radiogroup" aria-labelledby={accountLabelId}>
+            {[null, ...accounts].map((account) => (
+              <button key={account?.id ?? ''} type="button" role="radio" aria-checked={kept === account} className={'pform__kind agent-' + (account?.cli ?? 'shell') + (kept === account ? ' is-selected' : '')} style={colorStyle(account?.color ?? null)} onClick={() => setDraft({ ...draft, account: account?.id ?? null })}>
+                {account?.name ?? 'Any'}
+              </button>
+            ))}
+          </div>
+          <p className="field__hint">What NEW SESSION begins with when this profile is picked. Any: the one used last.</p>
+        </div>
+      )}
       {error && (
         <p className="pform__error" role="alert">
           {error}
@@ -131,13 +152,13 @@ export function ProfilesEditor() {
         {sorted.map((p) =>
           editing === p.id ? (
             <li key={p.id} className="profed__editing">
-              <ProfileForm initial={{ name: p.name, agent: p.agent, command: p.command }} submitLabel="Save" onSubmit={(input) => save(p.id, input)} onCancel={() => setEditing(null)} />
+              <ProfileForm initial={{ name: p.name, agent: p.agent, command: p.command, account: p.account }} submitLabel="Save" onSubmit={(input) => save(p.id, input)} onCancel={() => setEditing(null)} />
             </li>
           ) : (
             <li key={p.id} className={'profed__row agent-' + p.agent}>
               <div className="profed__what">
                 <span className="profed__name">{p.name}</span>
-                <AgentTag agent={p.agent} />
+                <AgentTag agent={p.agent} account={p.account} />
                 {p.builtin && <span className="tag tag--dim">builtin</span>}
                 <code className="profed__cmd">{p.command === '' ? 'login shell' : '$ ' + p.command}</code>
               </div>

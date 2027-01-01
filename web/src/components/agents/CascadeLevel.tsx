@@ -32,6 +32,8 @@ export type CascadeLevelProps = {
   cli: CliName | null;
   /** A few words after the name ("this agent's CLI"). */
   remark?: string;
+  /** Which accounts do not have what is shown here. */
+  aside?: string;
   /** Drawn back: a global level of a CLI this agent is not started with. */
   muted?: boolean;
   /** A request is under way: hold the buttons. */
@@ -43,7 +45,7 @@ export type CascadeLevelProps = {
   onCreateKb: () => void;
 };
 
-export function CascadeLevel({ level, index, id, agentIsRoot, agentPath, creatable, openTo, cli, remark, muted, busy, onLink, onNewSkill, onCopySkill, onDeleteSkill, onCreateKb }: CascadeLevelProps) {
+export function CascadeLevel({ level, index, id, agentIsRoot, agentPath, creatable, openTo, cli, remark, aside, muted, busy, onLink, onNewSkill, onCopySkill, onDeleteSkill, onCreateKb }: CascadeLevelProps) {
   const label = levelLabel(level, index, agentIsRoot);
   const tone = label.role === 'THIS AGENT' ? 'own' : label.role === 'ROOT' ? 'root' : label.role === 'GLOBAL' ? 'global' : 'parent';
   // a name that is taken by a link leading nowhere cannot be created
@@ -58,6 +60,7 @@ export function CascadeLevel({ level, index, id, agentIsRoot, agentPath, creatab
         <h3 className="clevel__name">{label.name}</h3>
         {label.alsoRoot && <span className="tag">root</span>}
         {remark && <span className="clevel__remark">{remark}</span>}
+        {aside && <span className="clevel__remark">{aside}</span>}
         <PathText path={level.display} className="clevel__path" />
         {openTo && (
           <Link to={openTo} className="clevel__open">

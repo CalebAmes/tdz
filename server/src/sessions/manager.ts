@@ -9,6 +9,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
 import type { AgentKind, Attention, Session, Worktree } from "../../../shared/api.ts";
 import { steadyTitle } from "../../../shared/titles.ts";
+import { isSignIn } from "../accounts/index.ts";
+import type { Accounts } from "../accounts/index.ts";
 import { repoRoot } from "../config.ts";
 import { isDir } from "../disk.ts";
 import type { LocationStore } from "../db/locations.ts";
@@ -104,6 +106,7 @@ export type SessionManagerDeps = {
   profiles: ProfileStore;
   locations: LocationStore;
   settings: SettingsStore;
+  accounts: Pick<Accounts, "choose" | "setup">;
   host: HostApi;
   /** <dataDir>/sessions — one directory per session, named by its id. */
   sessionsDir: string;
@@ -176,9 +179,9 @@ function madeNow({ madeName, cwd, folder, tmux }: SessionRecord): string {
 }
 
 function toSession(entry: Entry): Session {
-  const { originalCommand: _original, socketPath: _socket, signalToken: _token, madeName: _made, number, ...shared } = entry.record;
+  const { originalCommand, socketPath: _socket, signalToken: _token, madeName: _made, number, ...shared } = entry.record;
   const made = madeNow(entry.record);
-  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null };
+  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, signIn: isSignIn(originalCommand) };
 }
 
 /** Compares two secrets without telling, through timing, how much of a guess was right. */
@@ -688,7 +691,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
   let toldTmuxMissing = false;
   /** Step 6's question: through which tmux does this session run, if any? */
   async function tmuxFor(plan: Plan): Promise<TmuxClient | null> {
-    if (!plan.tmux && !settings.get().tmux) return null; // tmux is not even asked about
+    // (a sign-in has no use for tmux, which would break the long address it prints into pieces)
+    if (!plan.tmux && (!settings.get().tmux || isSignIn(plan.originalCommand))) return null; // tmux is not even asked about
     const client = (await deps.tmux?.client()) ?? null;
     if (plan.tmux) {
       if (client === null) throw wrongState("tmux is not available on this machine (any more)");
@@ -705,10 +709,11 @@ export function createSessionManager(deps: SessionManagerDeps) {
   async function launch(plan: Plan): Promise<Session> {
     const live = [...entries.values()].filter(isLive).length;
     if (live >= deps.maxSessions) throw wrongState(`${live} sessions are running, which is the limit (maxSessions); stop one first`);
+    const setup = plan.account === null ? "" : deps.accounts.setup(plan.account); // (may refuse: before anything is made)
     const tmuxClient = await tmuxFor(plan);
     const place = await placeFor(plan);
     try {
-      return await start(plan, place, tmuxClient);
+      return await start(plan, place, tmuxClient, setup);
     } catch (err) {
       // The worktree is the person's now, whatever became of the session: it stays, and they are told where it is.
       if (place.made === null || !(err instanceof ApiFailure)) throw err;
@@ -716,7 +721,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     }
   }
 
-  async function start(plan: Plan, place: { cwd: string; project: string | null }, tmuxClient: TmuxClient | null): Promise<Session> {
+  async function start(plan: Plan, place: { cwd: string; project: string | null }, tmuxClient: TmuxClient | null, setup: string): Promise<Session> {
     // Known at once for all but the slowest repositories; for those the card fills in a moment later.
     const git = await gitFacts?.soon(place.project ?? place.cwd);
 
@@ -738,7 +743,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
         tmux = tmuxClient === null ? null : { name: tmuxNameFor(id), role: "launch" };
         if (tmux) chrome = await deps.tmux?.chrome(null);
         made = planLaunch(
-          { id, sessionDir: dir, token, command: plan.originalCommand, cwd: place.cwd, project: place.project, tmux: tmuxClient !== null && tmux ? { client: tmuxClient, name: tmux.name } : null },
+          { id, sessionDir: dir, token, command: plan.originalCommand, cwd: place.cwd, project: place.project, setup, tmux: tmuxClient !== null && tmux ? { client: tmuxClient, name: tmux.name } : null },
           { env, settings: settings.get(), fakeAgentBin, hookLaunch, serverUrl: deps.serverUrl?.() ?? "" },
         );
       }
@@ -778,13 +783,14 @@ export function createSessionManager(deps: SessionManagerDeps) {
       tmux,
       socketPath: host.socketPath(dir, id),
       signalToken: token,
+      account: plan.account,
     };
     const meta: HostMeta = { id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: plan.cols, rows: plan.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
 
     giveNumber(record);
     store.insert(record);
-    // The folders the person chose are remembered; where a tmux session happens to be is not one of them.
-    if (tmux?.role !== "attach") for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
+    // The folders the person chose are remembered; where a tmux session happens to be, or a sign-in, is not one of them.
+    if (tmux?.role !== "attach" && !isSignIn(plan.originalCommand)) for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
     const entry = newEntry(record);
     entries.set(id, entry);
     changed();
@@ -839,6 +845,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       agent: record.agent,
       originalCommand: record.originalCommand,
       profileId: record.profileId && profiles.find(record.profileId) ? record.profileId : null,
+      account: record.account,
       cwd: still(record.cwd, "folder"),
       cols: record.cols,
       rows: record.rows,
@@ -882,6 +889,11 @@ export function createSessionManager(deps: SessionManagerDeps) {
       return recent(store.removedStart(agent, false)) || (fakes && recent(store.removedStart(agent, true)));
     },
 
+    /** The sessions running in this account, also ones merely detached from. */
+    inAccount(account: string): Session[] {
+      return [...entries.values()].filter((entry) => entry.record.account === account && hasVoice(entry)).map(toSession);
+    },
+
     /** Called when anything in list() changed. Returns the unsubscribe function. */
     onChange: (listener: () => void): (() => void) => subscribe(listeners, listener),
     /** Called with every state a running session's host reports (also the first one after connecting to it, or to a new host of it). */
@@ -906,7 +918,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     },
 
     async create(body: unknown): Promise<Session> {
-      return launch(planFromInput(body, { profiles, agents: deps.agents }));
+      return launch(planFromInput(body, { profiles, agents: deps.agents, accounts: deps.accounts }));
     },
 
     /**
@@ -931,7 +943,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
         if (ours && (isLive(ours) || (await revive(ours)))) return { session: toSession(ours), created: false };
         if (attaching.has(name)) continue; // someone got in while we asked tmux
         const plan: Plan = {
-          name: null, madeName: cleanName(`tmux · ${name}`).slice(0, NAME_MAX), label: "tmux", agent: "custom", originalCommand: "", profileId: null,
+          name: null, madeName: cleanName(`tmux · ${name}`).slice(0, NAME_MAX), label: "tmux", agent: "custom", originalCommand: "", profileId: null, account: null,
           cwd, cols, rows, agentPath: null, agentName: null, project: null, worktree: null, tmux: { name, role: "attach" },
         };
         const work = launch(plan).finally(() => attaching.delete(name));

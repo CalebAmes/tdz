@@ -96,7 +96,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
             {sessionName(s)}
           </h3>
           <div className="scard__meta mono">
-            <AgentTag agent={s.agent} fake={s.fake} />
+            <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
             {/* where it runs: the agent's name, then as much of the folder as there is room for */}
             <span className="scard__where">
               {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} link={!sample} />}

@@ -8,13 +8,14 @@ import { errorText, listProfiles } from '../../api.ts';
 import { Button } from '../Button.tsx';
 import { Modal } from '../Modal.tsx';
 import { TextField } from '../TextField.tsx';
+import { useAccountChoice } from '../accounts/AccountChoice.tsx';
 import { ProfileTiles } from '../new-session/ProfileTiles.tsx';
 import './LaunchPicker.css';
 
 /** What the person chose: a profile, or a command line of the agent's own. */
 export type Launch = { profileId: string } | { command: string };
 
-type LaunchAgent = Pick<AgentSummary, 'name' | 'kind' | 'profileId' | 'command'>;
+type LaunchAgent = Pick<AgentSummary, 'name' | 'kind' | 'profileId' | 'command' | 'account'>;
 
 /** "Claude  ·  $ claude -r", "$ aider", or that nothing is chosen yet: what START runs, in one line. */
 export function launchLine(agent: Pick<AgentSummary, 'profileId' | 'command'>, profiles: readonly Profile[]): string {
@@ -32,6 +33,8 @@ export type LaunchChoice = {
   command: string | null;
   /** The kind of agent that choice starts (the profile's; the agent's own for a command of its own). */
   kind: AgentKind;
+  /** The chosen profile; undefined for a command of its own, or while it is not known. */
+  profile: Profile | undefined;
   /** The choice in one line, as the agent's page prints it ("claude · project  ·  $ claude --add-dir {project}"). */
   line: string;
   /** The tiles and the command box. */
@@ -98,6 +101,7 @@ export function useLaunchChoice(agent: LaunchAgent): LaunchChoice {
     launch,
     command: own ? command.trim() : (profile?.command ?? null),
     kind: profile?.agent ?? agent.kind,
+    profile,
     line: launchLine({ profileId: own ? null : profileId, command: own ? command.trim() : null }, profiles ?? []),
     fields,
     loadError,
@@ -109,8 +113,8 @@ export function useLaunchChoice(agent: LaunchAgent): LaunchChoice {
 
 export type LaunchPickerProps = {
   agent: LaunchAgent;
-  /** Saves the choice; the dialog shows a failure and stays open. */
-  onPick: (launch: Launch) => Promise<void>;
+  /** Saves the choice; the dialog shows a failure and stays open. `account`: the one picked here; undefined when none was. */
+  onPick: (launch: Launch, account: string | undefined) => Promise<void>;
   onClose: () => void;
 };
 
@@ -118,6 +122,7 @@ export type LaunchPickerProps = {
 export function LaunchPicker({ agent, onPick, onClose }: LaunchPickerProps) {
   const formId = useId();
   const choice = useLaunchChoice(agent);
+  const account = useAccountChoice(choice.command, choice.profile?.agent ?? 'custom', [agent.account, choice.profile?.account], { own: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,7 +132,7 @@ export function LaunchPicker({ agent, onPick, onClose }: LaunchPickerProps) {
     setBusy(true);
     setError(null);
     try {
-      await onPick(choice.launch);
+      await onPick(choice.launch, account.picked ? account.account : undefined);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -153,6 +158,14 @@ export function LaunchPicker({ agent, onPick, onClose }: LaunchPickerProps) {
           Pick what runs in this folder. TDZ remembers it for <strong>{agent.name}</strong>, so START is one tap from then on.
         </p>
         {choice.fields}
+        {account.fields && (
+          <div className="newsess__account">
+            <span className="field__label" aria-hidden="true">
+              Account
+            </span>
+            {account.fields}
+          </div>
+        )}
         {(error ?? choice.loadError) && (
           <p className="launch__error" role="alert">
             {error ?? choice.loadError}

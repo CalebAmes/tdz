@@ -12,6 +12,7 @@ import { useCurrentPageTitle } from './hooks/usePageTitle.ts';
 import { Background } from './components/Background.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
 import { NAV_ITEMS, NavBar } from './components/NavBar.tsx';
+import { AddAccountDialog } from './components/accounts/AddAccountDialog.tsx';
 import { NewSessionDialog } from './components/new-session/NewSessionDialog.tsx';
 import { StatusStrip } from './components/StatusStrip.tsx';
 import { ToastProvider } from './components/Toaster.tsx';
@@ -101,6 +102,7 @@ export function App() {
                     </main>
                   </div>
                   <TitleCard />
+                  <AddAccountDialog />
                   {creating && <NewSessionDialog onClose={() => (background ? navigate(-1) : navigate('/sessions', { replace: true }))} />}
                 </div>
               </AgentsProvider>

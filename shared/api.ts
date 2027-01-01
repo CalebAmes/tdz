@@ -67,6 +67,11 @@ export type Session = {
   project: string | null;
   /** Set when this session's terminal is a tmux client. See "tmux". */
   tmux: { name: string; role: "attach" | "launch" } | null;
+  /** The account it runs in (see "Accounts"); a restart runs in the same one. Null: its command is not one TDZ chooses an account
+   *  for. May name one that was removed since. */
+  account: string | null;
+  /** It runs the CLI's own sign-in for `account`, nothing else. */
+  signIn: boolean;
 };
 
 export type Attention = {
@@ -94,8 +99,10 @@ export type Profile = {
   /** Shipped with TDZ (can be edited; cannot be deleted). */
   builtin: boolean;
   sort: number;
+  /** The account its sessions start in unless another is chosen; null: none in particular. Forgotten when that account is removed. */
+  account: string | null;
 };
-export type ProfileInput = { name: string; agent: AgentKind; command: string };
+export type ProfileInput = { name: string; agent: AgentKind; command: string; account?: string | null };
 
 export type Location = {
   id: string;
@@ -142,6 +149,9 @@ export type CreateSessionInput = {
   worktree?: { branch: string; base?: string };
   /** With agentPath: the project folder this run is about (a git repository or not). Saved as the agent's usual project. */
   project?: string;
+  /** The account to run in. It must be one of the CLI the command runs. Without it: the one the agent keeps, else the one the
+   *  profile keeps, else the CLI's first. */
+  account?: string;
 };
 
 export type DirListing = {
@@ -166,7 +176,7 @@ export type ApiError = { error: string; reason?: string };
 //   PATCH  /api/sessions/:id             { name } → Session   (an empty name takes a typed one away)
 //   POST   /api/sessions/:id/stop        → Session   polite stop: hang-up, then terminate, then kill
 //   POST   /api/sessions/:id/kill        → Session   kill now
-//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd and typed name
+//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name
 //                                                    (allowed only when the old one is not running)
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
 //   GET    /api/profiles                 → Profile[]
@@ -184,8 +194,8 @@ export type ApiError = { error: string; reason?: string };
 // ---- WebSocket: /ws/events --------------------------------------------------------------------
 // Server → client only, JSON text frames. "sessions" is sent on connect and whenever anything in the list changes
 // (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session),
-// "usage" on connect and whenever anything in it changes (see "Usage").
-export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage };
+// "usage" and "accounts" on connect and whenever anything in them changes (see "Usage" and "Accounts").
+export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage } | { t: "accounts"; accounts: Account[] };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------
 // One socket per terminal on screen, or kept in the background by its page.
@@ -395,6 +405,8 @@ export type AgentSummary = {
   liveSessions: number;
   /** The project folder last used with this agent (TDZ's own metadata; see "Worktrees"). */
   project: AbsPath | null;
+  /** The account its sessions start in unless another is chosen; null: the profile's, else the CLI's first. */
+  account: string | null;
   /** How many MCP servers a session started here would get from its own CLI (enabled ones; a name defined at several levels
    *  counts once). For kinds other than claude/codex/opencode: distinct enabled names across the three CLIs. */
   mcpCount: number;
@@ -417,6 +429,8 @@ export type AgentMetaInput = {
   hidden?: boolean;
   /** Set or forget (null) the remembered project folder. */
   project?: string | null;
+  /** Set or forget (null) the account its sessions start in. */
+  account?: string | null;
 };
 
 export type NewAgentInput = {
@@ -464,8 +478,8 @@ export type LegacyRestoreReport = { restored: string[]; removed: string[]; probl
 //   PATCH  /api/agents/meta                AgentMetaInput → AgentSummary
 //   POST   /api/agents                     NewAgentInput → 201 AgentDetail   (creates the folder and an instructions file from a short
 //                                            template, plus the link names; 409 if the folder already has instructions)
-//   POST   /api/agents/sessions            { path, profileId?, command?, name?, cols?, rows? } → 201 Session
-//                                            (cwd = path; uses the saved profile/command, or the ones given — which are then saved;
+//   POST   /api/agents/sessions            { path, profileId?, command?, account?, name?, cols?, rows? } → 201 Session
+//                                            (cwd = path; uses the saved profile/command/account, or the ones given — which are then saved;
 //                                             400 with a clear reason when none is known)
 //   GET    /api/files?path=<abs>           → { file: TextFile; content: string }    text, ≤ 1 MB; 404 if missing
 //   PUT    /api/files                      { path, content, expectedMtimeMs? } → TextFile   (409 if changed since; creates the file if
@@ -749,14 +763,15 @@ export type TmuxLayout = { panes: PaneBox[] };
 // The server asks the CLIs themselves and never touches a login: "claude -p /usage" and "codex app-server"
 // (account/rateLimits/read), each a short-lived process that uses no tokens. One at a time, at low priority, and never
 // while no page is connected to /ws/events. With one connected: every 10 minutes, after an agent's turn when the reading is
-// over 5 minutes old, when the panel is opened and it is over 2, and when a limit has reset. After a failure the pauses grow.
+// over 5 minutes old (the account that session runs in), when the panel is opened and it is over 2, and when a limit has reset.
+// Right after a sign-in its account is read, page or no page. After a failure the pauses grow.
 // What a CLI prints is not kept or logged; only the cleaned reading below is stored, the last one per account.
 // With the stand-in agents on, the stand-ins are asked and the numbers are made up (Usage.fake).
 
 export type UsageCli = Exclude<CliName, "opencode">;
 
 /** "auto": only while it is in use, which is when a session with it was started in the last 30 days (also one that was removed
- *  since) or still runs. Sessions of the stand-ins count only while those are on. A CLI that is not shown is never run for this. */
+ *  since) or still runs, or when it has an account the person added. Sessions of the stand-ins count only while those are on. A CLI that is not shown is never run for this. */
 export type UsageChoice = "auto" | "always" | "never";
 
 export type UsageLimit = {
@@ -794,9 +809,11 @@ export type UsageProblem = {
 };
 
 export type UsageAccount = {
+  /** As in Account, like the next three. */
   id: string;
   cli: UsageCli;
   name: string;
+  color: string | null;
   /** The last good reading; null when there is none. */
   reading: UsageReading | null;
   /** Why the latest try gave no reading; null when it did, or when nothing was tried yet. */
@@ -805,10 +822,62 @@ export type UsageAccount = {
   checking: boolean;
 };
 
-/** Accounts of a CLI that is not shown (Settings.usage) are left out. */
+/** In the order of the accounts list. Accounts of a CLI that is not shown (Settings.usage) are left out. */
 export type Usage = { fake: boolean; accounts: UsageAccount[] };
 
 //   GET    /api/usage                → Usage
 //   POST   /api/usage/read           { refresh?: boolean } → Usage     the panel was opened: reads what is over 2 minutes old.
 //                                      With refresh: reads every account now. Answers at once (`checking`); the readings follow
 //                                      on /ws/events.
+
+// =================================================================================================
+// Accounts: more than one sign-in for a CLI
+//
+// A CLI keeps one sign-in per config folder (CLAUDE_CONFIG_DIR, CODEX_HOME). An account is a name for such a folder. Each CLI
+// has a first one, made by TDZ: the sign-in the person already has, with `folder` null, which means TDZ sets no variable at all. For an
+// added one TDZ makes a folder of its own in the home directory, and sets the variable at the start of the command of a session or
+// a usage reading, after the person's shell files have run. Only Claude Code accounts can be added so far.
+//
+// TDZ never reads, copies or stores a login: signing in is the CLI's own command, in a session (Session.signIn). It writes only in
+// folders it made, and never in the first account's.
+//
+// A shared account uses the first one's settings, skills, commands, agents, rules, conversations and file history through links
+// in its folder; its CLAUDE.md imports the first one's, and its plugins are the first one's. What the first one does not have yet is
+// linked when a later session starts and it is there. The sign-in, MCP servers added by the person, trusted folders
+// and the prompt history are each account's own.
+//
+// The pages about global instructions, skills and MCP servers, and the check for a notify program in codex's config, are about the
+// first accounts only.
+
+export type Account = {
+  /** "claude" and "codex" for the first ones. */
+  id: string;
+  cli: UsageCli;
+  name: string;
+  /** Hex color of its mark; null: the CLI's own color. */
+  color: string | null;
+  /** Its config folder; null for the CLI's first account. */
+  folder: AbsPath | null;
+  /** `folder` with the home directory as "~". */
+  display: string | null;
+  /** Settings, skills, history and so on are the first account's. */
+  shared: boolean;
+};
+
+/** What adding an account would do, to show beforehand. */
+export type AccountPlan = {
+  /** The folder it would get, with the home directory as "~". */
+  display: string;
+  /** What would be shared, as the names in the first account's folder: "settings.json", "skills", "plugins". */
+  shares: string[];
+};
+
+export const ACCOUNT_NAME_MAX = 40;
+
+//   GET    /api/accounts                 → Account[]       per CLI in the order they were added, the first one first
+//   GET    /api/accounts/plan?name=<n>   → AccountPlan     for a Claude Code account of that name; touches nothing
+//   POST   /api/accounts                 { cli: "claude", name, share } → 201 Account     makes its folder; signing in is the next step
+//   PATCH  /api/accounts/:id             { name } → Account     (its folder keeps its name)
+//   DELETE /api/accounts/:id             → 204       forgets it and leaves its folder; 409 for a first one, or while a session runs in it
+//   POST   /api/accounts/:id/sign-in     → 201 Session     a session that runs the CLI's own sign-in, or the one that already does
+//                                            (409 for Codex: TDZ does not start its sign-in)

@@ -39,7 +39,7 @@ function Row({ session: s, selected, leaving }: { session: Session; selected: bo
           </span>
           <span className="slist__row">
             <StatusLight state={look.light} label={display.label} />
-            <AgentTag agent={s.agent} fake={s.fake} />
+            <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
             {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} link={false} />}
           </span>
           {/* what the agent said it needs belongs to its state: right under it */}

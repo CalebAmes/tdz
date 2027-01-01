@@ -1,7 +1,10 @@
 // From "what the person asked to run" to what the session host is told to start.
 import { userInfo } from "node:os";
 import { basename, join } from "node:path";
-import type { AgentKind, CliName } from "../../../shared/api.ts";
+import type { AgentKind } from "../../../shared/api.ts";
+import { cliOf, firstWord } from "../../../shared/command.ts";
+
+export { cliOf } from "../../../shared/command.ts";
 
 /** The commands the fake agents can stand in for. */
 const FAKEABLE = ["claude", "codex", "opencode"] as const;
@@ -12,11 +15,6 @@ export function shellQuote(text: string): string {
   return "'" + text.replaceAll("'", "'\\''") + "'";
 }
 
-/** The command's first word when it is a plain word ("claude" in "claude -r"), else null. */
-function firstWord(command: string): string | null {
-  return /^[^\s'"\\$`;&|<>(){}*?!#~=]+(?=\s|$)/.exec(command)?.[0] ?? null;
-}
-
 /**
  * The word a command starts with and everything after it — for putting arguments right behind the
  * program. The word is a plain one, or a single-quoted absolute path (what fake-agent substitution
@@ -25,13 +23,6 @@ function firstWord(command: string): string | null {
 export function splitFirstWord(command: string): { word: string; rest: string } | null {
   const word = firstWord(command) ?? /^'\/[^']+'(?=\s|$)/.exec(command)?.[0] ?? null;
   return word === null ? null : { word, rest: command.slice(word.length) };
-}
-
-/** Which of the agent CLIs a command runs, judged by its first word as the person wrote it ("claude -r", "/opt/bin/codex"); null for anything else. */
-export function cliOf(command: string): CliName | null {
-  const word = firstWord(command);
-  const name = word ? basename(word) : "";
-  return (FAKEABLE as readonly string[]).includes(name) ? (name as CliName) : null;
 }
 
 export type ResolvedCommand = { command: string; fake: boolean };
@@ -50,10 +41,7 @@ export function resolveCommand(original: string, opts: { fakeAgents: boolean; fa
 
 /** The mascot for a command nobody labelled. */
 export function guessAgentKind(command: string): AgentKind {
-  if (command === "") return "shell";
-  const word = firstWord(command);
-  const name = word ? basename(word) : "";
-  return (FAKEABLE as readonly string[]).includes(name) ? (name as AgentKind) : "custom";
+  return command === "" ? "shell" : (cliOf(command) ?? "custom");
 }
 
 /** A short label for a command without a profile: its first word, or "shell". */
@@ -109,7 +97,8 @@ export function splitSimpleCommand(command: string): { program: string; rest: st
   return { program, rest: programEnd < 0 ? "" : command.slice(programEnd) };
 }
 
-const SH_FAMILY = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+/** The shells whose syntax TDZ writes more than plain commands in. */
+export const SH_FAMILY = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 
 /**
  * The text handed to the shell's -c.
@@ -144,15 +133,18 @@ export function shellScript(command: string, shell: string): string {
   ].join("\n");
 }
 
+/** A server started by launchd has no SHELL; the account's shell is the next best answer. */
+export const loginShell = (env: NodeJS.ProcessEnv = process.env, accountShell: string | null = userInfo().shell) => env.SHELL || accountShell || "/bin/sh";
+
 /**
  * Program and arguments for the host. The command runs through the person's login shell, started
  * as an interactive one, so that PATH and whatever their profile files set up (nvm, homebrew, …)
- * apply exactly as in their own terminal. No command means that shell itself.
+ * apply exactly as in their own terminal. No command means that shell itself. `setup`: whole lines
+ * of shell to run right before the command, when those files are done (an account's variables).
  */
-export function shellInvocation(command: string, env: NodeJS.ProcessEnv = process.env, accountShell: string | null = userInfo().shell): { file: string; args: string[] } {
-  // A server started by launchd has no SHELL; the account's shell is the next best answer.
-  const file = env.SHELL || accountShell || "/bin/sh";
-  return { file, args: command === "" ? ["-l"] : ["-l", "-i", "-c", shellScript(command, file)] };
+export function shellInvocation(command: string, env: NodeJS.ProcessEnv = process.env, accountShell: string | null = userInfo().shell, setup = ""): { file: string; args: string[] } {
+  const file = loginShell(env, accountShell);
+  return { file, args: command === "" ? ["-l"] : ["-l", "-i", "-c", setup + shellScript(command, file)] };
 }
 
 // Variables that describe the server's own surroundings and would mislead a program in the session.

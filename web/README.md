@@ -68,6 +68,8 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
 | How much of each account's limits is used: which limit stands for an account, colors, reset times, every missing state, in words (unit-tested) | `src/lib/usage.ts` |
 | The same on screen: the sidebar's rows and panel, the phone's line and sheet, the switches on the SYSTEM page (see "Usage") | `src/components/usage/`, `src/stores/usage.ts` |
+| The accounts of a CLI: which one a start begins with, how a sign-in went (unit-tested) | `src/lib/accounts.ts`, `src/stores/accounts.ts` |
+| Adding, signing in, the list on the SYSTEM page, the choice at a start (see "Accounts") | `src/components/accounts/` |
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
 | The terminal (see below) | `src/components/terminal/` |
 | The new-session dialog (a route: `/sessions/new`) | `src/components/new-session/` |
@@ -116,7 +118,7 @@ cast in every state, and motion samples you can replay.
 | `/archive/<source>` | the documents of one knowledge base on the left; its front page (index.md / README.md) or "recently changed" on the right | the document list |
 | `/archive/<source>/<path>` | the list on the left, that document on the right | the document on the whole screen (no bars): back, title, EDIT, ⋯ |
 | `/archive/edit/<source>/<path>` | the editor filling the content pane, with the rendered preview beside it (markdown) | the editor on the whole screen, pinned above the keyboard; PREVIEW swaps it for the rendered text |
-| `/system` | settings, signals (what to be told, notifications, sound, push devices), agent hooks, usage, profiles, style guide | same |
+| `/system` | settings, signals (what to be told, notifications, sound, push devices), agent hooks, accounts, usage, profiles, style guide | same |
 
 ## The sidebar
 
@@ -139,16 +141,16 @@ phone's tab bar has nothing to fold.
 How much of the Claude Code and Codex limits is used. What the server asks and when is in
 `../shared/api.ts` ("Usage"); the whole list arrives on `/ws/events` after every change.
 
-- The server lists only the CLIs to show: those in use, unless the System page says always or never
+- The server lists only the CLIs to show: those in use or with an added account, unless the System page says always or never
   (`UsageSettings`). With an empty list none of the places below is there.
 
 - **Desktop**: a row per account at the foot of the sidebar (`UsageWidget`), a mark and a number in the
   rail. A click opens the panel over the page beside the sidebar. It is positioned, so it
   resizes nothing; Esc, a click elsewhere or its button closes it and the focus goes back.
-- **Phone**: the top strip shows one mark and percent per CLI (`UsageStrip`), for its fullest account. Where
+- **Phone**: the top strip shows a mark and percent per account (`UsageStrip`); with more than two, per CLI, for its fullest account. Where
   it is there, the clock gives way to it below 480px. A tap opens a sheet from the bottom (`UsageSheet`), closed by a swipe down,
   a tap beside it or its button. A session has no strip: the same line is in its "..." menu, and from
-  80 percent the session's own CLI has its number inside that menu's button, where it moves nothing.
+  80 percent the session's own account has its number inside that menu's button, where it moves nothing.
 - One limit stands for an account: the one the CLI marks as active, else the fullest that has not reset.
   Names and order are the CLI's; nothing here knows about "5 hours" or "weekly".
 - A number that is not known is a dash and a dotted bar, never 0. The same goes for a limit whose reset time has
@@ -156,6 +158,22 @@ How much of the Claude Code and Codex limits is used. What the server asks and w
 - The number has a fixed width and the words beside it have a slot, so a change moves nothing.
 - With the stand-in agents on, it says that the numbers are made up. To see a state, write its word into
   the stand-ins' `usage` file (`../fake-agent/README.md`, "Usage") and press REFRESH.
+
+## Accounts
+
+What an account is and what the server does with it is in `../shared/api.ts` ("Accounts"). The list
+arrives on `/ws/events`. **With one account per CLI none of this shows**, except for the ways to add one.
+
+- `AddAccountDialog` is drawn once in `App.tsx` and opened with `showAddAccount` (usage panel and sheet,
+  SYSTEM page), because the panel that asks for it closes. It ends in the sign-in's terminal.
+- A sign-in is a session with `signIn`. `SessionView` puts `SignInGuide` above its terminal and, once it
+  has ended, `SignInResult` in the place of the usual exit line. Leaving that deletes the session. How it
+  went is read from the usage, not from the terminal.
+- `useAccountChoice` is the choice at a start: the new-session dialog, an agent's launch picker and start dialog.
+  It begins with what the agent keeps, then the profile, then (new-session dialog only) the one used last on
+  this device (`tdz.new.account.<cli>`). Which CLI a command runs is `../shared/command.ts`, the server's rule too.
+- `AgentTag` draws the account as a colored edge inside its own padding, so nothing moves; the name is in the hint.
+- The cascade and the MCP panel show the first account's folder, and say so where another one differs.
 
 ## Switching sessions from the keyboard
 

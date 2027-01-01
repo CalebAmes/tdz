@@ -10,6 +10,7 @@ import { insetFrom, takeOrigin } from '../../lib/openFrom.ts';
 import { deriveDisplay, describeEnding, detachedReason, endedInTmuxWithoutCode, isTmuxDetached } from '../../lib/sessionState.ts';
 import { useSession, useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
+import { SignInGuide, SignInResult } from '../accounts/SignInGuide.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { characterOf } from '../characters.ts';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
@@ -260,6 +261,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
         </header>
       )}
 
+      {session?.signIn && !ended && !deleted && <SignInGuide session={session} />}
       <TerminalPane
         boxRef={boxRef}
         state={state}
@@ -277,7 +279,8 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
         }
       />
 
-      {exit && (
+      {exit && session?.signIn && <SignInResult session={session} listPath={listPath} />}
+      {exit && !session?.signIn && (
         <div className={'sview__exit' + (exit.look.tone === 'done' || exit.look.tone === 'detached' ? ' sview__exit--calm' : '')} role="status">
           <Sprite character={session && characterOf(session.agent)} state={exit.look.sprite} scale={1} paused />
           <span className="sview__exit-text">{exit.text}</span>
@@ -305,7 +308,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
         </div>
       )}
 
-      {!deleted && (
+      {!deleted && !(ended && session?.signIn) && (
         <SessionDock
           sessionId={sessionId}
           agent={session?.agent ?? 'the session'}

@@ -11,12 +11,13 @@ import { Button } from '../Button.tsx';
 import { Modal } from '../Modal.tsx';
 import { ProjectField } from '../git/ProjectField.tsx';
 import { useProjectChoice } from '../git/useProjectChoice.ts';
+import { useAccountChoice } from '../accounts/AccountChoice.tsx';
 import { useLaunchChoice } from './LaunchPicker.tsx';
 import type { Launch } from './LaunchPicker.tsx';
 import './LaunchPicker.css';
 
 /** What the dialog hands to the start: a launch when one was chosen here, a project when one was given. */
-export type StartChoice = Partial<Launch> & Pick<CreateSessionInput, 'project' | 'worktree'>;
+export type StartChoice = Partial<Launch> & Pick<CreateSessionInput, 'project' | 'worktree' | 'account'>;
 
 export type StartAgentDialogProps = {
   agent: AgentSummary;
@@ -31,6 +32,7 @@ export function StartAgentDialog({ agent, onStart, onClose }: StartAgentDialogPr
   const asksLaunch = !hasLaunch(agent);
   const launch = useLaunchChoice(agent);
   const project = useProjectChoice(agent);
+  const account = useAccountChoice(launch.command, launch.profile?.agent ?? 'custom', [agent.account, launch.profile?.account], { own: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorLine = useRef<HTMLParagraphElement>(null);
@@ -50,7 +52,7 @@ export function StartAgentDialog({ agent, onStart, onClose }: StartAgentDialogPr
     setError(null);
     try {
       // the launch is sent (and with that remembered) only when it was chosen here
-      await onStart({ ...(asksLaunch || launch.changed ? launch.launch : null), ...project.input });
+      await onStart({ ...(asksLaunch || launch.changed ? launch.launch : null), ...project.input, ...(account.picked ? { account: account.account } : null) });
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -86,6 +88,15 @@ export function StartAgentDialog({ agent, onStart, onClose }: StartAgentDialogPr
             <span className="mono">{launch.line}</span>
             {launch.changed && <span className="launch__with-note">TDZ remembers this for {agent.name}</span>}
           </p>
+        )}
+        {account.fields && (
+          <div className="newsess__account">
+            <span className="field__label" aria-hidden="true">
+              Account
+            </span>
+            {account.fields}
+            {account.picked && <p className="field__hint">TDZ remembers this for {agent.name}.</p>}
+          </div>
         )}
         <fieldset className="newsess__step">
           <legend className="section-title">

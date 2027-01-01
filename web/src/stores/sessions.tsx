@@ -5,9 +5,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { EventsMessage, Session } from '../../../shared/api.ts';
-import { getUsage, listDirs, listSessions } from '../api.ts';
+import { getAccounts, getUsage, listDirs, listSessions } from '../api.ts';
 import { useHealthCheck } from '../hooks/useHealth.tsx';
 import { openLiveSocket } from '../lib/liveSocket.ts';
+import { receiveAccounts } from './accounts.ts';
 import { receiveUsage } from './usage.ts';
 
 export type SessionsLink =
@@ -68,8 +69,9 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
         setSessions(list);
         setLoaded(true);
         setLink('polling');
-        // (an older server does not know it)
+        // (an older server does not know them)
         void getUsage(aborter.signal).then(receiveUsage, () => {});
+        void getAccounts(aborter.signal).then(receiveAccounts, () => {});
       } catch {
         if (disposed || socketOpen.current) return;
         setLink('offline');
@@ -96,6 +98,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
           return; // not ours; ignore rather than break the list
         }
         if (message.t === 'usage') return receiveUsage(message.usage);
+        if (message.t === 'accounts') return receiveAccounts(message.accounts);
         if (message.t !== 'sessions' || !Array.isArray(message.sessions)) return;
         setSessions(message.sessions);
         setLoaded(true);

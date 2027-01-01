@@ -33,6 +33,8 @@ const base: Session = {
   git: null,
   project: null,
   tmux: null,
+  account: null,
+  signIn: false,
 };
 
 export const SAMPLE_SESSIONS: Session[] = [

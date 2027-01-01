@@ -1,6 +1,8 @@
 // Step 1 of the launch pipeline: a request (or an ended session) → what a new session is made from.
 import { MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS } from "../../../shared/api.ts";
 import type { AgentKind, Session } from "../../../shared/api.ts";
+import { accountCliOf } from "../../../shared/command.ts";
+import type { Accounts } from "../accounts/index.ts";
 import type { AgentLaunch } from "../context/agents.ts";
 import { parseAgentKind, parseCommand } from "../db/profiles.ts";
 import type { ProfileStore } from "../db/profiles.ts";
@@ -25,6 +27,8 @@ export type Plan = {
   /** The command as the person wrote it. */
   originalCommand: string;
   profileId: string | null;
+  /** The account its command runs in; null: none is chosen for it. */
+  account: string | null;
   cwd: string;
   cols: number;
   rows: number;
@@ -70,6 +74,7 @@ export type RequestDeps = {
   profiles: ProfileStore;
   /** Turns an agent folder's path into where a session from it starts and what TDZ remembers about launching it. Absent: no agents. */
   agents?: { launch(path: unknown): AgentLaunch };
+  accounts: Pick<Accounts, "choose">;
 };
 
 /** CreateSessionInput → Plan. Everything that can be refused without touching anything is refused here. */
@@ -87,10 +92,12 @@ export function planFromInput(body: unknown, deps: RequestDeps): Plan {
   const commandText = given(input.command) ? input.command : (from?.command ?? null);
 
   let what: Pick<Plan, "label" | "agent" | "originalCommand" | "profileId">;
+  let profileAccount: string | null = null;
   if (profileId !== null) {
     const profile = typeof profileId === "string" ? deps.profiles.find(profileId) : null;
     if (!profile) throw badInput("unknown profile");
     what = { label: profile.name, agent: profile.agent, originalCommand: profile.command, profileId: profile.id };
+    profileAccount = profile.account;
   } else if (commandText !== null) {
     const command = parseCommand(commandText);
     what = { label: commandLabel(command), agent: input.agent === undefined ? guessAgentKind(command) : parseAgentKind(input.agent), originalCommand: command, profileId: null };
@@ -109,8 +116,10 @@ export function planFromInput(body: unknown, deps: RequestDeps): Plan {
     throw badInput(from ? `the command of ${from.name} needs a project folder ({project}); choose one` : "this command contains {project}, which only a session started from an agent with a project has");
   }
   withProject(what.originalCommand, project !== null); // refuses a placeholder where it cannot work (inside single quotes) — now, not after a worktree was made
+  const account = deps.accounts.choose(accountCliOf(what.originalCommand, what.agent), input.account, [from?.account ?? null, profileAccount]);
   return {
     ...what,
+    account,
     cwd: from ? from.cwd : resolveCwd(input.cwd),
     agentPath: from?.path ?? null,
     agentName: from?.name ?? null,

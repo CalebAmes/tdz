@@ -3,12 +3,14 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { createAccounts } from "./accounts/index.ts";
 import { createApp } from "./app.ts";
 import type { Config } from "./config.ts";
 import { createContext } from "./context/index.ts";
 import { DATABASE_FILE, makePrivate } from "./data-dir.ts";
 import { createTrash } from "./disk.ts";
 import { createKb } from "./kb/index.ts";
+import { createAccountStore } from "./db/accounts.ts";
 import { openDatabase } from "./db/database.ts";
 import { createLocationStore } from "./db/locations.ts";
 import { createProfileStore } from "./db/profiles.ts";
@@ -74,6 +76,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   const locations = createLocationStore(db);
   const settings = createSettingsStore(db, defaultSettings(config.fakeAgents), { tmuxProblem: () => tmux.problem() });
   const home = options.home ?? homedir();
+  const accounts = createAccounts({ store: createAccountStore(db), home, env: options.env ?? process.env, log });
   const trash = createTrash(config.dataDir);
   // The agents and the manager need each other (an agent's live sessions; a session from an agent
   // folder): the agents ask the manager lazily, the manager gets the agents up front. The same
@@ -81,6 +84,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   const context = createContext({
     db,
     profiles,
+    accounts,
     trash,
     home,
     tdzRoot: config.root,
@@ -117,6 +121,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     profiles,
     locations,
     settings,
+    accounts,
     host: options.host ?? hostProcesses(options.userUmask),
     sessionsDir: join(config.dataDir, "sessions"),
     fakeAgentBin: config.fakeAgentBin,
@@ -138,14 +143,17 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
   // …but telling devices only from here on: a question that was already waiting before this start is not news.
   const notifier = createNotifier({ attention, manager, settings, push, settleMs: options.signals?.settleMs, minGapMs: options.signals?.minGapMs });
 
-  const usage = createUsage({ store: createUsageStore(db), settings, sessions: manager, env: options.env ?? process.env, dataDir: config.dataDir, fakeAgentBin: config.fakeAgentBin, log, ...options.usage });
+  const usage = createUsage({ store: createUsageStore(db), settings, accounts, sessions: manager, home, env: options.env ?? process.env, dataDir: config.dataDir, fakeAgentBin: config.fakeAgentBin, log, ...options.usage });
   attention.onRaised((id, kind) => {
-    if (kind === "turn-done") usage.turnDone(manager.find(id)?.agent);
+    if (kind === "turn-done") usage.turnDone(manager.find(id)?.account);
+  });
+  manager.onEnded(({ signIn, account }) => {
+    if (signIn) usage.signInEnded(account);
   });
 
-  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
+  const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
-  const events = createEventsHub(manager, usage);
+  const events = createEventsHub(manager, usage, accounts);
   const terms = createTermHub(manager, { log, onInput: attention.input, ...options.term });
   const detachWebSockets = attachWebSockets(server, guard, heartbeat, { events: events.accept, term: terms.accept });
 
@@ -184,7 +192,7 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
       attention.close();
       manager.close();
       tmux.close();
-    tmux.close();
+      usage.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         server.closeAllConnections();

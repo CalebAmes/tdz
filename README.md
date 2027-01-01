@@ -12,6 +12,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **It tells you when an agent is waiting.** A card says NEEDS YOU when the agent asks something and YOUR TURN when it is done. It can also send a notification to your phone.
 - **It works on a phone.** There is a row of keys for Esc, arrows, Ctrl, and Tab, plus a normal text box for writing prompts. The same session can be open on your phone and your desktop at once.
 - **It shows how much of your limits is used.** Claude Code and Codex, always in sight: at the foot of the sidebar, or in the top bar on a phone. Open it for every limit and when it resets.
+- **More than one Claude Code account.** Add a second one, sign in to it once, see what each has left, and pick one when you start a session. See [Accounts](#accounts).
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
 - **Worktrees.** A session can start on a new branch in a new git worktree.
@@ -50,13 +51,21 @@ tailscale serve --bg 3333
 
 TDZ asks Tailscale for the names of the machine when it starts and accepts those. Any other name has to be added to `allowedHosts`. For notifications on an iPhone, open the https address and add TDZ to the Home Screen first.
 
+## Accounts
+
+The Claude Code account you have needs no setup, and TDZ changes nothing about it. To add another, press **Add account** in the open usage panel or under System, give it a name, and sign in: Claude Code's own sign-in opens in a terminal. From then on New session asks which account to use, and a session's label has the color of its account.
+
+An added account has a folder of its own, like `~/.claude-work`, and sessions in it get that as `CLAUDE_CONFIG_DIR`. Unless you turn sharing off, the folder has links to the settings, skills, commands, agents, rules, conversations, and file history in `~/.claude`, imports your `CLAUDE.md`, and uses the same plugins. MCP servers you added yourself and the folders you trust belong to one account, so those you set up again. The Agents pages and the hook check look at the first account.
+
+Turn sharing off for an account that is your employer's. Removing an account makes TDZ forget it; its folder stays.
+
 ## Security
 
 Anyone who can reach the port can run commands as you. Keep it on your machine or on a private network like Tailscale, and never on the open internet.
 
 TDZ does protect you from other websites in your browser. It refuses requests for a name it does not know, requests that come from another page, and being loaded inside a frame. HTML files from your notes open in a sandbox. It does not protect you from other people or programs on the same machine.
 
-While a page is open, TDZ asks Claude Code and Codex every 10 minutes how much of your limits is used, each only if you started a session with it in the last 30 days. It does that by running `claude -p "/usage"` and `codex app-server` for a few seconds. That uses no tokens. TDZ does not read your logins, and keeps only the limits, the plan name, and any credits. Under System you can have each of them always or never shown instead. One that is not shown is not asked.
+While a page is open, TDZ asks Claude Code and Codex every 10 minutes how much of your limits is used, each only if you started a session with it in the last 30 days or added an account for it. It does that by running `claude -p "/usage"` and `codex app-server` for a few seconds. That uses no tokens. TDZ does not read your logins, and keeps only the limits, the plan name, and any credits. Under System you can have each of them always or never shown instead. One that is not shown is not asked.
 
 ## Settings
 

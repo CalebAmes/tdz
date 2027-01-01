@@ -105,16 +105,16 @@ test("a database from before agents-in-place gains the new tables; its sessions 
 
 test("the profile for agents on a project joins an older database right after the claude profiles; the person's own profiles and edits stay", () => {
   const db = databaseAt(5);
-  const profiles = createProfileStore(db);
-  const own = profiles.create({ name: "mine", agent: "custom", command: "htop" });
-  profiles.update("claude-resume", { command: "claude -r --verbose" });
+  db.prepare("INSERT INTO profiles (id, name, agent, command, sort) VALUES ('own', 'mine', 'custom', 'htop', 9)").run();
+  db.prepare("UPDATE profiles SET command = 'claude -r --verbose' WHERE id = 'claude-resume'").run();
   migrate(db);
+  const profiles = createProfileStore(db);
   assert.deepEqual(profiles.list().map((p) => p.name), ["claude", "claude · continue", "claude · resume", "claude · project", "codex", "codex · resume", "codex · last", "opencode", "opencode · continue", "shell", "mine"]);
   assert.deepEqual(profiles.list().map((p) => p.sort), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const added = profiles.list().find((p) => p.id === "claude-project")!;
   assert.deepEqual([added.agent, added.command, added.builtin], ["claude", "claude --add-dir {project}", true]);
   assert.equal(profiles.find("claude-resume")?.command, "claude -r --verbose");
-  assert.equal(profiles.find(own.id)?.command, "htop");
+  assert.equal(profiles.find("own")?.command, "htop");
   migrate(db); // once
   assert.equal(profiles.list().length, 11);
   db.close();
@@ -129,7 +129,7 @@ test("a database from before worktrees and tmux: its sessions have no project, g
   const store = createSessionStore(db);
   const [old] = store.all();
   assert.deepEqual([old!.project, old!.git, old!.tmux, old!.signalToken, old!.agentPath], [null, null, null, "", "/a/neon"]);
-  assert.deepEqual(createAgentMetaStore(db).get("/a/neon"), { profileId: null, command: null, note: "kept", color: null, hidden: false, project: null });
+  assert.deepEqual(createAgentMetaStore(db).get("/a/neon"), { profileId: null, command: null, note: "kept", color: null, hidden: false, project: null, account: null });
 
   // what this version stores comes back as stored; git facts follow the session through its life
   const fresh = { ...old!, id: "bcdefghijk", project: "/p/app.worktrees/fix", git: { branch: "fix", dirty: false, worktree: true }, tmux: { name: "tdz-bcdefghijk", role: "launch" as const }, signalToken: "s3cret" };
@@ -144,8 +144,8 @@ test("a database from before worktrees and tmux: its sessions have no project, g
 test("agent metadata is kept per folder; a listing query takes exactly the folders at and below a root", () => {
   const db = openDatabase(":memory:");
   const meta = createAgentMetaStore(db);
-  assert.deepEqual(meta.get("/a/root"), { profileId: null, command: null, note: "", color: null, hidden: false, project: null });
-  const set = (path: string, note: string) => meta.set(path, { profileId: null, command: null, note, color: null, hidden: false, project: null });
+  assert.deepEqual(meta.get("/a/root"), { profileId: null, command: null, note: "", color: null, hidden: false, project: null, account: null });
+  const set = (path: string, note: string) => meta.set(path, { profileId: null, command: null, note, color: null, hidden: false, project: null, account: null });
   set("/a/root", "root");
   set("/a/root/neon", "neon");
   set("/a/root/team/sake", "sake");
@@ -153,8 +153,8 @@ test("agent metadata is kept per folder; a listing query takes exactly the folde
   set("/a/100%_done", "wildcards in a name");
   set("/a/100%_done/x", "below it");
   set("/a/100XYdone/x", "what the wildcards would match");
-  meta.set("/a/root/neon", { profileId: "claude", command: "claude -c", note: "changed", color: "#ff4a3d", hidden: true, project: "/p/app" });
-  assert.deepEqual(meta.get("/a/root/neon"), { profileId: "claude", command: "claude -c", note: "changed", color: "#ff4a3d", hidden: true, project: "/p/app" });
+  meta.set("/a/root/neon", { profileId: "claude", command: "claude -c", note: "changed", color: "#ff4a3d", hidden: true, project: "/p/app", account: "claude" });
+  assert.deepEqual(meta.get("/a/root/neon"), { profileId: "claude", command: "claude -c", note: "changed", color: "#ff4a3d", hidden: true, project: "/p/app", account: "claude" });
   assert.deepEqual([...meta.below("/a/root").keys()].sort(), ["/a/root", "/a/root/neon", "/a/root/team/sake"]);
   assert.deepEqual([...meta.below("/a/100%_done").keys()].sort(), ["/a/100%_done", "/a/100%_done/x"]);
   // a deleted profile leaves the folder without one
@@ -307,7 +307,7 @@ test("the tmux setting cannot be turned on while tmux is unavailable, and can al
 
 test("a database from before titles: names TDZ made up are told from typed ones, nobody's name is lost, and twins that run get numbers", () => {
   const db = databaseAt(7);
-  createProfileStore(db).update("codex", { name: "codex fast" });
+  db.prepare("UPDATE profiles SET name = 'codex fast' WHERE id = 'codex'").run();
   db.prepare("INSERT INTO profiles (id, name, agent, command, builtin, sort) VALUES ('gone', 'my agent', 'claude', 'claude -v', 0, 20)").run();
   const insert = db.prepare(`INSERT INTO sessions (id, name, agent, command, original_command, profile_id, cwd, status, last_line, created_at, cols, rows, socket_path, tmux_name, tmux_role)
     VALUES (?, ?, 'claude', ?, ?, ?, ?, ?, ?, ?, 80, 24, '/tmp/s', ?, ?)`);
