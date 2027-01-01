@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Session } from '../../../../shared/api.ts';
+import type { Account, Session } from '../../../../shared/api.ts';
 import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../../../shared/session-name.ts';
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
+import { accountsOf } from '../../lib/accounts.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
 import { ATTACHED_WORDS, switchOffer } from '../../lib/switching.ts';
 import { stopOnlyDetaches, tmuxAttachCommand } from '../../lib/tmux.ts';
@@ -21,6 +22,7 @@ import { StatusLight } from '../StatusLight.tsx';
 import { StopButton, stopWords, useStopPhase, useStopQuestion } from '../StopButton.tsx';
 import { useToast } from '../Toaster.tsx';
 import { UsageLine, UsageSheet, useUsageLine } from '../usage/UsageSheet.tsx';
+import { UsageMark } from '../usage/UsageFigure.tsx';
 import { ViewerCount } from '../ViewerCount.tsx';
 import { SwitchAccountDialog } from '../accounts/SwitchAccount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
@@ -130,6 +132,29 @@ function StopMenuItem({ sessionId, detaches, close }: { sessionId: string; /** i
   );
 }
 
+/**
+ * The account the session is on; a press chooses another. The names of all of them lie in one place, one shown, so the button
+ * is as wide whichever it is and nothing moves with a switch.
+ */
+function AccountButton({ account, all, disabled, onPress }: { account: Account; all: readonly Account[]; disabled: boolean; onPress: () => void }) {
+  const label = 'Switch account (now on ' + account.name + ')';
+  return (
+    <button type="button" className="shead__tool shead__switch" onClick={onPress} disabled={disabled} title={label} aria-label={label}>
+      <UsageMark of={account} />
+      <span className="shead__accounts">
+        {all.map(({ id, name }) => (
+          <span key={id} className={id === account.id ? 'is-shown' : undefined}>
+            {name}
+          </span>
+        ))}
+      </span>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+        <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+      </svg>
+    </button>
+  );
+}
+
 /** The command that reaches this session from a terminal on the machine, when it runs inside a tmux session of its own. */
 const attachCommandOf = (s: Session) => (s.tmux?.role === 'launch' ? tmuxAttachCommand(s.tmux.name) : null);
 /** Does the session's place have anything to offer in a menu (its repository's worktrees; its history and a command to copy, in tmux)? */
@@ -186,7 +211,10 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const [worktrees, setWorktrees] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const offer = switchOffer(s, useAccounts());
+  const accounts = useAccounts();
+  const offer = switchOffer(s, accounts);
+  /** Named by the switch, so the kind's label does not show its color too. */
+  const account = offer === 'yes' ? accounts.find(({ id }) => id === s.account) : undefined;
   const between = s.switching?.phase === 'switching';
   const { line: usage, all: everyUsage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
@@ -207,7 +235,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             {said}
           </span>
         )}
-        <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
+        <AgentTag agent={s.agent} fake={s.fake} account={account ? null : s.account} />
         {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
         <span className="shead__path mono" title={folder}>
           {path}
@@ -249,14 +277,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             Copy
           </button>
         )}
-        {offer === 'yes' && (
-          <button type="button" className="shead__tool shead__switch" onClick={() => setSwitching(true)} disabled={between} title="Move this session to another Claude account" aria-label="Switch account">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
-              <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
-            </svg>
-            <span>Switch account</span>
-          </button>
-        )}
+        {account && <AccountButton account={account} all={accountsOf(accounts, account.cli)} disabled={between} onPress={() => setSwitching(true)} />}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
         <DockToggle icon="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10" title="Key bar: Esc, Ctrl, arrows…" on={dock.keys} onToggle={() => dock.toggle('keys')} />
         <DockToggle icon="M4 5h16v10H9l-5 4zM8 9h8M8 12h5" title="Compose bar: write a message, send it in one go" on={dock.compose} onToggle={() => dock.toggle('compose')} />
@@ -279,7 +300,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
           {(close) => (
             <>
               <div className="menu__note">
-                <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
+                <AgentTag agent={s.agent} fake={s.fake} account={account ? null : s.account} />
                 {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
                 <span>{path}</span>
                 <span>
@@ -308,7 +329,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                     setSwitching(true);
                   }}
                 >
-                  {offer === 'attached' ? ATTACHED_WORDS : 'Switch account'}
+                  {account ? 'Account: ' + account.name : ATTACHED_WORDS}
                 </MenuItem>
               )}
               <div className="menu__note">
