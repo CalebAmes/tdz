@@ -1,0 +1,286 @@
+/*
+ * The colors of zen mode, one block per theme (<html data-zen="...">, hooks/useZen.ts): the names of tokens.css
+ * in another light. Each is one flat ground with a hue of its own; what lies over it is the same hue,
+ * lighter. --red is the accent, --rose "your turn", --jade "busy"; sand (--amber) is "needs you" and coral
+ * (--danger) what went wrong in all four. Text is at least 4.5:1 on every ground.
+ * A swatch (components/zen/ZenThemes.tsx) takes its colors from the same block.
+ */
+/* Deep sea: teal and navy */
+:root[data-zen='deep-sea'],
+.zswatch--deep-sea {
+  --bg-0: #042533;
+  --bg-0-rgb: 4 37 51;
+  --bg-1: #092b39;
+  --bg-1-rgb: 9 43 57;
+  --bg-2: #113240;
+  --bg-3: #1d3e4d;
+  --line: #173746;
+  --line-bright: #2f4f5f;
+  --text: #ccd9da;
+  --text-rgb: 204 217 218;
+  --text-dim: #aabfc2;
+  --text-faint: #96afb2;
+  --text-bright: #eaf2f3;
+  --text-warm: #d7e4e6;
+  --red: #7acdbd;
+  --red-rgb: 122 205 189;
+  --red-lit: #92dbcc;
+  --red-pressed: #66b9aa;
+  --crimson: #2d5951;
+  --crimson-rgb: 45 89 81;
+  --pink: #89c6ee;
+  --pink-rgb: 137 198 238;
+  --rose: #89c6ee;
+  --rose-rgb: 137 198 238;
+  --amber: #f0c279;
+  --amber-rgb: 240 194 121;
+  --steel: #94adb0;
+  --steel-rgb: 148 173 176;
+  --jade: #6bc6a5;
+  --jade-rgb: 107 198 165;
+  --danger: #f39d92;
+  --danger-rgb: 243 157 146;
+  --state-quiet: #91aaad;
+  --state-quiet-rgb: 145 170 173;
+  --agent-claude: #9dceb7;
+  --agent-claude-rgb: 157 206 183;
+  --agent-codex: #93c5e6;
+  --agent-codex-rgb: 147 197 230;
+  --agent-opencode: #b1b6eb;
+  --agent-opencode-rgb: 177 182 235;
+  --agent-shell: #acbfc1;
+  --agent-shell-rgb: 172 191 193;
+  --agent-custom: #c6afe2;
+  --agent-custom-rgb: 198 175 226;
+  --term-fg: #c9d5d7;
+  --ansi-black: #1d3e4d;
+  --ansi-bright-black: #8ba4a7;
+  --ansi-red: #f6938c;
+  --ansi-bright-red: #fdb6ac;
+  --ansi-green: #7dcfa1;
+  --ansi-bright-green: #a5e6bf;
+  --ansi-yellow: #e3c78a;
+  --ansi-bright-yellow: #f0dda9;
+  --ansi-blue: #7ebce8;
+  --ansi-bright-blue: #abd4f2;
+  --ansi-magenta: #bfabe6;
+  --ansi-bright-magenta: #d7c9f3;
+  --ansi-cyan: #81cdd1;
+  --ansi-bright-cyan: #a9e4e7;
+  --ansi-white: #c1cdcf;
+  --ansi-bright-white: #eaf2f3;
+  --state-offline-rgb: 150 175 178;
+  --term-selection: rgb(114 191 176 / 0.28);
+  --zen-bar: #143c4d; /* tmux's own status line */
+  --zen-bar-text: #a7d6cc;
+}
+
+/* Midnight: blue to indigo */
+:root[data-zen='midnight'],
+.zswatch--midnight {
+  --bg-0: #181d43;
+  --bg-0-rgb: 24 29 67;
+  --bg-1: #1d234a;
+  --bg-1-rgb: 29 35 74;
+  --bg-2: #232a51;
+  --bg-3: #2e355e;
+  --line: #282f57;
+  --line-bright: #3e4771;
+  --text: #d1d5e2;
+  --text-rgb: 209 213 226;
+  --text-dim: #b3bacf;
+  --text-faint: #a1a8c1;
+  --text-bright: #edf0f8;
+  --text-warm: #dde1ee;
+  --red: #b1b4f3;
+  --red-rgb: 177 180 243;
+  --red-lit: #c1c5ff;
+  --red-pressed: #9ea1df;
+  --crimson: #4b4c6d;
+  --crimson-rgb: 75 76 109;
+  --pink: #85d0ee;
+  --pink-rgb: 133 208 238;
+  --rose: #85d0ee;
+  --rose-rgb: 133 208 238;
+  --amber: #f0c279;
+  --amber-rgb: 240 194 121;
+  --steel: #9fa7bf;
+  --steel-rgb: 159 167 191;
+  --jade: #69c8b6;
+  --jade-rgb: 105 200 182;
+  --danger: #f39d92;
+  --danger-rgb: 243 157 146;
+  --state-quiet: #9ca4bc;
+  --state-quiet-rgb: 156 164 188;
+  --agent-claude: #9dceb7;
+  --agent-claude-rgb: 157 206 183;
+  --agent-codex: #93c5e6;
+  --agent-codex-rgb: 147 197 230;
+  --agent-opencode: #b1b6eb;
+  --agent-opencode-rgb: 177 182 235;
+  --agent-shell: #b4bacc;
+  --agent-shell-rgb: 180 186 204;
+  --agent-custom: #c6afe2;
+  --agent-custom-rgb: 198 175 226;
+  --term-fg: #ced2df;
+  --ansi-black: #2e355e;
+  --ansi-bright-black: #969eb6;
+  --ansi-red: #f6938c;
+  --ansi-bright-red: #fdb6ac;
+  --ansi-green: #7bd0a3;
+  --ansi-bright-green: #a3e6c1;
+  --ansi-yellow: #e3c78a;
+  --ansi-bright-yellow: #f0dda9;
+  --ansi-blue: #95b5ee;
+  --ansi-bright-blue: #b9cff6;
+  --ansi-magenta: #caa8df;
+  --ansi-bright-magenta: #dec6ee;
+  --ansi-cyan: #84cbdc;
+  --ansi-bright-cyan: #abe2f0;
+  --ansi-white: #c6cad7;
+  --ansi-bright-white: #edf0f8;
+  --state-offline-rgb: 161 168 193;
+  --term-selection: rgb(165 168 224 / 0.28);
+  --zen-bar: #2a3261; /* tmux's own status line */
+  --zen-bar-text: #c4c7ee;
+}
+
+/* Forest: a cool green */
+:root[data-zen='forest'],
+.zswatch--forest {
+  --bg-0: #0b291d;
+  --bg-0-rgb: 11 41 29;
+  --bg-1: #112f22;
+  --bg-1-rgb: 17 47 34;
+  --bg-2: #193629;
+  --bg-3: #244234;
+  --line: #1e3b2e;
+  --line-bright: #355345;
+  --text: #cdd9d2;
+  --text-rgb: 205 217 210;
+  --text-dim: #acc0b5;
+  --text-faint: #99b0a2;
+  --text-bright: #ebf2ee;
+  --text-warm: #d9e5de;
+  --red: #94d3a1;
+  --red-rgb: 148 211 161;
+  --red-lit: #a9e1b4;
+  --red-pressed: #81bf8e;
+  --crimson: #38593f;
+  --crimson-rgb: 56 89 63;
+  --pink: #8bcce6;
+  --pink-rgb: 139 204 230;
+  --rose: #8bcce6;
+  --rose-rgb: 139 204 230;
+  --amber: #f0c279;
+  --amber-rgb: 240 194 121;
+  --steel: #97aea1;
+  --steel-rgb: 151 174 161;
+  --jade: #7ecc9a;
+  --jade-rgb: 126 204 154;
+  --danger: #f39d92;
+  --danger-rgb: 243 157 146;
+  --state-quiet: #94ab9e;
+  --state-quiet-rgb: 148 171 158;
+  --agent-claude: #9dceb7;
+  --agent-claude-rgb: 157 206 183;
+  --agent-codex: #93c5e6;
+  --agent-codex-rgb: 147 197 230;
+  --agent-opencode: #b1b6eb;
+  --agent-opencode-rgb: 177 182 235;
+  --agent-shell: #aec0b5;
+  --agent-shell-rgb: 174 192 181;
+  --agent-custom: #c6afe2;
+  --agent-custom-rgb: 198 175 226;
+  --term-fg: #cad6cf;
+  --ansi-black: #244234;
+  --ansi-bright-black: #8ea598;
+  --ansi-red: #f6938c;
+  --ansi-bright-red: #fdb6ac;
+  --ansi-green: #8bcd94;
+  --ansi-bright-green: #afe4b5;
+  --ansi-yellow: #e3c78a;
+  --ansi-bright-yellow: #f0dda9;
+  --ansi-blue: #76bfe4;
+  --ansi-bright-blue: #a7d5ef;
+  --ansi-magenta: #c8a9e1;
+  --ansi-bright-magenta: #ddc7ef;
+  --ansi-cyan: #83cec8;
+  --ansi-bright-cyan: #aae5e0;
+  --ansi-white: #c2cec7;
+  --ansi-bright-white: #ebf2ee;
+  --state-offline-rgb: 153 176 162;
+  --term-selection: rgb(138 189 147 / 0.28);
+  --zen-bar: #1d4030; /* tmux's own status line */
+  --zen-bar-text: #b1d6b7;
+}
+
+/* Slate: a cool gray-blue */
+:root[data-zen='slate'],
+.zswatch--slate {
+  --bg-0: #232b33;
+  --bg-0-rgb: 35 43 51;
+  --bg-1: #293038;
+  --bg-1-rgb: 41 48 56;
+  --bg-2: #303840;
+  --bg-3: #3b434c;
+  --line: #353d45;
+  --line-bright: #4d555e;
+  --text: #d2d6db;
+  --text-rgb: 210 214 219;
+  --text-dim: #b4bbc3;
+  --text-faint: #a8b1ba;
+  --text-bright: #eef0f3;
+  --text-warm: #dde2e6;
+  --red: #a1c3db;
+  --red-rgb: 161 195 219;
+  --red-lit: #b4d2e9;
+  --red-pressed: #8fb0c8;
+  --crimson: #41525f;
+  --crimson-rgb: 65 82 95;
+  --pink: #8ec3f9;
+  --pink-rgb: 142 195 249;
+  --rose: #8ec3f9;
+  --rose-rgb: 142 195 249;
+  --amber: #f0c279;
+  --amber-rgb: 240 194 121;
+  --steel: #a8b1ba;
+  --steel-rgb: 168 177 186;
+  --jade: #7cc6aa;
+  --jade-rgb: 124 198 170;
+  --danger: #f39d92;
+  --danger-rgb: 243 157 146;
+  --state-quiet: #9da6ae;
+  --state-quiet-rgb: 157 166 174;
+  --agent-claude: #9dceb7;
+  --agent-claude-rgb: 157 206 183;
+  --agent-codex: #93c5e6;
+  --agent-codex-rgb: 147 197 230;
+  --agent-opencode: #b1b6eb;
+  --agent-opencode-rgb: 177 182 235;
+  --agent-shell: #b5bbc2;
+  --agent-shell-rgb: 181 187 194;
+  --agent-custom: #c6afe2;
+  --agent-custom-rgb: 198 175 226;
+  --term-fg: #cfd3d8;
+  --ansi-black: #3b434c;
+  --ansi-bright-black: #979fa8;
+  --ansi-red: #f6938c;
+  --ansi-bright-red: #fdb6ac;
+  --ansi-green: #80cf9e;
+  --ansi-bright-green: #a7e6bd;
+  --ansi-yellow: #e3c78a;
+  --ansi-bright-yellow: #f0dda9;
+  --ansi-blue: #86baeb;
+  --ansi-bright-blue: #afd2f4;
+  --ansi-magenta: #c3aae4;
+  --ansi-bright-magenta: #d9c8f2;
+  --ansi-cyan: #82ccd5;
+  --ansi-bright-cyan: #a9e4ea;
+  --ansi-white: #c7cbd0;
+  --ansi-bright-white: #eef0f3;
+  --state-offline-rgb: 168 177 186;
+  --term-selection: rgb(127 181 220 / 0.28);
+  --zen-bar: #38414b; /* tmux's own status line */
+  --zen-bar-text: #bacedd;
+}

@@ -94,7 +94,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | A quiet row that opens to show options most starts do not need | `src/components/Fold.tsx` |
 | Server link state: health poll every 5 s, combined with the live socket | `src/hooks/useHealth.tsx`, `src/hooks/useServerLink.ts` |
 | Calm mode | `src/hooks/useFx.tsx` |
-| Zen mode: the rules (unit-tested), the switch, the list, the look (see "Zen mode") | `src/lib/zen.ts`, `src/hooks/useZen.ts`, `src/components/zen/`, `src/styles/zen.css` |
+| Zen mode: the rules (unit-tested), the switch, the list, the look (see "Zen mode") | `src/lib/zen.ts`, `src/hooks/useZen.ts`, `src/components/zen/`, `src/styles/zen.css`, its themes `src/styles/zen-themes.css` |
 | The weather over the city (auto by night, or the person's choice) | `src/hooks/useWeather.ts`, `src/components/city/weather.ts` |
 | The style guide on the SYSTEM page: tokens, components, the cast, motion samples | `src/components/styleguide/` |
 | Sample sessions for the style guide only | `src/mock.ts` |
@@ -850,11 +850,14 @@ motion" setting decides.
 Only the sessions, in a quiet look of its own: Cmd+. or 禅 at the foot of the sidebar, and 禅 at the
 foot of the list leaves. Remembered on this device (`tdz.zen`), offered only with a mouse or trackpad.
 
-- `<html data-zen>` swaps the tokens (the last block of `tokens.css`), the terminal's colors with
-  them. `styles/zen.css` holds what tokens cannot say. Dialogs, menus and the terminal are the
-  same components; only the list is another one.
+- `<html data-zen="deep-sea">` swaps the tokens, the terminal's colors with them: the sizes and type in the
+  last block of `tokens.css`, the colors in `styles/zen-themes.css`. `styles/zen.css` holds what tokens cannot
+  say. Dialogs, menus and the terminal are the same components; only the list is another one.
 - **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
   letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and turns sea green.
+- **Four themes**, chosen on the SYSTEM page or in the terminal's "..." menu (`tdz.zen.theme`). With none
+  chosen yet, zen mode opens with a picker (`ZenPicker.tsx`) that cannot be passed. A new one is a line in
+  `ZEN_THEMES` (`lib/zen.ts`) and a block in `zen-themes.css`; a test checks that none lacks a color.
 - **Every other page leads to the sessions** (`zenPlace`, used in `App.tsx`).
 - **The switch never mounts the terminal anew.** The parts around it come and go; what holds it stays.
 - It is always calm and has no sprites. The stored `tdz.fx` is left alone.

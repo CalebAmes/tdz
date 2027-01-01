@@ -1,13 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { isCommandKey } from './shortcuts.ts';
-import { plainWords, zenOn, zenPlace, zenToast } from './zen.ts';
+import { ZEN_THEMES, nextSwatch, plainWords, zenOn, zenPlace, zenTheme, zenToast } from './zen.ts';
 
 test('the stored choice counts only where zen mode is offered', () => {
   assert.equal(zenOn('1', true), true);
   assert.equal(zenOn('1', false), false, 'on a touch screen');
   assert.equal(zenOn(null, true), false);
   assert.equal(zenOn('0', true), false);
+});
+
+test('the stored theme; without one zen mode asks', () => {
+  for (const { id } of ZEN_THEMES) assert.equal(zenTheme(id), id);
+  assert.equal(zenTheme(null), null);
+  assert.equal(zenTheme('gone'), null, 'a theme that no longer exists');
+  assert.equal(ZEN_THEMES[0].id, 'deep-sea', 'the one highlighted at first');
+});
+
+test('the arrow keys in the picker', () => {
+  assert.equal(nextSwatch('ArrowRight', 0, 4), 1);
+  assert.equal(nextSwatch('ArrowRight', 3, 4), 0, 'round at the end');
+  assert.equal(nextSwatch('ArrowLeft', 0, 4), 3);
+  assert.equal(nextSwatch('ArrowDown', 0, 4), 1, 'one row: like right');
+  assert.equal(nextSwatch('ArrowDown', 1, 2), 3, 'two rows');
+  assert.equal(nextSwatch('ArrowUp', 1, 2), 3);
+  assert.equal(nextSwatch('Enter', 1, 4), null);
+});
+
+test('every theme has all the colors', () => {
+  const css = readFileSync(new URL('../styles/zen-themes.css', import.meta.url), 'utf8');
+  const names = (id: string) => {
+    const block = css.split(`:root[data-zen='${id}'],\n.zswatch--${id} {`)[1]?.split('}')[0] ?? '';
+    return [...block.matchAll(/^ {2}(--[\w-]+):/gm)].map((match) => match[1]).sort();
+  };
+  const first = names(ZEN_THEMES[0].id);
+  assert.ok(first.includes('--bg-0') && first.includes('--ansi-red'));
+  for (const { id } of ZEN_THEMES) assert.deepEqual(names(id), first, id);
 });
 
 test('every other page leads to the session that was open last', () => {

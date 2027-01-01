@@ -34,7 +34,7 @@
   ::selection {
     background: var(--term-selection);
   }
-  :focus-visible:not([tabindex='-1'], input, textarea) {
+  :focus-visible:not([tabindex='-1'], input, textarea, .zpick__one) {
     outline: 1px solid var(--red);
     outline-offset: 1px;
   }
@@ -85,8 +85,7 @@
     display: flex;
     flex-direction: column;
     padding: 0 0 10px 10px;
-    /* a little light in the water, where the mark is */
-    background: radial-gradient(100% 420px at 0% 100%, rgb(30 82 82 / 0.5), rgb(30 82 82 / 0.16) 50%, transparent), var(--bg-0);
+    background: var(--bg-0);
   }
   /* (as tall as the terminal's line of text, so the first session stands beside the terminal's first row) */
   .zlist__new {
@@ -100,7 +99,7 @@
     border: 0;
     border-radius: var(--radius);
     background: none;
-    color: var(--text-faint);
+    color: var(--text-dim);
     cursor: pointer;
   }
   .zlist__scroll {
@@ -367,11 +366,12 @@
     width: 30px;
     height: 28px;
     border-radius: var(--radius);
-    color: var(--text-faint);
+    color: var(--text-dim);
   }
   .shead .menu--icon .menu__trigger svg {
-    width: 18px;
-    height: 18px;
+    width: 21px;
+    height: 21px;
+    stroke-width: 2.75; /* three dots */
   }
   .shead__switch:hover,
   .shead .menu--icon .menu__trigger:is(:hover, [aria-expanded='true']) {
@@ -382,8 +382,8 @@
   /* ---------- the terminal, and what is said around it ---------- */
   /* Green on the top or the bottom line is tmux's own status line: a quiet band, with the color in the text. */
   .xterm-rows > :is(:first-child, :last-child) .xterm-bg-2 {
-    background-color: #142a2b !important;
-    color: #9dc3b4 !important;
+    background-color: var(--zen-bar) !important;
+    color: var(--zen-bar-text) !important;
   }
   .term__veil {
     background: rgb(var(--bg-0-rgb) / 0.78);
@@ -540,7 +540,7 @@
     border: 1px solid var(--line-bright);
     border-radius: 10px;
     background: var(--bg-2);
-    box-shadow: 0 8px 28px rgb(4 9 10 / 0.5);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
   }
   .menu__sheet {
     min-width: 200px;
@@ -658,10 +658,10 @@
     --accent-rgb: var(--red-rgb);
     border: 1px solid var(--line-bright);
     border-radius: 12px;
-    box-shadow: 0 16px 48px rgb(4 9 10 / 0.55);
+    box-shadow: 0 16px 48px rgb(0 0 0 / 0.34);
   }
   .modal::backdrop {
-    background: rgb(6 12 13 / 0.66);
+    background: rgb(var(--bg-0-rgb) / 0.74);
   }
   .modal__frame {
     overflow: hidden;
@@ -863,7 +863,7 @@
     border: 1px solid var(--line-bright);
     border-radius: 10px;
     background: var(--bg-2);
-    box-shadow: 0 8px 28px rgb(4 9 10 / 0.5);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
     font-size: 0.875rem;
   }
   .toast__tag,

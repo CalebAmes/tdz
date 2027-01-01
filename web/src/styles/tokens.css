@@ -249,80 +249,11 @@
 }
 
 /*
- * Zen mode (hooks/useZen.ts): the same names in another light. Deep water instead of ink: blue-green
- * near-blacks, sea green where the normal look is red, gray-blue for what is only there, one sand
- * for "needs you", a muted coral for what went wrong. Text is at least 4.5:1 on every ground.
- * The shapes that change with it are in zen.css.
+ * Zen mode (hooks/useZen.ts): what is the same in all of its themes. The colors are in
+ * zen-themes.css; the shapes that change with it are in zen.css.
  */
 :root[data-zen] {
-  --bg-0: #0a1315;
-  --bg-1: #0e191c;
-  --bg-2: #111f22;
-  --bg-3: #192a2e;
-  --bg-0-rgb: 10 19 21;
-  --bg-1-rgb: 14 25 28;
-  --line: #1a292d;
-  --line-bright: #2a3d42;
-
-  --text: #c2d2d1;
-  --text-dim: #93a9ab;
-  --text-faint: #7b9295;
-  --text-bright: #e6efed;
-  --text-warm: #cfe0d9;
-  --text-rgb: 194 210 209;
-
-  --red: #86c5b0; /* sea green: the accent here */
-  --red-lit: #98d2bf;
-  --red-pressed: #74b29d;
-  --red-rgb: 134 197 176;
-  --crimson: #2b5750;
-  --crimson-rgb: 43 87 80;
-  --pink: #93bcd8;
-  --pink-rgb: 147 188 216;
-  --rose: #93bcd8;
-  --rose-rgb: 147 188 216;
-  --amber: #e0bd8c;
-  --amber-rgb: 224 189 140;
-  --steel: #84a0a6;
-  --steel-rgb: 132 160 166;
-  --jade: #78bfa5;
-  --jade-rgb: 120 191 165;
-  --danger: #e39c8f;
-  --danger-rgb: 227 156 143;
-  --state-quiet: #84a0a6; /* a guess is not worth a color here */
-  --state-quiet-rgb: 132 160 166;
-  --state-offline-rgb: 123 146 149;
-
-  --agent-claude: #9ccab9;
-  --agent-claude-rgb: 156 202 185;
-  --agent-codex: #93bcd8;
-  --agent-codex-rgb: 147 188 216;
-  --agent-opencode: #a9b4e0;
-  --agent-opencode-rgb: 169 180 224;
-  --agent-shell: #a3b8bb;
-  --agent-shell-rgb: 163 184 187;
-  --agent-custom: #b9aedb;
-  --agent-custom-rgb: 185 174 219;
-
   --term-font-size: 14px; /* in a narrow window too */
-  --term-fg: #bccccb;
-  --term-selection: rgb(120 180 190 / 0.26);
-  --ansi-black: #1d2d31;
-  --ansi-red: #e39488;
-  --ansi-green: #83c29e;
-  --ansi-yellow: #d8c08e;
-  --ansi-blue: #82b0d2;
-  --ansi-magenta: #b3a5d8;
-  --ansi-cyan: #7cc3c4;
-  --ansi-white: #b4c4c4;
-  --ansi-bright-black: #738a8e;
-  --ansi-bright-red: #f0b0a6;
-  --ansi-bright-green: #a8dbbb;
-  --ansi-bright-yellow: #ead7ab;
-  --ansi-bright-blue: #abcde6;
-  --ansi-bright-magenta: #cdc2ea;
-  --ansi-bright-cyan: #a5dbda;
-  --ansi-bright-white: #e6efed;
 
   /* one reading face, in sentence case */
   --font-display: var(--font-ui);
