@@ -5,6 +5,7 @@ import { symlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { AgentDetail, AgentKind, AgentSummary, CliName, ContextLevel, InstructionDoc, KbRef, McpServer, Session } from "../../../shared/api.ts";
+import type { Accounts } from "../accounts/index.ts";
 import { NO_META } from "../db/agent-meta.ts";
 import type { AgentMeta, AgentMetaStore } from "../db/agent-meta.ts";
 import type { RootRow } from "../db/agent-roots.ts";
@@ -40,6 +41,8 @@ export type AgentsDeps = {
   roots: Roots;
   meta: AgentMetaStore;
   profiles: ProfileStore;
+  /** Looks up an account an agent is to keep. */
+  accounts: Pick<Accounts, "find">;
   settings: ContextSettingsStore;
   scope: Scope;
   discovery: Discovery;
@@ -53,7 +56,7 @@ export type AgentsDeps = {
 };
 
 /** What a session started from an agent folder needs to know. */
-export type AgentLaunch = { path: string; name: string; cwd: string; profileId: string | null; command: string | null };
+export type AgentLaunch = { path: string; name: string; cwd: string; profileId: string | null; command: string | null; account: string | null };
 
 function parseBody(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
@@ -138,6 +141,7 @@ export function createAgents(deps: AgentsDeps) {
       hidden: stored.hidden,
       liveSessions: live.get(found.path) ?? 0,
       project: stored.project,
+      account: stored.account,
       mcpCount: countServers(mcp.servers(found.path, root.path), kind),
     };
   }
@@ -307,6 +311,10 @@ export function createAgents(deps: AgentsDeps) {
         next.hidden = input.hidden;
       }
       if (input.project !== undefined) next.project = input.project === null ? null : resolveCwd(input.project); // must exist; "~" accepted; null forgets it
+      if (input.account !== undefined) {
+        if (input.account !== null && (typeof input.account !== "string" || !deps.accounts.find(input.account))) throw badInput("unknown account");
+        next.account = input.account as string | null;
+      }
       meta.set(path, next);
       return summaryOf(root, path);
     },
@@ -350,11 +358,12 @@ export function createAgents(deps: AgentsDeps) {
     launch(value: unknown): AgentLaunch {
       const { path } = locate(value);
       const stored = meta.get(path);
-      return { path, name: basename(path), cwd: realPathOf(path), profileId: stored.profileId, command: stored.command };
+      return { path, name: basename(path), cwd: realPathOf(path), profileId: stored.profileId, command: stored.command, account: stored.account };
     },
 
-    /** Remembers how the folder was last launched by hand: a profile, or a command (which then replaces the profile). */
-    saveLaunch(path: string, launch: { profileId?: string; command?: string }): void {
+    /** Remembers how the folder was last launched by hand: a profile, or a command (which then replaces the profile), and the account. */
+    saveLaunch(path: string, launch: { profileId?: string; command?: string; account?: string }): void {
+      if (launch.account !== undefined) meta.set(path, { ...meta.get(path), account: launch.account });
       const stored = meta.get(path);
       if (launch.profileId !== undefined) meta.set(path, { ...stored, profileId: launch.profileId });
       else if (launch.command !== undefined) meta.set(path, { ...stored, profileId: null, command: launch.command });

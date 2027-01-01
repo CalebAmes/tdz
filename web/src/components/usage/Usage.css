@@ -305,6 +305,9 @@
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
+.uacc__signin {
+  margin-top: var(--sp-2);
+}
 .uacc__limits {
   display: flex;
   flex-direction: column;
@@ -432,7 +435,8 @@ html:has(.usheet[open]) {
 .usheet .upanel__foot {
   padding: var(--sp-3) calc(var(--sp-4) + var(--safe-r)) calc(var(--sp-3) + var(--safe-b)) calc(var(--sp-4) + var(--safe-l));
 }
-.usheet .upanel__refresh {
+.usheet .upanel__refresh,
+.usheet .upanel__add {
   flex: 1;
 }
 .usheet .ulimit .ubar {

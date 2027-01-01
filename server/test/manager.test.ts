@@ -6,6 +6,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Attention, Session, Worktree } from "../../shared/api.ts";
+import { createAccounts } from "../src/accounts/index.ts";
+import { createAccountStore } from "../src/db/accounts.ts";
 import { openDatabase } from "../src/db/database.ts";
 import { createLocationStore } from "../src/db/locations.ts";
 import { createProfileStore } from "../src/db/profiles.ts";
@@ -29,6 +31,7 @@ function world(over: Partial<SessionManagerDeps> = {}) {
   const hosts = createFakeHosts();
   const settings = createSettingsStore(db, defaultSettings(false));
   const logs: string[] = [];
+  const accounts = createAccounts({ store: createAccountStore(db), home: base, env: { SHELL: "/bin/sh" }, log: (line) => logs.push(line) });
   const git = {
     made: [] as { dir: string; branch: string; base: string | null }[],
     failWith: null as Error | null,
@@ -95,12 +98,13 @@ function world(over: Partial<SessionManagerDeps> = {}) {
     profiles: createProfileStore(db),
     locations: createLocationStore(db),
     settings,
+    accounts,
     host: hosts.api,
     sessionsDir,
     fakeAgentBin: "/opt/tdz/fake-agent/bin",
     maxSessions: 20,
     env: { SHELL: "/bin/sh", PATH: "/usr/bin:/bin", HOME: base },
-    agents: { launch: (path) => ({ path: String(path), name: "neon", cwd: String(path), profileId: null, command: "claude --add-dir {project}" }) },
+    agents: { launch: (path) => ({ path: String(path), name: "neon", cwd: String(path), profileId: null, command: "claude --add-dir {project}", account: null }) },
     serverUrl: () => "http://127.0.0.1:4321",
     git: git.port,
     tmux: tmux.port,
@@ -110,7 +114,7 @@ function world(over: Partial<SessionManagerDeps> = {}) {
   });
   const fakeOf = (id: string) => hosts.sessions.get(join(sessionsDir, id))!;
   const it = {
-    base, dirs, db, hosts, settings, logs, git, tmux, manager: make(), sessionsDir, fakeOf,
+    base, dirs, db, hosts, settings, accounts, logs, git, tmux, manager: make(), sessionsDir, fakeOf,
     /** Waits until the session is no longer live and returns it. */
     ended: (id: string) => until(() => (it.manager.get(id).status === "running" || it.manager.get(id).status === "starting" ? null : it.manager.get(id)), `session ${id} to end`),
     /** Starts a session inside tmux (the setting on for that moment), the way the tmux client would make its tmux session. */
@@ -632,7 +636,7 @@ test("a window onto a tmux session left over from before is cleared away at the 
     w.db.prepare("UPDATE sessions SET status = 'exited' WHERE id = ?").run(session.id);
     w.manager.close();
     w.manager = createSessionManager({
-      store: createSessionStore(w.db), profiles: createProfileStore(w.db), locations: createLocationStore(w.db), settings: w.settings, host: w.hosts.api,
+      store: createSessionStore(w.db), profiles: createProfileStore(w.db), locations: createLocationStore(w.db), settings: w.settings, accounts: w.accounts, host: w.hosts.api,
       sessionsDir: w.sessionsDir, fakeAgentBin: "/x", maxSessions: 20, tmux: w.tmux.port,
     });
     assert.deepEqual(w.manager.list().map((s) => s.id), [plain.id]);

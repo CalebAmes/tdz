@@ -5,9 +5,9 @@ import type { Db } from "./database.ts";
 
 /**
  * A session as stored: the public fields — minus what only exists while the server runs (the viewer
- * count, the agent's "I need you") — plus what the server needs to manage it and to start it again.
+ * count, the agent's "I need you") or is told from its command (signIn) — plus what the server needs to manage it and to start it again.
  */
-export type SessionRecord = Omit<Session, "viewers" | "attention"> & {
+export type SessionRecord = Omit<Session, "viewers" | "attention" | "signIn"> & {
   /** The name TDZ made up for it at its start. `name` is this one as long as `named` is false; a shell that went elsewhere is shown by another (see madeNow in sessions/manager.ts). */
   madeName: string;
   /** From 2: shown behind a made-up name, because another live session had the same one (see giveNumber in sessions/manager.ts). */
@@ -26,7 +26,7 @@ type Row = {
   last_output_at: string | null; last_line: string; cols: number; rows: number; fake: number; socket_path: string;
   agent_name: string | null; agent_path: string | null;
   project: string | null; git: string | null; tmux_name: string | null; tmux_role: string | null; signal_token: string;
-  named: number; made_name: string; number: number; title: string | null; folder: string | null;
+  named: number; made_name: string; number: number; title: string | null; folder: string | null; account: string | null;
 };
 
 /** The stored git facts, or null when there are none — or when what is stored is not what this version writes. */
@@ -72,6 +72,7 @@ const toRecord = (row: Row): SessionRecord => ({
   socketPath: row.socket_path,
   project: row.project,
   signalToken: row.signal_token,
+  account: row.account,
 });
 
 /** The row of the settings table with what removed sessions leave behind: when one with each agent was last started. */
@@ -83,8 +84,8 @@ export type SessionStore = ReturnType<typeof createSessionStore>;
 export function createSessionStore(db: Db) {
   const insert = db.prepare(`INSERT INTO sessions
     (id, name, agent, command, original_command, profile_id, cwd, status, exit_code, signal, created_at, exited_at, last_output_at, last_line, cols, rows, fake, socket_path,
-     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder, account)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   // The fields that change during a session's life; the rest is fixed at creation.
   // (tmux_name: what its tmux session is called follows a rename there; the role never changes)
   const update = db.prepare(`UPDATE sessions SET name = ?, profile_id = ?, status = ?, exit_code = ?, signal = ?, exited_at = ?,
@@ -112,7 +113,7 @@ export function createSessionStore(db: Db) {
     },
     insert(s: SessionRecord): void {
       insert.run(s.id, s.name, s.agent, s.command, s.originalCommand, s.profileId, s.cwd, s.status, s.exitCode, s.signal, s.createdAt, s.exitedAt,
-        s.lastOutputAt, s.lastLine, s.cols, s.rows, s.fake ? 1 : 0, s.socketPath, s.agentName, s.agentPath, s.project, gitText(s), s.tmux?.name ?? null, s.tmux?.role ?? null, s.signalToken, s.named ? 1 : 0, s.madeName, s.number, s.title, s.folder);
+        s.lastOutputAt, s.lastLine, s.cols, s.rows, s.fake ? 1 : 0, s.socketPath, s.agentName, s.agentPath, s.project, gitText(s), s.tmux?.name ?? null, s.tmux?.role ?? null, s.signalToken, s.named ? 1 : 0, s.madeName, s.number, s.title, s.folder, s.account);
     },
     save(s: SessionRecord): void {
       update.run(s.name, s.profileId, s.status, s.exitCode, s.signal, s.exitedAt, s.lastOutputAt, s.lastLine, s.cols, s.rows, gitText(s), s.tmux?.name ?? null, s.named ? 1 : 0, s.number, s.title, s.folder, s.id);

@@ -7,8 +7,10 @@ import { useNavigate } from 'react-router-dom';
 import type { AbsPath, AgentDetail, AgentRoot, ContextLevel, ContextSettings, InstructionDoc, Skill } from '../../../../shared/api.ts';
 import { copySkill, createKb, createSkill, deleteSkill, errorText, linkInstructions } from '../../api.ts';
 import { agentPagePath, baseName, cliOfKind, cliReadsText, expandHome, hasLaunch, isEmptyLevel, isInside, joinPath, levelLabel, levelSummary } from '../../lib/agents.ts';
+import { accountsOf } from '../../lib/accounts.ts';
 import { archiveSourcePath } from '../../lib/kb.ts';
 import { MCP_PANEL_ID } from '../../lib/mcp.ts';
+import { useAccounts } from '../../stores/accounts.ts';
 import { useAgents } from '../../stores/agents.tsx';
 import { useSessions } from '../../stores/sessions.tsx';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
@@ -77,6 +79,10 @@ export function Cascade({ agent, settings, onChanged }: CascadeProps) {
     }
   }
 
+  // TDZ looks in the first account's folder; the others have that too, or nothing TDZ shows
+  const apart = accountsOf(useAccounts(), 'claude').filter((account) => account.folder !== null && !account.shared);
+  const claudeAside = apart.length > 0 ? 'not in ' + apart.map((account) => account.name).join(', ') : undefined;
+
   const idOf = (index: number) => domId + 'level' + index;
   const jumpTo = (index: number) => document.getElementById(idOf(index))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   // the trail names the global level this agent's CLI reads; with no CLI known, all of them in one link
@@ -85,6 +91,7 @@ export function Cascade({ agent, settings, onChanged }: CascadeProps) {
   const card = ({ level, index }: Placed, extra: { remark?: string; muted?: boolean } = {}) => (
     <CascadeLevel
       level={level}
+      aside={level.cli === 'claude' ? claudeAside : undefined}
       index={index}
       id={idOf(index)}
       agentIsRoot={agent.depth === 0}

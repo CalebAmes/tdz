@@ -15,6 +15,7 @@ import { claudeHooks, codexHooks, NO_HOOKS } from './hooks.ts';
 import { InlineApp } from './inline.ts';
 import { createRng } from './ipsum.ts';
 import { runOneShot } from './oneshot.ts';
+import { signIn } from './login.ts';
 import { restoreTerminal } from './term.ts';
 import { printClaudeUsage, runCodexAppServer } from './usage.ts';
 
@@ -144,6 +145,8 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case 'usage':
       return printClaudeUsage(parsed.json);
+    case 'login':
+      return signIn();
     case 'app-server':
       return runCodexAppServer();
     case 'run':

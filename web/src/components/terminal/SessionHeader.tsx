@@ -182,7 +182,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const [renaming, setRenaming] = useState(false);
   const [worktrees, setWorktrees] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
-  const { line: usage, fake: usageFake } = useUsageLine();
+  const { line: usage, all: everyUsage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
   const folder = sessionFolder(s);
@@ -201,7 +201,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             {said}
           </span>
         )}
-        <AgentTag agent={s.agent} fake={s.fake} />
+        <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
         {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
         <span className="shead__path mono" title={folder}>
           {path}
@@ -247,7 +247,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
     );
   } else {
     // Only when it is worth knowing: how much is left for this very session. It sits inside the menu's button, so it moves nothing.
-    const own = usage.find((u) => u.cli === s.agent && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
+    const own = everyUsage.find((u) => u.id === s.account && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
     tools = (
       <>
         <span className="shead__spacer" />
@@ -260,7 +260,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
           {(close) => (
             <>
               <div className="menu__note">
-                <AgentTag agent={s.agent} fake={s.fake} />
+                <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
                 {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
                 <span>{path}</span>
                 <span>

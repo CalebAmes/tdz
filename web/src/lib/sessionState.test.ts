@@ -35,6 +35,8 @@ function session(over: Partial<Session> = {}): Session {
     git: null,
     project: null,
     tmux: null,
+    account: null,
+    signIn: false,
     ...over,
   };
 }

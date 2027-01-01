@@ -3,9 +3,11 @@
 // named but are not links, and no secret reaches the browser — only the names of the environment
 // variables and headers a server is given.
 import type { AgentDetail, McpServer } from '../../../../shared/api.ts';
+import { accountsOf } from '../../lib/accounts.ts';
 import { cliOfKind, hasLaunch } from '../../lib/agents.ts';
 import { MCP_PANEL_ID, activeCount, groupMcp, transportTag } from '../../lib/mcp.ts';
 import type { McpEntry, McpGroup } from '../../lib/mcp.ts';
+import { useAccounts } from '../../stores/accounts.ts';
 import './McpPanel.css';
 
 function ServerRow({ entry }: { entry: McpEntry }) {
@@ -85,6 +87,7 @@ function Group({ group, muted }: { group: McpGroup; /** drawn back: the agent st
 export function McpPanel({ agent }: { agent: AgentDetail }) {
   const ownCli = hasLaunch(agent) ? cliOfKind(agent.kind) : null;
   const groups = groupMcp(agent.mcp, ownCli);
+  const [first, added] = accountsOf(useAccounts(), 'claude');
   const [own, others] = [groups.filter((g) => g.own), groups.filter((g) => !g.own)];
   return (
     <section className="mcp" id={MCP_PANEL_ID} aria-label="MCP servers">
@@ -95,7 +98,7 @@ export function McpPanel({ agent }: { agent: AgentDetail }) {
       <p className="mcp__lead dim">
         The MCP servers a session started in <strong>{agent.name}</strong> would get, by CLI{ownCli ? ' — ' + ownCli + ' first, because that is what this agent starts with' : ''}.
       </p>
-      <p className="mcp__quiet mono">read from the CLIs' own configuration — TDZ shows it, it does not change it</p>
+      <p className="mcp__quiet mono">read from the CLIs' own configuration — TDZ shows it, it does not change it{added && '. Those of ' + first!.name + ' are shown: servers you add yourself belong to one account'}</p>
       {agent.mcp.length === 0 ? (
         <p className="mcp__none">No MCP servers configured for this folder.</p>
       ) : (

@@ -9,8 +9,8 @@ export const AGENT_KINDS: readonly AgentKind[] = ["claude", "codex", "opencode",
 const NAME_MAX = 60;
 const COMMAND_MAX = 4000;
 
-type Row = { id: string; name: string; agent: string; command: string; builtin: number; sort: number };
-const toProfile = (row: Row): Profile => ({ id: row.id, name: row.name, agent: row.agent as AgentKind, command: row.command, builtin: row.builtin === 1, sort: row.sort });
+type Row = { id: string; name: string; agent: string; command: string; builtin: number; sort: number; account: string | null };
+const toProfile = (row: Row): Profile => ({ id: row.id, name: row.name, agent: row.agent as AgentKind, command: row.command, builtin: row.builtin === 1, sort: row.sort, account: row.account });
 
 export function parseAgentKind(value: unknown): AgentKind {
   if (typeof value === "string" && (AGENT_KINDS as readonly string[]).includes(value)) return value as AgentKind;
@@ -35,11 +35,15 @@ function parseName(value: unknown): string {
 
 function parseInput(body: unknown, partial: boolean): Partial<ProfileInput> {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
-  const { name, agent, command } = body as Record<string, unknown>;
+  const { name, agent, command, account } = body as Record<string, unknown>;
   const out: Partial<ProfileInput> = {};
   if (name !== undefined || !partial) out.name = parseName(name);
   if (agent !== undefined || !partial) out.agent = parseAgentKind(agent);
   if (command !== undefined || !partial) out.command = parseCommand(command);
+  if (account !== undefined) {
+    if (account !== null && typeof account !== "string") throw badInput("account must be an account's id, or null");
+    out.account = account;
+  }
   return out;
 }
 
@@ -58,6 +62,11 @@ export function createProfileStore(db: Db) {
     return profile;
   };
 
+  const checked = (account: string | null | undefined): string | null => {
+    if (typeof account === "string" && !db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(account)) throw badInput("unknown account");
+    return account ?? null;
+  };
+
   return {
     find,
     list(): Profile[] {
@@ -67,13 +76,13 @@ export function createProfileStore(db: Db) {
       const input = parseInput(body, false) as ProfileInput;
       const id = randomId();
       const next = db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS sort FROM profiles").get() as { sort: number };
-      db.prepare("INSERT INTO profiles (id, name, agent, command, builtin, sort) VALUES (?, ?, ?, ?, 0, ?)").run(id, input.name, input.agent, input.command, next.sort);
+      db.prepare("INSERT INTO profiles (id, name, agent, command, builtin, sort, account) VALUES (?, ?, ?, ?, 0, ?, ?)").run(id, input.name, input.agent, input.command, next.sort, checked(input.account));
       return get(id);
     },
     update(id: string, body: unknown): Profile {
       const current = get(id);
       const next = { ...current, ...parseInput(body, true) };
-      db.prepare("UPDATE profiles SET name = ?, agent = ?, command = ? WHERE id = ?").run(next.name, next.agent, next.command, id);
+      db.prepare("UPDATE profiles SET name = ?, agent = ?, command = ?, account = ? WHERE id = ?").run(next.name, next.agent, next.command, checked(next.account), id);
       return get(id);
     },
     /** Builtin profiles stay; sessions started from a deleted profile keep running and lose only the link. */

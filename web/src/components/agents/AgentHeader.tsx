@@ -5,9 +5,12 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { AgentMetaInput, AgentSummary, Profile } from '../../../../shared/api.ts';
+import { accountCliOf } from '../../../../shared/command.ts';
 import { listProfiles } from '../../api.ts';
+import { accountsOf, presetAccount } from '../../lib/accounts.ts';
 import { hasLaunch } from '../../lib/agents.ts';
 import { displayPath } from '../../lib/sessionState.ts';
+import { useAccounts } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { AgentTag } from '../AgentTag.tsx';
 import { Button } from '../Button.tsx';
@@ -53,6 +56,9 @@ export function AgentHeader({ agent, live, onStart, onStartWith, starting, onCho
   }, [agent.profileId]);
 
   const launch = launchLine(agent, profiles);
+  const profile = profiles.find((p) => p.id === agent.profileId);
+  const choices = accountsOf(useAccounts(), accountCliOf(profile?.command ?? agent.command ?? '', profile?.agent ?? 'custom'));
+  const account = choices.length > 1 ? presetAccount(choices, [agent.account, profile?.account], null) : null;
 
   return (
     <header className="ahead" style={{ '--agent-color': agent.color } as CSSProperties}>
@@ -67,7 +73,7 @@ export function AgentHeader({ agent, live, onStart, onStartWith, starting, onCho
         <div className="ahead__title">
           <h1>{agent.name}</h1>
           {agent.depth === 0 && <span className="tag">root</span>}
-          {hasLaunch(agent) && <AgentTag agent={agent.kind} />}
+          {hasLaunch(agent) && <AgentTag agent={agent.kind} account={account?.id} />}
           {live > 0 && <span className="tag accent-jade">{live} live</span>}
           {agent.hidden && <span className="tag tag--dim">hidden</span>}
         </div>
@@ -80,7 +86,7 @@ export function AgentHeader({ agent, live, onStart, onStartWith, starting, onCho
           </Button>
           <div className="ahead__with">
             <span className="ahead__with-label">starts with</span>
-            <span className={'ahead__with-what mono' + (hasLaunch(agent) ? '' : ' is-unset')}>{launch}</span>
+            <span className={'ahead__with-what mono' + (hasLaunch(agent) ? '' : ' is-unset')}>{launch + (account ? '  ·  ' + account.name : '')}</span>
           </div>
           <Button size="sm" onClick={onChooseLaunch}>
             {hasLaunch(agent) ? 'Change' : 'Choose'}

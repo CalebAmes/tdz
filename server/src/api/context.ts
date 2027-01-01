@@ -58,13 +58,14 @@ export function agentsRouter(context: Context, manager: SessionManager): Router 
   });
   router.post("/sessions", async (req, res) => {
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
-    const { path, profileId, command, name, cols, rows, project, worktree } = body;
+    const { path, profileId, command, account, name, cols, rows, project, worktree } = body;
     if (typeof path !== "string") throw badInput("a path is required");
-    const session = await manager.create({ agentPath: path, profileId, command, name, cols, rows, project, worktree });
+    const session = await manager.create({ agentPath: path, profileId, command, account, name, cols, rows, project, worktree });
     // What it was started with by hand is how it starts next time.
     if (session.agentPath !== null && (typeof profileId === "string" || typeof command === "string")) {
       context.agents.saveLaunch(session.agentPath, typeof profileId === "string" ? { profileId } : { command: parseCommand(command) });
     }
+    if (session.agentPath !== null && typeof account === "string") context.agents.saveLaunch(session.agentPath, { account });
     // The project it was started on is offered again next time (the project itself, not the worktree made in it).
     if (session.agentPath !== null && typeof project === "string") context.agents.saveProject(session.agentPath, project);
     res.status(201).json(session);

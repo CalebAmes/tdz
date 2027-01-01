@@ -85,7 +85,7 @@ function missingWords(account: UsageAccount): string {
     case 'not-found':
       return 'not found';
     case 'signed-out':
-      return 'signed out';
+      return 'not signed in';
     case 'no-limits':
       return 'no limits';
     case 'failed':
@@ -99,6 +99,8 @@ export type UsageSummary = {
   id: string;
   cli: UsageCli;
   name: string;
+  /** The account's own color; null: the CLI's. */
+  color: string | null;
   percent: number | null;
   figure: string;
   tone: UsageTone;
@@ -111,7 +113,7 @@ export type UsageSummary = {
 
 /** An account in one line. */
 export function summaryOf(account: UsageAccount, now: number): UsageSummary {
-  const { id, cli, name, reading } = account;
+  const { id, cli, name, color, reading } = account;
   const limit = reading ? leadingLimit(reading, now) : null;
   const stale = reading !== null && isStale(reading, now);
   const percent = limit ? usedPercent(limit, now) : null;
@@ -122,11 +124,15 @@ export function summaryOf(account: UsageAccount, now: number): UsageSummary {
   const resetsAt = nearlyFull && limit.resetsAt !== null ? resetTime(limit.resetsAt, now) : null;
   const note = missing || (limit && percent === null && reset) || old || (resetsAt ? (resetsAt.within ? 'in ' : '') + resetsAt.text : '');
   const words = [name + ' ' + (missing || (percent === null ? 'not known' : percentText(percent))), reset, old].filter(Boolean).join(', ');
-  return { id, cli, name, percent, figure: percentText(percent), tone: limit ? limitTone(limit, now) : 'plain', stale, note, words };
+  return { id, cli, name, color, percent, figure: percentText(percent), tone: limit ? limitTone(limit, now) : 'plain', stale, note, words };
 }
 
-/** One line per CLI, for where there is no room for every account: the fullest one of each. */
-export function summaryPerCli(accounts: readonly UsageAccount[], now: number): UsageSummary[] {
+/** How many accounts fit where there is room for little more than a percent each. */
+const LINE_MAX = 2;
+
+/** For such a place: every account while they fit, else the fullest one of each CLI. */
+export function summaryLine(accounts: readonly UsageAccount[], now: number): UsageSummary[] {
+  if (accounts.length <= LINE_MAX) return accounts.map((account) => summaryOf(account, now));
   const fullest = new Map<UsageCli, UsageSummary>();
   for (const account of accounts) {
     const summary = summaryOf(account, now);
@@ -145,7 +151,7 @@ export function problemWords(account: UsageAccount): string | null {
     case 'not-found':
       return `The ${account.cli} command was not found.`;
     case 'signed-out':
-      return `${cli} is not signed in.`;
+      return 'Not signed in.';
     case 'no-limits':
       return `This ${cli} login has no plan limits to show. An API key has none.`;
     case 'failed':

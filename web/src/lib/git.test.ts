@@ -100,7 +100,7 @@ test('a suggestion also steps past a name that would collide by path', () => {
 });
 
 test('an agent started on a project is offered the profile of its kind that names the project', () => {
-  const profile = (id: string, agent: Profile['agent'], command: string, sort: number): Profile => ({ id, name: id, agent, command, builtin: true, sort });
+  const profile = (id: string, agent: Profile['agent'], command: string, sort: number): Profile => ({ id, name: id, agent, command, account: null, builtin: true, sort });
   const profiles = [profile('claude', 'claude', 'claude', 0), profile('codex', 'codex', 'codex', 3), profile('claude-project-2', 'claude', 'claude -c --add-dir {project}', 9), profile('claude-project', 'claude', 'claude --add-dir {project}', 2)];
   assert.equal(projectProfileFor('claude', 'claude', profiles)?.id, 'claude-project');
   assert.equal(projectProfileFor('claude -r', 'claude', profiles)?.id, 'claude-project');

@@ -8,13 +8,7 @@ import type { Exchange } from "./cli-process.ts";
 import { CODEX_ARGS, beginCodex, onCodexMessage } from "./codex.ts";
 
 /** An account a CLI is signed in to. */
-export type Account = {
-  id: string;
-  cli: UsageCli;
-  name: string;
-  /** The folder its login lives in; null: the CLI's usual one, with no variable set. */
-  configDir: string | null;
-};
+export type Account = { cli: UsageCli; /** What makes the CLI use it (accounts/variables.ts); empty for its first one. */ variables: Record<string, string> };
 
 export type Answer = { reading: Omit<UsageReading, "at"> } | { problem: UsageProblem };
 
@@ -47,7 +41,7 @@ export async function readAccount(account: Account, options: ReadOptions): Promi
   const env = readerEnv(options.env);
   if (options.fakeAgentBin !== null) env.FAKE_AGENT_NODE = process.execPath; // see sessionEnv
   const program = options.fakeAgentBin === null ? cli : shellQuote(join(options.fakeAgentBin, cli));
-  const { result, leftover } = await converse(cli, { command: `${program} ${args}`, configDir: account.configDir, cwd: options.cwd, env, timeoutMs, signal: options.signal, begin, onMessage });
+  const { result, leftover } = await converse({ command: `${program} ${args}`, variables: account.variables, cwd: options.cwd, env, timeoutMs, signal: options.signal, begin, onMessage });
   if (leftover) stuck.set(cli, leftover);
   if (result === "timeout") return failed(`did not answer within ${Math.round(timeoutMs / 1000)} s`);
   if ("answer" in result) return result.answer;

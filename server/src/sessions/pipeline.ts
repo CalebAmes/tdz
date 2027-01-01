@@ -3,6 +3,7 @@
 // → the command as written) and the making of a worktree happen before this, in the manager;
 // everything here is quick and touches nothing but the session's own directory.
 import type { CliName, Settings } from "../../../shared/api.ts";
+import { isSignIn } from "../accounts/index.ts";
 import { badInput } from "../errors.ts";
 import { attachClient, attachCommandLine, launchClient, writeRunScript } from "../tmux/launch.ts";
 import type { TmuxClient } from "../tmux/launch.ts";
@@ -84,6 +85,8 @@ export type LaunchRequest = {
   cwd: string;
   /** The folder an agent session is to work in (the project, or the worktree made for it). */
   project: string | null;
+  /** Step 5: shell lines to run right before the command, which make it run in its account (accounts/variables.ts). "" for a CLI's first account. */
+  setup: string;
   /** Step 6: run inside a tmux session of this name (fixed text TDZ made up), through this tmux. Null: straight in the host's terminal. */
   tmux: { client: TmuxClient; name: string } | null;
 };
@@ -124,11 +127,11 @@ export function planLaunch(request: LaunchRequest, around: LaunchSurroundings): 
     sessionDir: request.sessionDir,
     token: request.token,
     serverUrl: around.serverUrl,
-    enabled: cli !== null && around.settings.hooks[cli],
+    enabled: cli !== null && !isSignIn(request.command) && around.settings.hooks[cli],
   });
   const env = { ...sessionEnv(request.id, around.env, fake), ...(request.project === null ? {} : { TDZ_PROJECT: request.project }), ...hooked.env };
-  // 5 — the login shell.
-  const shell = shellInvocation(hooked.command, around.env);
+  // 5 — the login shell, and in it the account.
+  const shell = shellInvocation(hooked.command, around.env, undefined, request.setup);
   if (!request.tmux) return { command, fake, ...shell, cwd: request.cwd, env };
   // 6 — tmux: the shell runs in a pane, in the session's folder and with its environment, both
   // handed in through the run script. The host's terminal holds the tmux client, started in the

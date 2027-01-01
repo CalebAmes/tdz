@@ -20,7 +20,7 @@ function session(id: string, more: Partial<Session> = {}): Session {
   return {
     id, name: `claude · ${id}`, named: false, title: null, folder: null, agent: "claude", command: "claude", profileId: null, cwd: "/tmp", status: "running", exitCode: null, signal: null,
     createdAt: "2026-01-01T00:00:00.000Z", exitedAt: null, lastOutputAt: null, lastLine: "", cols: 80, rows: 24, viewers: 0, fake: true,
-    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, ...more,
+    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, ...more,
   };
 }
 

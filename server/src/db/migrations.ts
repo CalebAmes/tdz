@@ -204,4 +204,26 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
       );
     `);
   },
+  // 10: accounts. The first one of each CLI has the id its usage readings already go by. Sessions from before ran in those.
+  (db) => {
+    db.exec(`
+      CREATE TABLE accounts (
+        id         TEXT PRIMARY KEY,
+        cli        TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        color      TEXT,                        -- NULL: the CLI's own
+        sort       INTEGER NOT NULL,            -- within its CLI
+        config_dir TEXT UNIQUE,                 -- the folder TDZ made for it; NULL: the CLI's first account, no variable is set
+        shared     INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      ALTER TABLE sessions ADD COLUMN account TEXT;    -- stays when the account is removed: a restart must not quietly run in another one
+      ALTER TABLE profiles ADD COLUMN account TEXT REFERENCES accounts(id) ON DELETE SET NULL;
+      ALTER TABLE agent_meta ADD COLUMN account TEXT REFERENCES accounts(id) ON DELETE SET NULL;
+      UPDATE sessions SET account = agent WHERE agent IN ('claude', 'codex');
+    `);
+    const insert = db.prepare("INSERT INTO accounts (id, cli, name, sort, created_at) VALUES (?, ?, ?, 0, ?)");
+    insert.run("claude", "claude", "Claude", new Date().toISOString());
+    insert.run("codex", "codex", "Codex", new Date().toISOString());
+  },
 ];

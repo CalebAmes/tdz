@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { AbsPath, AgentSummary, Location, Profile, Settings } from '../../../../shared/api.ts';
+import { accountCliOf } from '../../../../shared/command.ts';
 import { createSession, errorText, forgetLocation, getSettings, listLocations, listProfiles, startAgentSession } from '../../api.ts';
 import type { NewSessionRouteState } from '../../hooks/useNewSessionLink.ts';
 import { hasLaunch } from '../../lib/agents.ts';
@@ -9,6 +10,7 @@ import { projectProfileFor, usesProjectPlaceholder } from '../../lib/git.ts';
 import { displayPath } from '../../lib/sessionState.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { useAgents } from '../../stores/agents.tsx';
+import { useAccountChoice } from '../accounts/AccountChoice.tsx';
 import { AgentPicker } from '../agents/AgentPicker.tsx';
 import { Button } from '../Button.tsx';
 import { Fold } from '../Fold.tsx';
@@ -57,7 +59,8 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   const { roots, agents, refresh: refreshAgents } = useAgents();
   const formId = useId();
   // opened for one folder ("open a session here" on a worktree): that folder instead of the last one used
-  const asked = (useLocation().state as NewSessionRouteState | null)?.cwd;
+  const route = useLocation().state as NewSessionRouteState | null;
+  const asked = route?.cwd;
 
   const [data, setData] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,9 +84,10 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
     Promise.all([listProfiles(aborter.signal), listLocations(aborter.signal), getSettings(aborter.signal)])
       .then(([profiles, locations, settings]) => {
         setData({ profiles: [...profiles].sort((a, b) => a.sort - b.sort), locations, settings });
-        // start from what was used last time, where that still exists
+        // start from what was used last time, where that still exists; opened for an account, from what can run in it
+        const fitting = route?.account === undefined ? profiles : profiles.filter((p) => accountCliOf(p.command, p.agent) === 'claude');
         const last = remembered(LAST_PROFILE_KEY);
-        setProfileId((prev) => prev ?? profiles.find((p) => p.id === last)?.id ?? profiles[0]?.id ?? null);
+        setProfileId((prev) => prev ?? fitting.find((p) => p.id === last)?.id ?? fitting[0]?.id ?? profiles[0]?.id ?? null);
         setLocation((prev) => prev || (locations.find((l) => l.exists)?.display ?? '~/'));
       })
       .catch((err: unknown) => {
@@ -116,6 +120,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   /** The command this start runs, when known: the agent's own, or the chosen profile's. */
   const ownCommand = fromAgent !== undefined && agentsOwnLaunch && fromAgent.profileId === null;
   const command = ownCommand ? fromAgent.command : (profile?.command ?? null);
+  const account = useAccountChoice(command, ownCommand ? 'custom' : (profile?.agent ?? 'custom'), [fromAgent?.account, ownCommand ? null : profile?.account], { asked: route?.account, own: !fromAgent });
   // A command that names {project} needs one, and only an agent's run has a project: said in
   // place, rather than left for the server to refuse.
   const projectMissing = command !== null && usesProjectPlaceholder(command) && (!fromAgent || project.input.project === undefined);
@@ -124,7 +129,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   const better = fromAgent && data && command !== null ? projectProfileFor(command, ownCommand ? fromAgent.kind : (profile?.agent ?? fromAgent.kind), data.profiles) : null;
   // A refusal is about what was asked for: it goes when that is changed, instead of standing beside
   // LAUNCH while the person has already put it right.
-  useEffect(() => setLaunchError(null), [profileId, location, agentPath, name, worktree.on, worktree.branch, worktree.base, project.value, project.worktree.on, project.worktree.branch, project.worktree.base]);
+  useEffect(() => setLaunchError(null), [profileId, location, agentPath, name, account.account, worktree.on, worktree.branch, worktree.base, project.value, project.worktree.on, project.worktree.branch, project.worktree.base]);
   // the project is needed: its row opens by itself
   useEffect(() => {
     if (fromAgent && projectMissing) setProjectOpen(true);
@@ -155,7 +160,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
   }
 
   async function start() {
-    const common = { name: name.trim() || undefined, ...estimateTerminalSize() };
+    const common = { name: name.trim() || undefined, account: account.account, ...estimateTerminalSize() };
     if (!fromAgent) return createSession({ profileId: profileId ?? undefined, cwd, worktree: worktree.input, ...common });
     if (agentsOwnLaunch) return createSession({ agentPath: fromAgent.path, ...project.input, ...common });
     // an agent without a saved launch: the profile picked here is remembered for it (asked once);
@@ -176,6 +181,7 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
       if (!fromAgent) {
         remember(LAST_PROFILE_KEY, profileId ?? '');
         remember(LAST_LOCATION_KEY, cwd);
+        account.remember();
       } else if (!hasLaunch(fromAgent) || project.input.project !== undefined) {
         void refreshAgents(); // the server remembered the launch, or the project, for this agent
       }
@@ -268,6 +274,14 @@ export function NewSessionDialog({ onClose }: { onClose: () => void }) {
             {/* an agent's own command is not one of the profiles: none is marked until one is picked */}
             <ProfileTiles profiles={data.profiles} selectedId={agentsOwnLaunch && fromAgent?.profileId === null ? null : profileId} onSelect={(p) => chooseProfile(p.id)} />
             {data.profiles.length === 0 && <p className="dim">No profiles. Add one under System.</p>}
+            {account.fields && (
+              <div className="newsess__account">
+                <span className="field__label" aria-hidden="true">
+                  Account
+                </span>
+                {account.fields}
+              </div>
+            )}
             {!fromAgent && projectMissing && profile && (
               <p className="newsess__needs" role="status">
                 “{profile.name}” hands a project folder to the agent (<span className="mono">{'{project}'}</span> in its command), and a plain session has none. Pick an agent above and give it a project, or choose another profile.

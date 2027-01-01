@@ -2,7 +2,10 @@
 // See "Usage" in shared/api.ts; asking one is read.ts.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentKind, Usage, UsageCli, UsageProblem, UsageReading } from "../../../shared/api.ts";
+import type { Usage, UsageCli, UsageProblem, UsageReading } from "../../../shared/api.ts";
+import type { Accounts } from "../accounts/index.ts";
+import { variablesOf } from "../accounts/variables.ts";
+import type { AccountRow } from "../db/accounts.ts";
 import type { SettingsStore } from "../db/settings.ts";
 import type { UsageStore } from "../db/usage.ts";
 import type { SessionManager } from "../sessions/manager.ts";
@@ -27,8 +30,10 @@ const IN_USE_MS = 30 * 24 * 60 * MINUTE;
 export type UsageOptions = {
   store: UsageStore;
   settings: SettingsStore;
-  /** Says which CLIs are in use. */
-  sessions: Pick<SessionManager, "inUse" | "onChange">;
+  accounts: Pick<Accounts, "rows" | "onChange">;
+  /** Says which CLIs are in use, and who is signing in. */
+  sessions: Pick<SessionManager, "inUse" | "inAccount" | "onChange">;
+  home: string;
   /** The environment sessions inherit. */
   env: NodeJS.ProcessEnv;
   dataDir: string;
@@ -51,14 +56,11 @@ type State = {
   failures: number;
 };
 
-/** For now the ones signed in on this machine, one per CLI. Everything else here takes any number. */
-const ACCOUNTS: readonly Account[] = [
-  { id: "claude", cli: "claude", name: "Claude", configDir: null },
-  { id: "codex", cli: "codex", name: "Codex", configDir: null },
-];
+/** `key`: what its state and its stored reading go by. The stand-ins' are kept apart from the real ones. */
+type Shown = AccountRow & { key: string };
 
 export function createUsage(options: UsageOptions) {
-  const { store, settings, sessions, log } = options;
+  const { store, settings, sessions, home, log } = options;
   const read = options.read ?? readAccount;
   const now = options.now ?? Date.now;
   const cwd = join(options.dataDir, "usage");
@@ -70,33 +72,37 @@ export function createUsage(options: UsageOptions) {
   let pages = 0;
   let timers: NodeJS.Timeout[] = [];
 
-  /** The ones that are shown; no other is ever asked. The stand-ins' readings are kept apart from the real ones. */
-  function accounts(): Account[] {
+  /** The ones that are shown; no other is ever asked. */
+  function accounts(): Shown[] {
     const { fakeAgents, usage } = settings.get();
-    const shows = (cli: UsageCli) => usage[cli] === "always" || (usage[cli] === "auto" && sessions.inUse(cli, now() - IN_USE_MS, fakeAgents));
-    return ACCOUNTS.filter(({ cli }) => shows(cli)).map((account) => (fakeAgents ? { ...account, id: `fake-${account.id}` } : account));
+    const all = options.accounts.rows();
+    const hasAdded = (cli: UsageCli) => all.some((account) => account.cli === cli && account.configDir !== null);
+    const shows = (cli: UsageCli) => usage[cli] === "always" || (usage[cli] === "auto" && (hasAdded(cli) || sessions.inUse(cli, now() - IN_USE_MS, fakeAgents)));
+    return all.filter(({ cli }) => shows(cli)).map((account) => ({ ...account, key: fakeAgents ? `fake-${account.id}` : account.id }));
   }
+  /** Until its sign-in is over there is nothing to ask it. */
+  const signingIn = ({ id }: Shown) => sessions.inAccount(id).some((session) => session.signIn);
 
-  function stateOf(id: string): State {
-    let state = states.get(id);
-    if (!state) states.set(id, (state = { reading: store.get(id), problem: null, triedAt: null, failures: 0 }));
+  function stateOf(key: string): State {
+    let state = states.get(key);
+    if (!state) states.set(key, (state = { reading: store.get(key), problem: null, triedAt: null, failures: 0 }));
     return state;
   }
 
   function get(): Usage {
     return {
       fake: settings.get().fakeAgents,
-      accounts: accounts().map(({ id, cli, name }) => {
-        const { reading, problem } = stateOf(id);
-        return { id, cli, name, reading, problem, checking: current === id || wanted.has(id) };
+      accounts: accounts().map(({ id, cli, name, color, key }) => {
+        const { reading, problem } = stateOf(key);
+        return { id, cli, name, color, reading, problem, checking: current === key || wanted.has(key) };
       }),
     };
   }
 
   const changed = () => listeners.forEach((listener) => listener());
 
-  function isDue(id: string, maxAgeMs: number): boolean {
-    const { reading, triedAt, failures } = stateOf(id);
+  function isDue({ key }: Shown, maxAgeMs: number): boolean {
+    const { reading, triedAt, failures } = stateOf(key);
     if (triedAt !== null && failures > 0) return now() - triedAt >= Math.min(RETRY_MS * 2 ** (failures - 1), RETRY_MAX_MS);
     if (!reading) return true;
     const readAt = Date.parse(reading.at);
@@ -104,11 +110,11 @@ export function createUsage(options: UsageOptions) {
     return reset || Math.abs(now() - readAt) >= maxAgeMs; // (a reading from the future: the clock was changed)
   }
 
-  function want(due: (account: Account) => boolean) {
+  function want(due: (account: Shown) => boolean) {
     if (aborter.signal.aborted) return;
-    const more = accounts().filter((account) => account.id !== current && !wanted.has(account.id) && due(account));
+    const more = accounts().filter((account) => account.key !== current && !wanted.has(account.key) && due(account) && !signingIn(account));
     if (more.length === 0) return;
-    for (const { id } of more) wanted.add(id);
+    for (const { key } of more) wanted.add(key);
     changed();
     if (current === null) void work();
   }
@@ -116,47 +122,47 @@ export function createUsage(options: UsageOptions) {
   /** Asks the wanted accounts, one after the other. */
   async function work() {
     for (;;) {
-      const account = accounts().find(({ id }) => wanted.has(id));
+      const account = accounts().find(({ key }) => wanted.has(key));
       if (!account) break;
-      wanted.delete(account.id);
-      current = account.id;
+      wanted.delete(account.key);
+      current = account.key;
       const answer = await ask(account);
       current = null;
       if (aborter.signal.aborted) return;
-      settle(account, answer);
+      if (options.accounts.rows().some(({ id }) => id === account.id)) settle(account, answer); // (else it was removed meanwhile)
       changed();
     }
     wanted.clear(); // what is left is no longer shown
   }
 
-  async function ask(account: Account): Promise<Answer> {
+  async function ask(account: Shown): Promise<Answer> {
     try {
       mkdirSync(cwd, { recursive: true, mode: 0o700 });
-      return await read(account, { env: options.env, cwd, fakeAgentBin: settings.get().fakeAgents ? options.fakeAgentBin : null, signal: aborter.signal });
+      return await read({ cli: account.cli, variables: variablesOf(account, home) }, { env: options.env, cwd, fakeAgentBin: settings.get().fakeAgents ? options.fakeAgentBin : null, signal: aborter.signal });
     } catch (err) {
-      log(`usage of ${account.id} could not be read: ${(err as Error).message}`);
+      log(`usage of ${account.key} could not be read: ${(err as Error).message}`);
       return { problem: { kind: "failed", detail: "could not be started" } };
     }
   }
 
-  function settle({ id }: Account, answer: Answer) {
-    const state = stateOf(id);
+  function settle({ key }: Shown, answer: Answer) {
+    const state = stateOf(key);
     state.triedAt = now();
     if ("reading" in answer) {
       state.reading = { at: new Date(now()).toISOString(), ...answer.reading };
       state.problem = null;
       state.failures = 0;
-      return store.save(id, state.reading);
+      return store.save(key, state.reading);
     }
     state.problem = answer.problem;
     state.failures += 1;
     if (answer.problem.kind === "failed") return;
     // Nobody is signed in there any more: the old numbers are no longer anybody's.
     state.reading = null;
-    store.remove(id);
+    store.remove(key);
   }
 
-  const routine = () => want(({ id }) => isDue(id, ROUTINE_MS));
+  const routine = () => want((account) => isDue(account, ROUTINE_MS));
 
   const shownNow = () => accounts().map(({ id }) => id).join();
   let shown = shownNow();
@@ -169,13 +175,16 @@ export function createUsage(options: UsageOptions) {
     if (pages > 0) routine();
   }
 
+  function lookAgain() {
+    shown = shownNow();
+    changed();
+    if (pages > 0) routine();
+  }
+
   const unsubscribe = [
     sessions.onChange(lookAtUse),
-    settings.onChange(() => {
-      shown = shownNow();
-      changed();
-      if (pages > 0) routine();
-    }),
+    settings.onChange(lookAgain),
+    options.accounts.onChange(lookAgain),
   ];
 
   function tick() {
@@ -199,13 +208,17 @@ export function createUsage(options: UsageOptions) {
       timers.forEach((timer) => timer.unref());
       if (pages === 0) wanted.clear();
     },
-    /** An agent has finished a turn. */
-    turnDone(agent: AgentKind | undefined) {
-      if (pages > 0) want(({ id, cli }) => cli === agent && isDue(id, TURN_DONE_MS));
+    /** The agent in a session of this account has finished a turn. */
+    turnDone(id: string | null | undefined) {
+      if (pages > 0) want((account) => account.id === id && isDue(account, TURN_DONE_MS));
+    },
+    /** A sign-in for this account is over, well or not: somebody is waiting to see which. */
+    signInEnded(id: string | null) {
+      want((account) => account.id === id);
     },
     /** Somebody is looking at the numbers; `refresh`: and wants new ones now. */
     ask(refresh: boolean) {
-      want(({ id }) => refresh || isDue(id, OPENED_MS));
+      want((account) => refresh || isDue(account, OPENED_MS));
     },
     close() {
       aborter.abort();

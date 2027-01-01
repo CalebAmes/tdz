@@ -1,6 +1,7 @@
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
 import { useWeather } from '../hooks/useWeather.ts';
+import { AccountsList } from '../components/accounts/AccountsList.tsx';
 import { Choice } from '../components/Choice.tsx';
 import { PageHead } from '../components/PageHead.tsx';
 import { Panel } from '../components/Panel.tsx';
@@ -79,6 +80,10 @@ export function System() {
       <SignalsPanel />
       <Panel title="tmux" jp="ティーマックス" accent="steel">
         <TmuxSettings />
+      </Panel>
+      <Panel title="Accounts" jp="アカウント" accent="steel">
+        <p className="sys__lead dim">Use more than one Claude Code account: sign in to each once, see what each has left under Usage, and pick one when you start a session.</p>
+        <AccountsList />
       </Panel>
       <Panel title="Usage" jp="使用量" accent="steel">
         <p className="sys__lead dim">

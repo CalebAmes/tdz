@@ -7,8 +7,8 @@ import type { ChildProcess } from "node:child_process";
 import { setPriority } from "node:os";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
-import type { UsageCli } from "../../../shared/api.ts";
-import { shellInvocation, shellQuote, terminalEnv } from "../sessions/command.ts";
+import { exportLines } from "../accounts/variables.ts";
+import { shellInvocation, terminalEnv } from "../sessions/command.ts";
 
 /** Behind everything a person waits for (0 is normal, 19 the lowest). */
 const NICENESS = 10;
@@ -26,8 +26,8 @@ export type Send = (message: Message) => void;
 export type Exchange<T> = {
   /** As a person would type it. */
   command: string;
-  /** The account's config folder; null: the CLI's usual one. */
-  configDir: string | null;
+  /** The account's, set inside the shell, after the person's own shell files. */
+  variables: Record<string, string>;
   cwd: string;
   env: Record<string, string>;
   timeoutMs: number;
@@ -45,17 +45,13 @@ export type Ending<T> = {
   leftover: (() => boolean) | null;
 };
 
-const CONFIG_VARIABLE: Record<UsageCli, string> = { claude: "CLAUDE_CONFIG_DIR", codex: "CODEX_HOME" };
-
 /** The environment sessions get, without what an agent or tmux around the server left in it. */
 export function readerEnv(base: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(terminalEnv(base)).filter(([key]) => !/^(CLAUDE|TMUX)/.test(key)));
 }
 
-export async function converse<T>(cli: UsageCli, exchange: Exchange<T>): Promise<Ending<T>> {
-  const { file, args } = shellInvocation(exchange.command, exchange.env);
-  // set inside the shell, after the person's own profile files
-  if (exchange.configDir !== null) args.push(`export ${CONFIG_VARIABLE[cli]}=${shellQuote(exchange.configDir)}\n${args.pop()}`);
+export async function converse<T>(exchange: Exchange<T>): Promise<Ending<T>> {
+  const { file, args } = shellInvocation(exchange.command, exchange.env, undefined, exportLines(exchange.variables));
 
   // Its own process group, so that everything it starts can be ended with it.
   const child = spawn(file, args, { cwd: exchange.cwd, env: exchange.env, stdio: [exchange.begin ? "pipe" : "ignore", "pipe", "ignore"], detached: true });

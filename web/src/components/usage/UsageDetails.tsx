@@ -4,7 +4,11 @@ import { errorText, readUsage } from '../../api.ts';
 import { formatAgo } from '../../format.ts';
 import { useNow } from '../../hooks/useNow.ts';
 import { creditsWords, isStale, limitTone, percentText, problemWords, resetWords, usedPercent } from '../../lib/usage.ts';
+import { signInOf } from '../../lib/accounts.ts';
+import { showAddAccount } from '../../stores/accounts.ts';
+import { useSessions } from '../../stores/sessions.tsx';
 import { receiveUsage } from '../../stores/usage.ts';
+import { SignInButton } from '../accounts/SignInButton.tsx';
 import { Button } from '../Button.tsx';
 import { UsageBar, UsageMark } from './UsageFigure.tsx';
 
@@ -27,18 +31,24 @@ function Limit({ limit, now }: { limit: UsageLimit; now: number }) {
   );
 }
 
-function Account({ account, now }: { account: UsageAccount; now: number }) {
+function Account({ account, now, onLeave }: { account: UsageAccount; now: number; onLeave: () => void }) {
   const { reading } = account;
   const problem = problemWords(account);
+  const signingIn = signInOf(useSessions().sessions, account.id);
   return (
     <section className={'uacc' + (reading && isStale(reading, now) ? ' is-stale' : '')} aria-label={account.name}>
       <header className="uacc__head">
-        <UsageMark cli={account.cli} />
+        <UsageMark of={account} />
         <h3 className="uacc__name">{account.name}</h3>
         {reading?.plan && <span className="tag tag--dim">{reading.plan}</span>}
-        <span className="uacc__at mono">{reading ? 'read ' + formatAgo(Date.parse(reading.at), now) : account.checking ? 'reading' : ''}</span>
+        <span className="uacc__at mono">{reading ? 'read ' + formatAgo(Date.parse(reading.at), now) : account.checking && !signingIn ? 'reading' : ''}</span>
       </header>
-      {problem && <p className="uacc__problem">{problem}</p>}
+      {signingIn ? <p className="uacc__problem">Signing in.</p> : problem && <p className="uacc__problem">{problem}</p>}
+      {account.cli === 'claude' && (signingIn || account.problem?.kind === 'signed-out') && (
+        <div className="uacc__signin">
+          <SignInButton account={account.id} signingIn={signingIn !== null} onLeave={onLeave} />
+        </div>
+      )}
       {reading && reading.limits.length > 0 && (
         <ul className="uacc__limits">
           {reading.limits.map((limit, i) => (
@@ -83,20 +93,20 @@ export function UsageHead({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Every limit of every account: what the desktop's panel and the phone's sheet both show. */
-export function UsageDetails({ usage }: { usage: Usage }) {
+/** Every limit of every account: what the desktop's panel and the phone's sheet both show. `onLeave`: something in it leads elsewhere. */
+export function UsageDetails({ usage, onLeave }: { usage: Usage; onLeave: () => void }) {
   const now = useNow(USAGE_TICK_MS);
   return (
     <>
       {usage.fake && <p className="umadeup">Stand-in agents are on: these numbers are made up.</p>}
       {usage.accounts.map((account) => (
-        <Account key={account.id} account={account} now={now} />
+        <Account key={account.id} account={account} now={now} onLeave={onLeave} />
       ))}
     </>
   );
 }
 
-export function UsageFoot({ usage, reader }: { usage: Usage; reader: ReturnType<typeof useUsageReader> }) {
+export function UsageFoot({ usage, reader, onLeave }: { usage: Usage; reader: ReturnType<typeof useUsageReader>; onLeave: () => void }) {
   return (
     <>
       {reader.failure && (
@@ -104,6 +114,16 @@ export function UsageFoot({ usage, reader }: { usage: Usage; reader: ReturnType<
           {reader.failure}
         </p>
       )}
+      <Button
+        size="sm"
+        className="upanel__add"
+        onClick={() => {
+          onLeave();
+          showAddAccount(true);
+        }}
+      >
+        + Add account
+      </Button>
       <Button size="sm" className="upanel__refresh" busy={usage.accounts.some((account) => account.checking)} onClick={reader.refresh}>
         Refresh
       </Button>

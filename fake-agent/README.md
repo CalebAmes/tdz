@@ -35,6 +35,7 @@ answered on plain stdout and the program exits.
 | `claude` / `claude "prompt"` | interactive, optionally with a first prompt |
 | `claude -p "prompt"` | one-shot: prints the answer only |
 | `claude -p "/usage"` | prints made-up limits; with `--output-format stream-json` as the real one does (see "Usage") |
+| `claude auth login` | pretends to sign in: Enter succeeds, `no` is a wrong code, Ctrl-C leaves (see "Usage") |
 | `claude -c` | continue the latest conversation of this folder |
 | `claude -r [id]` | resume by id; without an id, pick from a list |
 | `--model <name>`, `--dangerously-skip-permissions`, `--version`, `--help` | |
@@ -114,7 +115,8 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 | `crash` | fail with an error, exit code 1 |
 | `exit N` | answer, then exit with code N |
 
-`write` is the only thing that ever writes outside the state folder.
+`write` and `claude auth login` are the only things that ever write outside the state folder; the latter writes one marker
+file into the folder `CLAUDE_CONFIG_DIR` names.
 
 ### Usage
 
@@ -133,6 +135,10 @@ both, or one each: `claude=high,codex=hang`.
 | `signed-out` | nobody is signed in |
 | `broken` | output that is cut off |
 | `hang` | never answers and ignores a polite end |
+
+With `CLAUDE_CONFIG_DIR` set, claude answers for the account in that folder instead: with the scene in its own file
+`usage` if it has one, signed out until `claude auth login` was run with that folder, and after that with other
+percentages than the first account's.
 
 ### Exit codes
 
@@ -174,6 +180,7 @@ and times. Resuming prints the saved transcript and carries on in the same file.
 | `src/live.ts`, `src/inline.ts` | the inline UI shared by claude and codex |
 | `src/flavors/claude.ts`, `codex.ts` | their looks ("skins" for the inline UI) |
 | `src/flavors/opencode.ts` | the full-screen UI |
+| `src/login.ts` | `claude auth login` |
 | `src/usage.ts` | the made-up limits of `/usage` and `app-server` |
 | `src/oneshot.ts` | plain output for `-p` / `exec` / `run` |
 

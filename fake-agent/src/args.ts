@@ -38,6 +38,8 @@ export type Parsed =
   | { kind: 'version' }
   /** claude -p /usage: how much of the limits is used (see usage.ts). */
   | { kind: 'usage'; json: boolean }
+  /** claude auth login (see login.ts). */
+  | { kind: 'login' }
   /** codex app-server: questions and answers as lines of JSON (see usage.ts). */
   | { kind: 'app-server' }
   | { kind: 'error'; message: string };
@@ -168,6 +170,7 @@ export function parseArgs(flavor: Flavor, argv: string[]): Parsed {
   const joined = (words: string[]) => (words.length > 0 ? words.join(' ') : null);
 
   if (flavor === 'claude') {
+    if (positionals.length === 2 && positionals[0] === 'auth' && positionals[1] === 'login') return { kind: 'login' };
     options.oneShot = flags.has('print');
     options.prompt = joined(positionals);
     if (options.oneShot && options.prompt === '/usage') return { kind: 'usage', json: flags.get('format') === 'stream-json' };
@@ -223,6 +226,7 @@ export function versionText(flavor: Flavor): string {
 const USAGE: Record<Flavor, string[]> = {
   claude: [
     'Usage: claude [options] [prompt]',
+    '       claude auth login                  pretend to sign in; the sign-in is kept in CLAUDE_CONFIG_DIR',
     '',
     'Fake Claude Code: starts an interactive session, or answers once with -p.',
     '',

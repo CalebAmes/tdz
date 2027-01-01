@@ -11,11 +11,13 @@ export type AgentMeta = {
   hidden: boolean;
   /** The project folder last used with this agent (absolute), offered again next time. */
   project: string | null;
+  /** The account its sessions start in; null: none in particular. */
+  account: string | null;
 };
-export const NO_META: AgentMeta = { profileId: null, command: null, note: "", color: null, hidden: false, project: null };
+export const NO_META: AgentMeta = { profileId: null, command: null, note: "", color: null, hidden: false, project: null, account: null };
 
-type Row = { path: string; profile_id: string | null; command: string | null; note: string; color: string | null; hidden: number; project: string | null };
-const toMeta = (row: Row): AgentMeta => ({ profileId: row.profile_id, command: row.command, note: row.note, color: row.color, hidden: row.hidden === 1, project: row.project });
+type Row = { path: string; profile_id: string | null; command: string | null; note: string; color: string | null; hidden: number; project: string | null; account: string | null };
+const toMeta = (row: Row): AgentMeta => ({ profileId: row.profile_id, command: row.command, note: row.note, color: row.color, hidden: row.hidden === 1, project: row.project, account: row.account });
 
 /** Escapes the LIKE wildcards in a path, for "everything below this folder". */
 const likePrefix = (dir: string) => dir.replace(/[\\%_]/g, (char) => "\\" + char) + "/%";
@@ -35,10 +37,10 @@ export function createAgentMetaStore(db: Db) {
       return new Map(rows.map((row) => [row.path, toMeta(row)]));
     },
     set(path: string, meta: AgentMeta): void {
-      db.prepare(`INSERT INTO agent_meta (path, profile_id, command, note, color, hidden, project) VALUES (?, ?, ?, ?, ?, ?, ?)
+      db.prepare(`INSERT INTO agent_meta (path, profile_id, command, note, color, hidden, project, account) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(path) DO UPDATE SET profile_id = excluded.profile_id, command = excluded.command, note = excluded.note, color = excluded.color,
-          hidden = excluded.hidden, project = excluded.project`)
-        .run(path, meta.profileId, meta.command, meta.note, meta.color, meta.hidden ? 1 : 0, meta.project);
+          hidden = excluded.hidden, project = excluded.project, account = excluded.account`)
+        .run(path, meta.profileId, meta.command, meta.note, meta.color, meta.hidden ? 1 : 0, meta.project, meta.account);
     },
   };
 }

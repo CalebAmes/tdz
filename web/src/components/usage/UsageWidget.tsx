@@ -15,10 +15,10 @@ function Panel({ id, usage, onClose }: { id: string; usage: Usage; onClose: () =
     <div className="upanel" id={id} role="dialog" aria-label="Usage" tabIndex={-1} ref={ref}>
       <UsageHead onClose={onClose} />
       <div className="upanel__body">
-        <UsageDetails usage={usage} />
+        <UsageDetails usage={usage} onLeave={onClose} />
       </div>
       <footer className="upanel__foot">
-        <UsageFoot usage={usage} reader={reader} />
+        <UsageFoot usage={usage} reader={reader} onLeave={onClose} />
       </footer>
     </div>
   );
@@ -89,7 +89,7 @@ export function UsageWidget() {
         {usage.fake && <span className="usage__madeup">Made up</span>}
         {summaries.map((s) => (
           <span key={s.id} className={'urow mono' + (s.stale ? ' is-stale' : '')}>
-            <UsageMark cli={s.cli} />
+            <UsageMark of={s} />
             <span className="urow__name">{s.name}</span>
             <span className="urow__note">{s.note}</span>
             <span className={'urow__percent unum unum--' + s.tone}>{s.figure}</span>

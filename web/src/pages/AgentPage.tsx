@@ -178,10 +178,10 @@ export function AgentPage() {
         <LaunchPicker
           agent={detail}
           onClose={() => setChoosingLaunch(false)}
-          onPick={async (launch) => {
+          onPick={async (launch, account) => {
             // a profile replaces a command of its own and the other way round
             epoch.current++;
-            const summary = await patchAgentMeta({ path: detail.path, profileId: 'profileId' in launch ? launch.profileId : null, command: 'command' in launch ? launch.command : null });
+            const summary = await patchAgentMeta({ path: detail.path, profileId: 'profileId' in launch ? launch.profileId : null, command: 'command' in launch ? launch.command : null, account });
             epoch.current++;
             setDetail((d) => (d ? { ...d, ...summary } : d));
             putAgent(summary);

@@ -1,0 +1,216 @@
+/* ---- "Add account" ---- */
+.addacc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.addacc .toggle__label {
+  overflow-wrap: anywhere;
+}
+.addacc__next {
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-bright);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.addacc__title {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.addacc__next ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding-left: 1.3em;
+}
+.addacc__next li {
+  overflow-wrap: anywhere;
+}
+.addacc__next .mono {
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+/* ---- the choice at a start: a tile per account, with what it has used ---- */
+.newsess__account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.accpick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+  gap: var(--sp-2);
+}
+.accpick__one {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-bright);
+  border-left: 4px solid var(--agent);
+  background: var(--bg-1);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.accpick__one.is-selected {
+  border-color: var(--agent);
+  box-shadow: inset 0 0 0 1px var(--agent);
+}
+/* the same tick as on a profile's tile */
+.accpick__one.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 12px;
+  height: 7px;
+  border-bottom: 3px solid var(--agent);
+  border-left: 3px solid var(--agent);
+  transform: rotate(-45deg);
+}
+.accpick__name {
+  padding-right: 20px; /* the tick's */
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.accpick__used {
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+}
+.accpick__used.is-stale {
+  opacity: 0.6;
+}
+.accpick__note {
+  color: var(--text-faint);
+}
+.accpick__one .ubar {
+  margin-top: auto;
+}
+
+/* ---- around the terminal of a sign-in ---- */
+.signin {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-2) calc(var(--sp-3) + var(--safe-r)) var(--sp-2) calc(var(--sp-3) + var(--safe-l));
+  border-bottom: 1px solid var(--line-bright);
+  background: var(--bg-1);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.signin strong {
+  color: var(--text);
+}
+.signin--ready,
+.signin--not {
+  border-top: 1px solid var(--line-bright);
+  border-left: 4px solid var(--jade);
+}
+.signin--not {
+  border-left-color: var(--amber);
+}
+.signin__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
+}
+.signin__head .mono {
+  font-size: 0.8125rem;
+}
+.signin__warn {
+  color: var(--amber);
+}
+.signin__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding-top: 4px;
+}
+
+/* ---- the list on the System page ---- */
+.accs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.accs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.accs__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.accs__what {
+  flex: 1 1 260px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  min-width: 0;
+}
+.accs__name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.accs__facts {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.accs__place {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.accs__place .mono {
+  font-size: 0.8125rem;
+}
+.accs__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.accs__rename {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+.accs__rename .field {
+  flex: 1 1 200px;
+}
+.accs__add {
+  align-self: flex-start;
+}

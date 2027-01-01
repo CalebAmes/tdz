@@ -23,7 +23,7 @@ import type {
   TextFile,
 } from '../../shared/api.ts';
 import type { KbEntry, KbHit, KbSource } from '../../shared/api.ts';
-import type { PushDevice, PushInfo, Usage } from '../../shared/api.ts';
+import type { Account, AccountPlan, PushDevice, PushInfo, Usage } from '../../shared/api.ts';
 import type { GitInfo, TmuxLayout, TmuxPane, TmuxSession, TmuxStatus, Worktree } from '../../shared/api.ts';
 
 export class ApiError extends Error {
@@ -243,3 +243,12 @@ export const sendTestPush = (deviceId?: string) => api<void>('/push/test', { met
 export const getUsage = (signal?: AbortSignal) => api<Usage>('/usage', { signal });
 /** Somebody is looking: what is not fresh is read again, with `refresh` everything. The readings follow over the events socket. */
 export const readUsage = (refresh: boolean) => api<Usage>('/usage/read', { method: 'POST', body: { refresh } });
+
+// ---- accounts ----
+export const getAccounts = (signal?: AbortSignal) => api<Account[]>('/accounts', { signal });
+export const planAccount = (name: string, signal?: AbortSignal) => api<AccountPlan>('/accounts/plan?name=' + encodeURIComponent(name), { signal });
+export const addAccount = (input: { cli: 'claude'; name: string; share: boolean }) => api<Account>('/accounts', { method: 'POST', body: input });
+export const renameAccount = (accountId: string, name: string) => api<Account>('/accounts/' + id(accountId), { method: 'PATCH', body: { name } });
+export const removeAccount = (accountId: string) => api<void>('/accounts/' + id(accountId), { method: 'DELETE' });
+/** A session with the CLI's own sign-in for this account. */
+export const signInToAccount = (accountId: string, size: { cols?: number; rows?: number }) => api<Session>('/accounts/' + id(accountId) + '/sign-in', { method: 'POST', body: size, timeoutMs: 15000 });

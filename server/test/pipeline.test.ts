@@ -27,7 +27,7 @@ function recordingHooks(): { hookLaunch: HookLaunch; calls: HookLaunchInput[] } 
     },
   };
 }
-const request = (over: Partial<LaunchRequest> = {}): LaunchRequest => ({ id: "abcdefghij", sessionDir: "/data/sessions/abcdefghij", token: "s3cret", command: "claude -r", cwd: "/work/app", project: null, tmux: null, ...over });
+const request = (over: Partial<LaunchRequest> = {}): LaunchRequest => ({ id: "abcdefghij", sessionDir: "/data/sessions/abcdefghij", token: "s3cret", command: "claude -r", cwd: "/work/app", project: null, setup: "", tmux: null, ...over });
 const around = (hookLaunch: HookLaunch, over: Partial<LaunchSurroundings> = {}): LaunchSurroundings => ({
   env: { SHELL: "/bin/zsh", PATH: "/usr/bin", TDZ_PORT: "3333", TMUX: "/tmp/tmux-1/default,1,0", LANG: "en_GB.UTF-8" },
   settings: { fakeAgents: true, hooks: hooksOn },
