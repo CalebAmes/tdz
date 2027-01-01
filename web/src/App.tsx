@@ -8,8 +8,9 @@ import { SessionsProvider } from './stores/sessions.tsx';
 import { SettingsProvider } from './stores/settings.tsx';
 import { AgentsProvider } from './stores/agents.tsx';
 import { useIsDesktop } from './hooks/useMediaQuery.ts';
-import { noteSession, placeInZen, useToggleZen, useZen, useZenOffered } from './hooks/useZen.ts';
+import { noteSession, placeInZen, useToggleZen, useZen, useZenOffered, useZenPicking } from './hooks/useZen.ts';
 import { useCommandKey } from './lib/shortcuts.ts';
+import { ZenPicker } from './components/zen/ZenPicker.tsx';
 import { useCurrentPageTitle } from './hooks/usePageTitle.ts';
 import { Background } from './components/Background.tsx';
 import { TitleCard } from './components/TitleCard.tsx';
@@ -50,6 +51,7 @@ export function App() {
   // Zen mode has the sessions only. However another page's address is come by (a link, a notification,
   // Back), the sessions are drawn for it at once, and the address follows.
   const zen = useZen();
+  const picking = useZenPicking();
   const toggleZen = useToggleZen();
   useCommandKey('.', useZenOffered() ? toggleZen : null);
   const instead = zen ? placeInZen(asked.pathname) : null;
@@ -121,6 +123,7 @@ export function App() {
                   <TitleCard />
                   <AddAccountDialog />
                   {creating && <NewSessionDialog onClose={() => (background ? navigate(-1) : navigate('/sessions', { replace: true }))} />}
+                  {picking && <ZenPicker /> /* (last: over any other dialog) */}
                 </div>
               </AgentsProvider>
             </SettingsProvider>

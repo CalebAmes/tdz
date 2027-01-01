@@ -1,6 +1,7 @@
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
 import { useWeather } from '../hooks/useWeather.ts';
+import { useZenOffered } from '../hooks/useZen.ts';
 import { AccountsList } from '../components/accounts/AccountsList.tsx';
 import { Choice } from '../components/Choice.tsx';
 import { PageHead } from '../components/PageHead.tsx';
@@ -13,6 +14,7 @@ import { RecentRepos } from '../components/git/RecentRepos.tsx';
 import { TmuxSettings } from '../components/tmux/TmuxSettings.tsx';
 import { Toggle } from '../components/Toggle.tsx';
 import { UsageSettings } from '../components/usage/UsageSettings.tsx';
+import { ZenThemeSetting } from '../components/zen/ZenThemes.tsx';
 import type { WeatherChoice } from '../components/city/weather.ts';
 import './System.css';
 
@@ -53,6 +55,7 @@ function WeatherSetting() {
 function Settings() {
   const { calm, setCalm } = useFx();
   const link = useServerLink();
+  const zenOffered = useZenOffered();
   return (
     <Panel title="Settings" jp="設定" accent="red">
       <div className="accent-red">
@@ -64,6 +67,7 @@ function Settings() {
         />
       </div>
       <WeatherSetting />
+      {zenOffered && <ZenThemeSetting />}
       <FakeAgentsToggle />
       <p className="sys__note mono">
         server: {link.status === 'online' ? link.health.hostname + ' · tdz v' + link.health.version : link.status === 'offline' ? 'no signal' : 'linking…'}

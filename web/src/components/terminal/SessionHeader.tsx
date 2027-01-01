@@ -29,6 +29,7 @@ import { SwitchAccountDialog } from '../accounts/SwitchAccount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { WorktreesDialog } from '../git/WorktreesDialog.tsx';
+import { ZenThemeRow } from '../zen/ZenThemes.tsx';
 import type { DockPrefs } from './dockPrefs.ts';
 import { FONT_MAX, FONT_MIN } from './useTermFontSize.ts';
 
@@ -351,6 +352,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 <span>{zen ? 'Text size' : 'TEXT SIZE'}</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
               </div>
+              {zen && <ZenThemeRow />}
               {/* (with a mouse the terminal's own text is selected where it stands) */}
               {(!zen || s.tmux) && (
                 <MenuItem

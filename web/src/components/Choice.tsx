@@ -6,8 +6,8 @@ import './Choice.css';
 export type ChoiceProps<T extends string> = {
   label: ReactNode;
   /** The line under the label. */
-  hint: ReactNode;
-  choices: readonly { choice: T; label: string }[];
+  hint?: ReactNode;
+  choices: readonly { choice: T; label: ReactNode }[];
   /** null: not known (yet). None is pressed then, and none can be. */
   chosen: T | null;
   onChoose: (choice: T) => void;
@@ -23,11 +23,13 @@ export function Choice<T extends string>({ label, hint, choices, chosen, onChoos
         <span className="choice__label" id={id + '-label'}>
           {label}
         </span>
-        <span className="choice__hint" id={id + '-hint'}>
-          {hint}
-        </span>
+        {hint !== undefined && (
+          <span className="choice__hint" id={id + '-hint'}>
+            {hint}
+          </span>
+        )}
       </div>
-      <div className="choice__buttons" role="group" aria-labelledby={id + '-label'} aria-describedby={id + '-hint'}>
+      <div className="choice__buttons" role="group" aria-labelledby={id + '-label'} aria-describedby={hint === undefined ? undefined : id + '-hint'}>
         {choices.map((c) => (
           <Button key={c.choice} size="sm" pressed={chosen === c.choice} disabled={disabled || chosen === null} onClick={() => onChoose(c.choice)}>
             {c.label}

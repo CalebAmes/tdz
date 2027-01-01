@@ -72,7 +72,7 @@ export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
     <aside className="zside" aria-label="Sessions">
       <div className="zlist">
         <button type="button" className="zlist__new" onMouseDown={keepFocus} onClick={() => openNew()} aria-label="New session" title="New session">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
             <path d="M8 3.5v9M3.5 8h9" />
           </svg>
         </button>
