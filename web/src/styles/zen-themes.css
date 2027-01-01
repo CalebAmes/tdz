@@ -1,8 +1,8 @@
 /*
  * The colors of zen mode, one block per theme (<html data-zen="...">, hooks/useZen.ts): the names of tokens.css
- * in another light. Each is one flat ground with a hue of its own; what lies over it is the same hue,
+ * in another light. Each is one flat ground, all but the last with a hue of its own; what lies over it is the same hue,
  * lighter. --red is the accent, --rose "your turn", --jade "busy"; sand (--amber) is "needs you" and coral
- * (--danger) what went wrong in all four. Text is at least 4.5:1 on every ground.
+ * (--danger) what went wrong in all of them. Text is at least 4.5:1 on every ground.
  * A swatch (components/zen/ZenThemes.tsx) takes its colors from the same block.
  */
 /* Deep sea: teal and navy */
@@ -283,4 +283,74 @@
   --term-selection: rgb(127 181 220 / 0.28);
   --tmux-bar: #38414b; /* tmux's own status line */
   --tmux-bar-text: #bacedd;
+}
+
+/* Night city: the near-black of the app's theme of that name, with its text and terminal; the accent is a pale blue, not its red */
+:root[data-zen='night-city'],
+.zswatch--night-city {
+  --bg-0: #0a0c10;
+  --bg-0-rgb: 10 12 16;
+  --bg-1: #0e1116;
+  --bg-1-rgb: 14 17 22;
+  --bg-2: #12161c;
+  --bg-3: #1b2028;
+  --line: #1d232b;
+  --line-bright: #2e3640;
+  --text: #dfdcd3;
+  --text-rgb: 223 220 211;
+  --text-dim: #a3a7ab;
+  --text-faint: #8b929b;
+  --text-bright: #f3f0e8;
+  --text-warm: #ddd6c6;
+  --red: #a9c5e1;
+  --red-rgb: 169 197 225;
+  --red-lit: #bcd5ee;
+  --red-pressed: #95b1cd;
+  --crimson: #3a4a5a;
+  --crimson-rgb: 58 74 90;
+  --pink: #85b5ec;
+  --pink-rgb: 133 181 236;
+  --rose: #85b5ec;
+  --rose-rgb: 133 181 236;
+  --amber: #f0c279;
+  --amber-rgb: 240 194 121;
+  --steel: #8b97a5;
+  --steel-rgb: 139 151 165;
+  --jade: #6fbd9d;
+  --jade-rgb: 111 189 157;
+  --danger: #f39d92;
+  --danger-rgb: 243 157 146;
+  --state-quiet: #8b929b;
+  --state-quiet-rgb: 139 146 155;
+  --agent-claude: #9dceb7;
+  --agent-claude-rgb: 157 206 183;
+  --agent-codex: #93c5e6;
+  --agent-codex-rgb: 147 197 230;
+  --agent-opencode: #b1b6eb;
+  --agent-opencode-rgb: 177 182 235;
+  --agent-shell: #aeb4bb;
+  --agent-shell-rgb: 174 180 187;
+  --agent-custom: #c6afe2;
+  --agent-custom-rgb: 198 175 226;
+  --term-fg: #d6d3ca;
+  --ansi-black: #232a33;
+  --ansi-bright-black: #8b929b;
+  --ansi-red: #e5776b;
+  --ansi-bright-red: #f09c91;
+  --ansi-green: #82bd97;
+  --ansi-bright-green: #a6d6b5;
+  --ansi-yellow: #dcb06a;
+  --ansi-bright-yellow: #edcb92;
+  --ansi-blue: #85a9d2;
+  --ansi-bright-blue: #abc7e6;
+  --ansi-magenta: #b99ccb;
+  --ansi-bright-magenta: #d2bbe0;
+  --ansi-cyan: #7fb9bd;
+  --ansi-bright-cyan: #a5d4d6;
+  --ansi-white: #c6c6c1;
+  --ansi-bright-white: #f3f0e8;
+  --state-offline-rgb: 139 146 155;
+  --term-selection: rgb(122 146 172 / 0.3);
+  --tmux-bar: #1c2631; /* tmux's own status line */
+  --tmux-bar-text: #b0c6dc;
 }

@@ -892,8 +892,8 @@ foot of the list leaves. Remembered on this device (`tdz.zen`), offered only wit
   last blocks of `tokens.css`, the colors in `styles/zen-themes.css`. `styles/plain.css` (shared with the quiet themes) and `styles/zen.css` hold what tokens cannot
   say. Dialogs, menus and the terminal are the same components; only the list is another one.
 - **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
-  letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and turns sea green.
-- **Four themes**, chosen on the SYSTEM page or in the terminal's "..." menu (`tdz.zen.theme`). With none
+  letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and takes the theme's color (sea green in Deep sea).
+- **Five themes**, chosen on the SYSTEM page or in the terminal's "..." menu (`tdz.zen.theme`). With none
   chosen yet, zen mode opens with a picker (`ZenPicker.tsx`) that cannot be passed. A new one is a line in
   `ZEN_THEMES` (`lib/zen.ts`) and a block in `zen-themes.css`; a test checks that none lacks a color.
 - **Every other page leads to the sessions** (`zenPlace`, used in `App.tsx`).

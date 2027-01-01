@@ -15,10 +15,20 @@
   background: var(--red);
 }
 
-/* in the menu: four beside each other, the name under each */
+/* on the System page: three and two where five do not fit */
+.choice:has(.zswatch) {
+  container-type: inline-size;
+}
+@container (max-width: 599px) {
+  .choice__buttons:has(.zswatch) {
+    max-width: 400px;
+  }
+}
+
+/* in the menu: five beside each other, the name under each */
 .zthemes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 2px;
   padding: 4px 4px 6px;
 }

@@ -19,13 +19,18 @@ test('the stored theme; without one zen mode asks', () => {
 });
 
 test('the arrow keys in the picker', () => {
-  assert.equal(nextSwatch('ArrowRight', 0, 4), 1);
-  assert.equal(nextSwatch('ArrowRight', 3, 4), 0, 'round at the end');
-  assert.equal(nextSwatch('ArrowLeft', 0, 4), 3);
-  assert.equal(nextSwatch('ArrowDown', 0, 4), 1, 'one row: like right');
-  assert.equal(nextSwatch('ArrowDown', 1, 2), 3, 'two rows');
-  assert.equal(nextSwatch('ArrowUp', 1, 2), 3);
-  assert.equal(nextSwatch('Enter', 1, 4), null);
+  const from = (key: string, columns: number) => ZEN_THEMES.map((_, at) => nextSwatch(key, at, columns));
+  for (const columns of [5, 3, 2]) {
+    assert.deepEqual(from('ArrowRight', columns), [1, 2, 3, 4, 0], 'to every one, and round at the end');
+    assert.deepEqual(from('ArrowLeft', columns), [4, 0, 1, 2, 3]);
+  }
+  assert.deepEqual(from('ArrowDown', 5), [1, 2, 3, 4, 0], 'one row: like right');
+  assert.deepEqual(from('ArrowUp', 5), [4, 0, 1, 2, 3]);
+  assert.deepEqual(from('ArrowDown', 3), [3, 4, 4, 0, 1], 'three and two');
+  assert.deepEqual(from('ArrowUp', 3), [3, 4, 4, 0, 1]);
+  assert.deepEqual(from('ArrowDown', 2), [2, 3, 4, 4, 0], 'two, two and one');
+  assert.deepEqual(from('ArrowUp', 2), [4, 4, 0, 1, 2]);
+  assert.equal(nextSwatch('Enter', 1, 5), null);
 });
 
 test('every theme has all the colors', () => {

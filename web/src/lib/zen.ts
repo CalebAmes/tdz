@@ -14,16 +14,25 @@ export const ZEN_THEMES = [
   { id: 'midnight', name: 'Midnight' },
   { id: 'forest', name: 'Forest' },
   { id: 'slate', name: 'Slate' },
+  { id: 'night-city', name: 'Night city' },
 ] as const;
 export type ZenTheme = (typeof ZEN_THEMES)[number]['id'];
 
 /** The theme this device remembers; null when none was picked yet (or one that no longer exists): zen mode then asks. */
 export const zenTheme = (stored: string | null): ZenTheme | null => ZEN_THEMES.find((theme) => theme.id === stored)?.id ?? null;
 
-/** In the picker: the swatch an arrow key goes to, with `columns` of them in a row, round at the ends; null for any other key. */
+/**
+ * In the picker: the swatch an arrow key goes to, with `columns` of them in a row, round at the ends; null for any
+ * other key. Up and down keep to the column; the last row may be shorter, and then its last one is the nearest.
+ */
 export function nextSwatch(key: string, at: number, columns: number): number | null {
-  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns < ZEN_THEMES.length ? columns : 1, ArrowUp: columns < ZEN_THEMES.length ? -columns : -1 }[key];
-  return step === undefined ? null : (at + step + ZEN_THEMES.length) % ZEN_THEMES.length;
+  const count = ZEN_THEMES.length;
+  const rows = Math.ceil(count / columns);
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[key];
+  if (step === undefined) return null;
+  if (rows === 1 || key === 'ArrowRight' || key === 'ArrowLeft') return (at + step + count) % count;
+  const row = (Math.floor(at / columns) + step + rows) % rows;
+  return Math.min(row * columns + (at % columns), count - 1);
 }
 
 /**
