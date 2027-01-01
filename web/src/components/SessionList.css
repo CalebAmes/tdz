@@ -16,7 +16,7 @@
   min-width: 0;
   padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--c);
+  border-left: var(--edge) solid var(--edge-c, var(--c));
   background: var(--bg-2);
   color: var(--text);
   text-decoration: none;
@@ -58,7 +58,7 @@
 }
 .slist__item--turn {
   border-color: rgb(var(--state-turn-rgb) / 0.5);
-  border-left-color: var(--c);
+  border-left-color: var(--edge-c, var(--c));
 }
 /* what the agent said it needs, under its state: two lines of it (the point is often at the end), then cut */
 .slist__said {
@@ -75,7 +75,7 @@
 /* the open one: printed in reverse at its edge, a paper border all round */
 .slist__item.is-selected {
   border-color: var(--text-dim);
-  border-left-color: var(--c);
+  border-left-color: var(--edge-c, var(--c));
   background: var(--bg-3);
   box-shadow: inset 0 -3px 0 var(--red);
 }
@@ -85,8 +85,19 @@
 @media (hover: hover) {
   .slist__item:not(.is-selected):hover {
     border-color: var(--line-bright);
-    border-left-color: var(--c);
+    border-left-color: var(--edge-c, var(--c));
   }
+}
+/* in the person's hand (useReorder.ts): over the others */
+.slist > .is-held {
+  position: relative;
+  z-index: 3;
+}
+.is-held > .slist__item {
+  border-color: var(--text-dim);
+  border-left-color: var(--edge-c, var(--c));
+  background: var(--bg-3);
+  box-shadow: 0 0 0 5px rgb(var(--bg-0-rgb) / 0.9);
 }
 .slist__item:focus-visible {
   outline-offset: -2px;
@@ -133,9 +144,9 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

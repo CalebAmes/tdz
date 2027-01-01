@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Session } from '../../../../shared/api.ts';
+import type { Account, Session } from '../../../../shared/api.ts';
 import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../../../shared/session-name.ts';
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { clockLook, saysLimit, takesClock } from '../../lib/clock.ts';
+import { usePlain } from '../../hooks/useTheme.ts';
+import { useZen } from '../../hooks/useZen.ts';
+import { accountsOf } from '../../lib/accounts.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
+import { ATTACHED_WORDS, switchOffer } from '../../lib/switching.ts';
 import { stopOnlyDetaches, tmuxAttachCommand } from '../../lib/tmux.ts';
 import { WARN_PERCENT } from '../../lib/usage.ts';
+import { useAccounts } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { AgentTag } from '../AgentTag.tsx';
 import { characterOf } from '../characters.ts';
@@ -20,12 +25,15 @@ import { StatusLight } from '../StatusLight.tsx';
 import { StopButton, stopWords, useStopPhase, useStopQuestion } from '../StopButton.tsx';
 import { useToast } from '../Toaster.tsx';
 import { UsageLine, UsageSheet, useUsageLine } from '../usage/UsageSheet.tsx';
+import { UsageMark } from '../usage/UsageFigure.tsx';
 import { ViewerCount } from '../ViewerCount.tsx';
+import { SwitchAccountDialog } from '../accounts/SwitchAccount.tsx';
 import { AgentName } from '../agents/AgentName.tsx';
 import { ClockDialog } from '../clock/ClockDialog.tsx';
 import { ClockIcon, ClockMark } from '../clock/ClockMark.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { WorktreesDialog } from '../git/WorktreesDialog.tsx';
+import { ZenThemeRow } from '../zen/ZenThemes.tsx';
 import type { DockPrefs } from './dockPrefs.ts';
 import { FONT_MAX, FONT_MIN } from './useTermFontSize.ts';
 
@@ -130,6 +138,29 @@ function StopMenuItem({ sessionId, detaches, close }: { sessionId: string; /** i
   );
 }
 
+/**
+ * The account the session is on; a press chooses another. The names of all of them lie in one place, one shown, so the button
+ * is as wide whichever it is and nothing moves with a switch.
+ */
+function AccountButton({ account, all, disabled, onPress }: { account: Account; all: readonly Account[]; disabled: boolean; onPress: () => void }) {
+  const label = 'Switch account (now on ' + account.name + ')';
+  return (
+    <button type="button" className="shead__tool shead__switch" onClick={onPress} disabled={disabled} title={label} aria-label={label}>
+      <UsageMark of={account} />
+      <span className="shead__accounts">
+        {all.map(({ id, name }) => (
+          <span key={id} className={id === account.id ? 'is-shown' : undefined}>
+            {name}
+          </span>
+        ))}
+      </span>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+        <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+      </svg>
+    </button>
+  );
+}
+
 /** The command that reaches this session from a terminal on the machine, when it runs inside a tmux session of its own. */
 const attachCommandOf = (s: Session) => (s.tmux?.role === 'launch' ? tmuxAttachCommand(s.tmux.name) : null);
 /** Does the session's place have anything to offer in a menu (its repository's worktrees; its history and a command to copy, in tmux)? */
@@ -176,9 +207,12 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
  * The bar above a terminal. Desktop shows everything in a row; the phone gets a slim bar
  * (back, light, name) with the rest behind a menu, so the terminal keeps the screen. A session
  * called by its title has its made-up name in small under it; the bar is as tall either way.
+ * Zen mode is the phone's menu with the account beside it, on one line of text.
  */
 export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
-  const desktop = useIsDesktop();
+  const zen = useZen();
+  const plain = usePlain();
+  const desktop = useIsDesktop() && !zen;
   const { home } = useSessions();
   const { display, look, now } = useSessionDisplay(s);
   const actions = useSessionActions();
@@ -186,13 +220,19 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const [worktrees, setWorktrees] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
   const [clockOpen, setClockOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const accounts = useAccounts();
+  const offer = switchOffer(s, accounts);
+  /** Named by the switch, so the kind's label does not show its color too. */
+  const account = offer === 'yes' ? accounts.find(({ id }) => id === s.account) : undefined;
+  const between = s.switching?.phase === 'switching';
   const { line: usage, all: everyUsage, fake: usageFake } = useUsageLine();
   const detached = isTmuxDetached(s); // (not display.state: a detached session whose agent says it needs the person reads NEEDS YOU)
 
   const folder = sessionFolder(s);
   const name = <InlineRename value={sessionName(s)} byline={sessionByline(s)} typed={s.named} editing={renaming} onEditingChange={setRenaming} onRename={(n) => void actions.rename(s.id, n)} />;
   const path = displayPath(folder, home);
-  const light = <StatusLight state={look.light} label={display.label} className="shead__light" />;
+  const light = !zen && <StatusLight state={look.light} label={display.label} className="shead__light" />;
   // what the agent said it needs ("Claude needs your permission to use Bash"): beside its state where there is room
   const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail && !(s.clock && saysLimit(display.detail)) ? display.detail : null;
 
@@ -202,6 +242,8 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
       <ClockMark session={s} />
     </button>
   );
+
+  const accountButton = account && <AccountButton account={account} all={accountsOf(accounts, account.cli)} disabled={between} onPress={() => setSwitching(true)} />;
 
   let tools: ReactNode;
   if (desktop) {
@@ -213,7 +255,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             {said}
           </span>
         )}
-        <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
+        <AgentTag agent={s.agent} fake={s.fake} account={account ? null : s.account} />
         {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
         <span className="shead__path mono" title={folder}>
           {path}
@@ -234,6 +276,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   </MenuItem>
                 )}
                 <PlaceItems session={s} close={close} onWorktrees={() => setWorktrees(true)} />
+                {offer === 'attached' && (
+                  <MenuItem disabled onSelect={close}>
+                    {ATTACHED_WORDS}
+                  </MenuItem>
+                )}
               </>
             )}
           </Menu>
@@ -250,6 +297,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             Copy
           </button>
         )}
+        {accountButton}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
         {!clock && takesClock(s) && (
           <button type="button" className="shead__tool shead__toggle" aria-label="Send a message later" title="Send a message later" onClick={() => setClockOpen(true)}>
@@ -264,12 +312,12 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
     );
   } else {
     // Only when it is worth knowing: how much is left for this very session. It sits inside the menu's button, so it moves nothing.
-    const own = everyUsage.find((u) => u.id === s.account && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
+    const own = !zen && everyUsage.find((u) => u.id === s.account && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
     tools = (
       <>
         <span className="shead__spacer" />
         {clock}
-        <ViewerCount count={s.viewers} />
+        {zen ? accountButton : <ViewerCount count={s.viewers} />}
         <Menu
           label={'Session actions' + (own ? '. Usage: ' + own.words : '')}
           trigger={iconButton('M5 12h.01M12 12h.01M19 12h.01')}
@@ -278,7 +326,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
           {(close) => (
             <>
               <div className="menu__note">
-                <AgentTag agent={s.agent} fake={s.fake} account={s.account} />
+                <AgentTag agent={s.agent} fake={s.fake} account={account ? null : s.account} />
                 {s.agentPath && s.agentName && <AgentName path={s.agentPath} name={s.agentName} />}
                 <span>{path}</span>
                 <span>
@@ -286,7 +334,17 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 </span>
                 <SessionMarks session={s} />
               </div>
-              {usage.length > 0 && (
+              {zen && onCopy && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    onCopy();
+                  }}
+                >
+                  Copy
+                </MenuItem>
+              )}
+              {!zen && usage.length > 0 && (
                 <MenuItem
                   onSelect={() => {
                     close();
@@ -312,18 +370,33 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   </span>
                 </MenuItem>
               )}
+              {offer !== null && !(zen && account) && (
+                <MenuItem
+                  disabled={offer === 'attached' || between}
+                  onSelect={() => {
+                    close();
+                    setSwitching(true);
+                  }}
+                >
+                  {account ? 'Account: ' + account.name : ATTACHED_WORDS}
+                </MenuItem>
+              )}
               <div className="menu__note">
-                <span>TEXT SIZE</span>
+                <span>{plain ? 'Text size' : 'TEXT SIZE'}</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
               </div>
-              <MenuItem
-                onSelect={() => {
-                  close();
-                  onSelectText();
-                }}
-              >
-                Select text
-              </MenuItem>
+              {zen && <ZenThemeRow />}
+              {/* (with a mouse the terminal's own text is selected where it stands) */}
+              {(!zen || s.tmux) && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    onSelectText();
+                  }}
+                >
+                  {zen ? 'Select text from the history' : 'Select text'}
+                </MenuItem>
+              )}
               <MenuItem
                 onSelect={() => {
                   close();
@@ -396,6 +469,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
       {/* (beside the header, not in it: the header's compact button sizes are not for a dialog) */}
       {usageOpen && <UsageSheet onClose={() => setUsageOpen(false)} />}
       {clockOpen && <ClockDialog session={s} onClose={() => setClockOpen(false)} />}
+      {switching && <SwitchAccountDialog session={s} onClose={() => setSwitching(false)} />}
       {worktrees && <WorktreesDialog dir={s.project ?? folder} onClose={() => setWorktrees(false)} />}
     </>
   );

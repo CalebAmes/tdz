@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuiet } from '../../hooks/useTheme.ts';
 import type { AgentMetaInput, AgentSummary, Profile } from '../../../../shared/api.ts';
 import { accountCliOf } from '../../../../shared/command.ts';
 import { listProfiles } from '../../api.ts';
@@ -55,6 +56,7 @@ export function AgentHeader({ agent, live, onStart, onStartWith, starting, onCho
     return () => aborter.abort();
   }, [agent.profileId]);
 
+  const quiet = useQuiet();
   const launch = launchLine(agent, profiles);
   const profile = profiles.find((p) => p.id === agent.profileId);
   const choices = accountsOf(useAccounts(), accountCliOf(profile?.command ?? agent.command ?? '', profile?.agent ?? 'custom'));
@@ -86,7 +88,7 @@ export function AgentHeader({ agent, live, onStart, onStartWith, starting, onCho
           </Button>
           <div className="ahead__with">
             <span className="ahead__with-label">starts with</span>
-            <span className={'ahead__with-what mono' + (hasLaunch(agent) ? '' : ' is-unset')}>{launch + (account ? '  ·  ' + account.name : '')}</span>
+            <span className={'ahead__with-what mono' + (hasLaunch(agent) ? '' : ' is-unset')}>{(!quiet || hasLaunch(agent) ? launch : 'not chosen yet') + (account ? '  ·  ' + account.name : '')}</span>
           </div>
           <Button size="sm" onClick={onChooseLaunch}>
             {hasLaunch(agent) ? 'Change' : 'Choose'}

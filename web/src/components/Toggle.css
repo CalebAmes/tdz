@@ -50,9 +50,9 @@
 .toggle__label {
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
+  text-transform: var(--caps);
 }
 .toggle__hint {
   color: var(--text-dim);

@@ -1,6 +1,7 @@
 import { Link as RouterLink } from 'react-router-dom';
 import { useFx } from '../hooks/useFx.tsx';
 import { useServerLink } from '../hooks/useServerLink.ts';
+import { useQuiet, useWords } from '../hooks/useTheme.ts';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useNow } from '../hooks/useNow.ts';
 import { formatClock, formatDuration } from '../format.ts';
@@ -27,6 +28,8 @@ export function StatusStrip() {
   const link = useServerLink();
   const { calm, toggle } = useFx();
   const desktop = useIsDesktop();
+  const quiet = useQuiet();
+  const words = useWords();
   const h = link.status === 'online' ? link.health : null;
 
   return (
@@ -41,15 +44,15 @@ export function StatusStrip() {
 
       <dl className="strip__facts mono">
         <div>
-          <dt>HOST</dt>
+          <dt>{words('HOST')}</dt>
           <dd>{h ? h.hostname : '--'}</dd>
         </div>
         <div>
-          <dt>NODE</dt>
+          <dt>{words('NODE')}</dt>
           <dd>{h ? h.node : '--'}</dd>
         </div>
         <div>
-          <dt>UP</dt>
+          <dt>{words('UP')}</dt>
           <dd>{h && link.at ? <Uptime base={h.uptime} at={link.at} /> : '--:--:--'}</dd>
         </div>
       </dl>
@@ -57,10 +60,12 @@ export function StatusStrip() {
       <span className="strip__spacer" />
       {!desktop && <UsageStrip />}
       <Clock />
-      <button type="button" className="strip__fx" onClick={toggle} aria-pressed={!calm} aria-label="Visual effects" title={calm ? 'Calm mode is on: effects are off' : 'Effects are on'}>
-        <span className="strip__fx-label">FX</span>
-        <span className="strip__fx-state">{calm ? 'OFF' : 'ON'}</span>
-      </button>
+      {!quiet && (
+        <button type="button" className="strip__fx" onClick={toggle} aria-pressed={!calm} aria-label="Visual effects" title={calm ? 'Calm mode is on: effects are off' : 'Effects are on'}>
+          <span className="strip__fx-label">FX</span>
+          <span className="strip__fx-state">{calm ? 'OFF' : 'ON'}</span>
+        </button>
+      )}
     </header>
   );
 }

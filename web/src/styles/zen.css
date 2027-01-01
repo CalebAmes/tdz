@@ -1,0 +1,454 @@
+/*
+ * Zen mode, the quiet look (<html data-zen>, hooks/useZen.ts). Its colors and type are tokens
+ * (tokens.css). Here is what tokens cannot say: one ground without frames, and the components'
+ * print details (plates, stripes, edges, capitals) put away.
+ *
+ * It is designed by leaving out. Text, a dot, a little space; a line or a fill only where something would
+ * be lost without it. Nothing moves except for one short fade.
+ */
+:root[data-zen] {
+  /* ---------- everywhere ---------- */
+  ::selection {
+    background: var(--term-selection);
+  }
+  :focus-visible:not([tabindex='-1'], input, textarea, .zpick__one) {
+    outline: 1px solid var(--red);
+    outline-offset: 1px;
+  }
+  /* (a field says it with its edge) */
+  :is(input, textarea):focus-visible {
+    outline: none;
+  }
+
+  /* ---------- the frame: one ground, list and terminal ---------- */
+  .app,
+  .app__main,
+  .app__content,
+  .page {
+    display: block;
+    height: 100dvh;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+  }
+  .spage--panes {
+    grid-template-columns: var(--slist-w) minmax(0, 1fr);
+    gap: 0;
+    height: 100dvh;
+  }
+  .spage__main {
+    padding: 0 var(--zen-right) var(--zen-foot) var(--zen-left);
+    border: 0;
+    background: none;
+  }
+  .spage__loading {
+    background: none;
+    border: 0;
+  }
+  .spage__loading > span {
+    display: none;
+  }
+
+  /* ---------- the list ---------- */
+  .zside {
+    position: relative;
+    z-index: var(--z-bars); /* the usage and the tips lie over the terminal */
+    min-width: 0;
+  }
+  .zlist {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 10px 10px;
+    background: var(--bg-0);
+  }
+  /* (as tall as the terminal's line of text, so the first session stands beside the terminal's first row) */
+  .zlist__new {
+    flex: none;
+    display: flex;
+    align-items: center;
+    width: 26px;
+    height: 28px;
+    margin: 8px 0;
+    padding: 0 0 0 3px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .zlist__scroll {
+    flex: 1;
+    min-height: 0;
+    padding-top: 2px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .zlist__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zrow,
+  .zfold__line {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-dim);
+    font: 400 0.875rem / 28px var(--font-ui);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .zrow__dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: var(--c, rgb(var(--steel-rgb) / 0.45));
+  }
+  .zrow__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zrow--busy {
+    --c: var(--jade);
+  }
+  .zrow--needs {
+    --c: var(--amber);
+  }
+  .zrow--turn {
+    --c: var(--rose);
+  }
+  .zrow--dead,
+  .zrow--lost {
+    --c: var(--danger);
+  }
+  .zrow--needs,
+  .zrow--turn {
+    color: var(--text-bright);
+  }
+  /* not running here: an empty ring */
+  :is(.zrow--off, .zrow--detached, .zrow--done, .zrow--stale) .zrow__dot {
+    background: none;
+    box-shadow: inset 0 0 0 1px rgb(var(--steel-rgb) / 0.6);
+  }
+  :is(.zrow--done, .zrow--dead, .zrow--lost, .zrow--off) {
+    color: var(--text-faint);
+  }
+  :is(.zrow, .zfold__line).is-selected {
+    background: rgb(var(--text-rgb) / 0.075);
+    color: var(--text-bright);
+  }
+  /* in the person's hand (hooks/useReorder.ts): over the others */
+  .zlist__rows > .is-held {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius);
+    background: var(--bg-2);
+  }
+  .is-held > .zrow {
+    color: var(--text-bright);
+  }
+  .zfold {
+    margin-top: 12px;
+  }
+  .zfold:first-child,
+  .zfold:not(:has(ul)) + .zfold {
+    margin-top: 0;
+  }
+  .zfold__line {
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+  }
+  .zfold__arrow {
+    flex: none;
+    margin: 0 8px 0 -2px;
+  }
+  .zfold__line[aria-expanded='true'] .zfold__arrow {
+    transform: rotate(90deg);
+  }
+  .zlist__lost {
+    padding: 8px 8px 0;
+    color: var(--amber);
+    font-size: 0.8125rem;
+  }
+  .zlist__lost--off {
+    color: var(--danger);
+  }
+
+  /* what there is to know about a row, beside it */
+  .ztip {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: max-content;
+    max-width: 300px;
+    margin-left: 8px;
+    padding: 8px 12px 9px;
+    border: 1px solid var(--line-bright);
+    border-radius: 8px;
+    background: var(--bg-2);
+    color: var(--text-dim);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    animation: plain-wait 1ms 250ms backwards;
+  }
+  .ztip > :first-child {
+    margin-bottom: 2px;
+    color: var(--text-bright);
+    font-size: 0.875rem;
+  }
+
+  /* ---------- the foot: usage, and the mark ---------- */
+  .usage {
+    flex: none;
+    margin-top: 8px;
+    overflow: visible;
+  }
+  .usage__rows {
+    padding: 4px 0;
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .usage__rows[aria-expanded='true'] {
+    background: rgb(var(--text-rgb) / 0.06);
+  }
+  .urow {
+    display: flex;
+    gap: 8px;
+    padding: 2px 8px;
+    color: var(--text-faint);
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+  }
+  .urow :is(.umark, .ubar, .urow__note),
+  .urow > :is(.umark, .ubar, .urow__note),
+  .usage__madeup {
+    display: none;
+  }
+  .urow__name {
+    flex: 1;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 400;
+  }
+  .urow__percent.unum--plain {
+    color: inherit;
+  }
+  .zmark {
+    position: relative;
+    flex: none;
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    margin-top: 4px;
+    padding: 0 10px 0 7px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-dim);
+    font: 400 0.875rem / 1 var(--font-ui);
+    cursor: pointer;
+  }
+  .zmark__sign {
+    color: var(--accent);
+    font-family: var(--font-jp);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+  .zmark__tip {
+    position: absolute;
+    bottom: 0;
+    left: calc(100% + 8px);
+    padding: 8px 11px;
+    border: 1px solid var(--line-bright);
+    border-radius: 8px;
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .zmark:is(:hover, :focus-visible) .zmark__tip {
+    visibility: visible;
+  }
+  .zlist__new:hover,
+  .zmark:hover {
+    background: rgb(var(--text-rgb) / 0.05);
+    color: var(--text-bright);
+  }
+  :is(.zrow, .zfold__line):not(.is-selected):hover {
+    background: rgb(var(--text-rgb) / 0.04);
+  }
+  .zfold__line:hover,
+  .usage__rows:hover .urow {
+    color: var(--text-dim);
+  }
+
+  /* ---------- the line above the terminal ---------- */
+  .shead {
+    gap: 4px;
+    min-height: var(--thead-h);
+    padding: 0 0 0 1px;
+    border: 0;
+    background: none;
+  }
+  .shead .rename {
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: var(--text);
+    font: 400 0.875rem / 1 var(--font-ui);
+  }
+  .shead .rename--idle:hover {
+    border-color: transparent;
+    background: rgb(var(--text-rgb) / 0.05);
+  }
+  .shead .rename--editing {
+    border-color: var(--line-bright);
+    background: var(--bg-1);
+  }
+  .rename__text {
+    line-height: 20px;
+  }
+  .rename__byline {
+    display: none;
+  }
+  .shead__switch {
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .shead__switch :is(.umark, svg) {
+    display: none;
+  }
+  .shead__accounts > span {
+    text-align: right;
+  }
+  .shead .menu--icon .menu__trigger {
+    width: 30px;
+    height: 28px;
+    border-radius: var(--radius);
+    color: var(--text-dim);
+  }
+  .shead .menu--icon .menu__trigger svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 2.75; /* three dots */
+  }
+  .shead__switch:hover,
+  .shead .menu--icon .menu__trigger:is(:hover, [aria-expanded='true']) {
+    background: rgb(var(--text-rgb) / 0.06);
+    color: var(--text-bright);
+  }
+
+  /* ---------- the terminal, and what is said around it ---------- */
+  .sview__dock {
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  /* ---------- what opens: menus, panels, dialogs, messages (the rest is in plain.css) ---------- */
+  /* the same size for every label a session carries: words, not stamps */
+  .agent-tag,
+  .tmuxmark,
+  .gitmark__wt,
+  .tag {
+    padding: 0;
+    border: 0;
+    color: var(--text-dim);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .agent-tag__account,
+  .agent-tag__fake,
+  .menu__note .tmuxmark {
+    display: none;
+  }
+  .upanel {
+    left: calc(100% + 8px);
+    bottom: 10px;
+    width: 340px;
+  }
+  .skeleton {
+    border: 0;
+    background: none;
+  }
+  .toast__tag,
+  .toast__light {
+    display: none;
+  }
+  .toast--error .toast__text {
+    color: var(--danger);
+  }
+  .toast__action {
+    background: none;
+    color: var(--accent);
+    font-weight: 400;
+  }
+  .toast__close {
+    border: 0;
+  }
+}
+
+/* ---------- a narrow window: the dots, and the list when the pointer is there ---------- */
+@media (max-width: 899px) {
+  :root[data-zen] {
+    .zlist {
+      padding-left: 6px;
+      overflow: hidden;
+    }
+    /* open: the whole list, lying over the terminal, which keeps its size */
+    .zlist:is(:hover, :has(:focus-visible), :has([aria-expanded='true'])) {
+      right: auto;
+      width: 212px;
+      padding-right: 8px;
+      border-right: 1px solid var(--line-bright);
+      overflow: visible;
+    }
+    .zlist:not(:hover, :has(:focus-visible), :has([aria-expanded='true'])) :is(.zrow__name, .zfold, .usage, .zmark__word, .zlist__lost) {
+      visibility: hidden;
+    }
+    .toasts {
+      top: auto;
+      bottom: var(--sp-5);
+    }
+    .shead .rename {
+      height: 28px;
+      padding: 0 6px;
+    }
+  }
+}
+
+/* one fade between the two looks (hooks/useZen.ts) */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+}

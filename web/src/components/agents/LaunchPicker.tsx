@@ -3,6 +3,7 @@
 // dialog from the agent's page, and inside the start dialog for an agent that has none yet.
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { useWords } from '../../hooks/useTheme.ts';
 import type { AgentKind, AgentSummary, Profile } from '../../../../shared/api.ts';
 import { errorText, listProfiles } from '../../api.ts';
 import { Button } from '../Button.tsx';
@@ -120,6 +121,7 @@ export type LaunchPickerProps = {
 
 /** Changes what START runs for an agent, without starting it. */
 export function LaunchPicker({ agent, onPick, onClose }: LaunchPickerProps) {
+  const words = useWords();
   const formId = useId();
   const choice = useLaunchChoice(agent);
   const account = useAccountChoice(choice.command, choice.profile?.agent ?? 'custom', [agent.account, choice.profile?.account], { own: false });
@@ -155,7 +157,7 @@ export function LaunchPicker({ agent, onPick, onClose }: LaunchPickerProps) {
     >
       <form id={formId} className="launch" onSubmit={(e) => void submit(e)}>
         <p className="dim">
-          Pick what runs in this folder. TDZ remembers it for <strong>{agent.name}</strong>, so START is one tap from then on.
+          Pick what runs in this folder. TDZ remembers it for <strong>{agent.name}</strong>{`, so ${words('START')} is one tap from then on.`}
         </p>
         {choice.fields}
         {account.fields && (

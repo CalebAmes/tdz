@@ -41,8 +41,8 @@
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
-  border-left-width: 4px;
+  border: 1px solid var(--danger);
+  border-left-width: var(--edge);
   background: var(--bg-1);
   color: var(--text);
   overflow-wrap: anywhere;
@@ -92,7 +92,7 @@
   min-height: 56px;
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--line-bright);
-  border-left: 4px solid var(--agent);
+  border-left: var(--edge) solid var(--edge-c, var(--agent));
   background: var(--bg-1);
   color: var(--text);
   text-align: left;
@@ -107,11 +107,11 @@
   overflow: hidden;
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.08em * var(--spread));
   line-height: 1.2;
   overflow-wrap: anywhere;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -139,7 +139,7 @@
   right: 6px;
   width: 12px;
   height: 7px;
-  border-left: 3px solid var(--agent);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--agent));
   border-bottom: 3px solid var(--agent);
   transform: rotate(-45deg);
 }
@@ -163,7 +163,7 @@
 
 /* an agent tile: the profile tile with the agent's own colour on its edge and name */
 .agent-pick {
-  border-left-color: var(--agent-color);
+  border-left-color: var(--edge-c, var(--agent-color));
 }
 .agent-pick .profile__name {
   color: var(--agent-color);
@@ -256,7 +256,7 @@
 }
 @media (hover: hover) {
   .recent__forget:hover {
-    color: var(--red);
+    color: var(--danger);
   }
 }
 /* a finger needs the full 44px; a mouse is fine with the smaller chips */

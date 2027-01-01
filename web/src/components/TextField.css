@@ -8,23 +8,23 @@
   color: var(--text-dim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .field__box {
   display: flex;
   align-items: center;
   min-height: calc(var(--tap) + 2px); /* the input inside is a full finger tall; the hairlines come on top */
   border: 1px solid var(--line-bright);
-  border-left: 3px solid var(--line-bright);
+  border-left: var(--edge-thin) solid var(--edge-c, var(--line-bright));
   background: var(--bg-1);
   transition: border-color var(--t-fast);
 }
 /* focused: the box is drawn in paper, with the red mark at its left */
 .field__box:focus-within {
   border-color: var(--text-dim);
-  border-left-color: var(--red);
+  border-left-color: var(--edge-c, var(--red));
 }
 .field__prefix {
   padding-left: var(--sp-3);
@@ -61,8 +61,8 @@
   font-size: var(--fs-small);
 }
 .field--error .field__box {
-  border-color: var(--red);
+  border-color: var(--danger);
 }
 .field--error .field__hint {
-  color: var(--red);
+  color: var(--danger);
 }

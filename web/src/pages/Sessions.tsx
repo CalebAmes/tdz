@@ -3,6 +3,7 @@ import { Link, matchPath, useNavigate, useParams } from 'react-router-dom';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useNewSessionLink } from '../hooks/useNewSessionLink.ts';
 import { useLockedPage, useVisualViewportVars } from '../hooks/useVisualViewport.ts';
+import { useZen } from '../hooks/useZen.ts';
 import { sortSessions } from '../lib/sessionState.ts';
 import { stepSession } from '../lib/sessionWalk.ts';
 import type { Walk } from '../lib/sessionWalk.ts';
@@ -14,6 +15,7 @@ import { LinkNotice } from '../components/LinkNotice.tsx';
 import { Misprint } from '../components/Misprint.tsx';
 import { SessionList } from '../components/SessionList.tsx';
 import { TmuxSessions } from '../components/tmux/TmuxSessions.tsx';
+import { ZenList } from '../components/zen/ZenList.tsx';
 import './Sessions.css';
 
 // The terminal (xterm.js) is most of the app's code, and only this view needs it: load it on demand.
@@ -57,10 +59,13 @@ function NoSessions() {
  * /sessions and /sessions/:id.
  * Desktop: the list on the left, the selected session's terminal on the right.
  * Phone: /sessions is the list; /sessions/:id is the terminal on the whole screen.
+ * Zen mode: the same two panes at any width, with a list of its own. The terminal keeps its place in
+ * the page, so switching to zen mode and back does not touch it.
  */
 export function Sessions({ dialogOpen = false }: { /** the new-session dialog is open over this page */ dialogOpen?: boolean }) {
   const { id } = useParams();
-  const desktop = useIsDesktop();
+  const zen = useZen();
+  const desktop = useIsDesktop() || zen;
   const navigate = useNavigate();
   const { sessions, loaded, link } = useSessions();
   const sorted = useMemo(() => sortSessions(sessions), [sessions]);
@@ -140,7 +145,7 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
           any), then the ended sessions — what can still be worked with comes before what is only kept */}
       <div className="spage__rows" ref={rows}>
         {sorted.length === 0 && <NoSessions />}
-        {live.length > 0 && <SessionList sessions={live} selectedId={id} />}
+        {live.length > 0 && <SessionList sessions={live} selectedId={id} movable />}
         <TmuxSessions shape="rows" />
         {ended.length > 0 && <SessionList sessions={ended} selectedId={id} />}
       </div>
@@ -151,7 +156,7 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
 
   return (
     <div className="spage spage--panes">
-      <aside className="spage__list">{list}</aside>
+      {zen ? <ZenList live={live} ended={ended} selectedId={id} rowsRef={rows} /> : <aside className="spage__list">{list}</aside>}
       <div className="spage__main">
         {id ? (
           <Suspense fallback={loadingTerminal}>
@@ -169,9 +174,11 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
             action={
               <>
                 <NewSessionButton />
-                <Link to="/" className="spage__hint-link">
-                  back to the Zone
-                </Link>
+                {!zen && (
+                  <Link to="/" className="spage__hint-link">
+                    back to the Zone
+                  </Link>
+                )}
               </>
             }
           >

@@ -18,6 +18,7 @@ import type { Choice } from './select.ts';
 import { SelectList } from './select.ts';
 import type { Key } from './term.ts';
 import { ansi, restoreTerminal, Tty } from './term.ts';
+import { accountFolder } from './history.ts';
 import { terminalTitle } from './title.ts';
 
 export interface InputState {
@@ -218,6 +219,8 @@ export class InlineApp implements TurnView {
 
   private async begin(): Promise<void> {
     if (this.options.resume.kind === 'pick' && !(await this.pickSession())) return;
+    this.conversation.opened();
+    if (!(await this.settleAccount())) return;
     this.welcome();
     for (const turn of this.conversation.session.turns) {
       this.print((width) => [...this.skin.echo(turn.prompt, width), '']);
@@ -233,6 +236,20 @@ export class InlineApp implements TurnView {
 
   private welcome(): void {
     this.print((width) => [...this.skin.welcome(this.conversation, width), '']);
+  }
+
+  /** A conversation begun in another account (config folder): the question the real claude asks then, in words of our own. False: the person left. */
+  private async settleAccount(): Promise<boolean> {
+    const { account } = this.conversation.session;
+    if (account === undefined || account === accountFolder() || process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG === '1') return true;
+    const answer = await this.choose(() => ['This session belongs to another account', ''], [
+      { label: 'Exit', value: 'exit' },
+      { label: 'Change login', value: 'login' },
+      { label: 'Continue in a copy', value: 'copy' },
+    ]);
+    if (answer === 'copy') this.conversation.takeCopy();
+    else this.quit(0);
+    return answer === 'copy';
   }
 
   private async pickSession(): Promise<boolean> {

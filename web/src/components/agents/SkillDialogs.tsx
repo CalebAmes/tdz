@@ -6,18 +6,23 @@ import type { FormEvent } from 'react';
 import type { AbsPath, AgentSummary, ContextLevel, Skill } from '../../../../shared/api.ts';
 import { errorText } from '../../api.ts';
 import { filterAgents, hasSkillNamed, isValidSkillName, joinPath, levelLabel } from '../../lib/agents.ts';
+import { useQuiet, useWords } from '../../hooks/useTheme.ts';
 import { Button } from '../Button.tsx';
 import { Modal } from '../Modal.tsx';
 import { TextField } from '../TextField.tsx';
 import './AgentDialogs.css';
 
 /** "THIS AGENT · neon", "ROOT · agents", "GLOBAL · claude". */
-const levelTitle = (level: ContextLevel, index: number) => {
-  const label = levelLabel(level, index);
-  return label.role + ' · ' + label.name;
-};
+function useLevelTitle(): (level: ContextLevel, index: number) => string {
+  const words = useWords();
+  return (level, index) => {
+    const label = levelLabel(level, index);
+    return words(label.role) + ' · ' + label.name;
+  };
+}
 
 export function NewSkillDialog({ level, index, onCreate, onClose }: { level: ContextLevel; /** its position in the cascade */ index: number; onCreate: (name: string, description: string) => Promise<void>; onClose: () => void }) {
+  const levelTitle = useLevelTitle();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
@@ -110,6 +115,8 @@ export type CopySkillDialogProps = {
 const SEARCH_FROM = 8;
 
 export function CopySkillDialog({ skill, from, levels, agents, onCopy, onClose }: CopySkillDialogProps) {
+  const levelTitle = useLevelTitle();
+  const quiet = useQuiet();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<AbsPath | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -171,7 +178,7 @@ export function CopySkillDialog({ skill, from, levels, agents, onCopy, onClose }
                 {shown.map((a) => (
                   <li key={a.path}>
                     <button type="button" className="adlg__target" disabled={busy !== null} onClick={() => void copy(a.path, a.name)}>
-                      <span className="adlg__target-name" style={{ color: a.color }}>
+                      <span className="adlg__target-name" style={quiet ? undefined : { color: a.color }}>
                         {a.name}
                       </span>
                       <span className="adlg__target-path mono">{a.display}</span>

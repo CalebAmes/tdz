@@ -5,11 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { THEMES, iconFolder } from '../../../shared/themes.ts';
 
 const ORIGIN = 'https://tdz.example';
 const source = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
 
-type Shown = { title: string; options: { body: string; tag: string; data: { url: string } } };
+type Shown = { title: string; options: { body: string; tag: string; icon: string; badge: string; data: { url: string } } };
 type Win = { focused: boolean; posted: unknown[]; postMessage(message: unknown): void; focus(): Promise<void> };
 
 function worker(windows: Win[] = []) {
@@ -43,6 +44,16 @@ test('a push shows the notice the server sent', async () => {
   await sw.push({ title: 'migrate-db needs you', body: 'Claude needs your permission to use Bash', tag: 'tdz-abc', url: '/sessions/abc', sessionId: 'abc' });
   assert.equal(sw.shown.length, 1);
   assert.deepEqual([sw.shown[0]?.title, sw.shown[0]?.options.body, sw.shown[0]?.options.tag, sw.shown[0]?.options.data.url], ['migrate-db needs you', 'Claude needs your permission to use Bash', 'tdz-abc', '/sessions/abc']);
+});
+
+test('its icons are those of the theme the server names, and only ever its own', async () => {
+  const sw = worker();
+  const own = THEMES.map(({ id }) => iconFolder(id));
+  const others = [undefined, 'https://else.where/', '/icons/../api/', '/icons//x/'];
+  for (const sent of [...own, ...others]) await sw.push({ title: 'x', body: '', tag: 'x', url: '/', icons: sent });
+  const folders = [...own, ...others.map(() => '/icons/')];
+  assert.deepEqual(sw.shown.map((s) => s.options.icon), folders.map((folder) => folder + 'icon-192.png'));
+  assert.deepEqual(sw.shown.map((s) => s.options.badge), folders.map((folder) => folder + 'badge-96.png'));
 });
 
 test('a push is never silent: what cannot be read is shown as text', async () => {

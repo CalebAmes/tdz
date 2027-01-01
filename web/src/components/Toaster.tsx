@@ -5,6 +5,9 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useFx } from '../hooks/useFx.tsx';
 import { useLingering } from '../hooks/useLingering.ts';
+import { useWords } from '../hooks/useTheme.ts';
+import { useZen } from '../hooks/useZen.ts';
+import { zenToast } from '../lib/zen.ts';
 import { StatusLight } from './StatusLight.tsx';
 import type { LightState } from './StatusLight.tsx';
 import './Toaster.css';
@@ -89,6 +92,7 @@ function Slip({ toast: t, leaving, onClose }: { toast: Toast; leaving: boolean; 
     else slide(event.currentTarget, 0);
   };
 
+  const words = useWords();
   const act = () => {
     onClose();
     t.action?.onSelect();
@@ -108,7 +112,7 @@ function Slip({ toast: t, leaving, onClose }: { toast: Toast; leaving: boolean; 
       }}
     >
       <button type="button" className="toast__body" onClick={act} title={t.action ? undefined : 'Dismiss'} tabIndex={leaving ? -1 : undefined}>
-        {t.light ? <StatusLight state={t.light} className="toast__light" /> : <span className="toast__tag">{t.tone === 'error' ? 'ERROR' : 'INFO'}</span>}
+        {t.light ? <StatusLight state={t.light} className="toast__light" /> : <span className="toast__tag">{words(t.tone === 'error' ? 'ERROR' : 'INFO')}</span>}
         <span className="toast__text">{t.text}</span>
         {t.action && <span className="toast__action">{t.action.label}</span>}
       </button>
@@ -145,7 +149,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [show],
   );
 
-  const shown = useLingering(toasts, idOf, LEAVE_MS, !calm);
+  const zen = useZen();
+  const shown = useLingering(zen ? toasts.filter(zenToast) : toasts, idOf, LEAVE_MS, !calm);
 
   return (
     <ToastContext.Provider value={toaster}>

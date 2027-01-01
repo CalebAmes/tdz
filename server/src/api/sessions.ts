@@ -16,6 +16,9 @@ export function sessionsRouter(manager: SessionManager, clock: Clock): Router {
   router.patch("/:id", (req, res) => {
     res.json(manager.rename(req.params.id, req.body));
   });
+  router.post("/:id/move", (req, res) => {
+    res.json(manager.move(req.params.id, req.body));
+  });
   router.post("/:id/stop", async (req, res) => {
     res.json(await manager.stop(req.params.id, "polite"));
   });
@@ -32,6 +35,18 @@ export function sessionsRouter(manager: SessionManager, clock: Clock): Router {
   });
   router.delete("/:id/clock", (req, res) => {
     res.json(clock.cancel(req.params.id));
+  });
+  router.get("/:id/switch", (req, res) => {
+    res.json(manager.switchCheck(req.params.id));
+  });
+  router.post("/:id/switch", async (req, res) => {
+    res.json(await manager.switchTo(req.params.id, req.body));
+  });
+  router.delete("/:id/switch", (req, res) => {
+    res.json(manager.dismissSwitch(req.params.id));
+  });
+  router.post("/:id/switch/back", (req, res) => {
+    res.json(manager.switchBack(req.params.id));
   });
   router.delete("/:id", (req, res) => {
     manager.remove(req.params.id);

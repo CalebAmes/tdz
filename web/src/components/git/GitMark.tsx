@@ -1,5 +1,6 @@
 import type { Session } from '../../../../shared/api.ts';
 import { branchLabel, gitMarkTitle } from '../../lib/git.ts';
+import { useQuiet } from '../../hooks/useTheme.ts';
 import './git.css';
 
 /** A branching line: the mark in front of every branch name. */
@@ -21,12 +22,13 @@ export function ForkIcon({ size = 12 }: { size?: number }) {
  */
 export function GitMark({ git }: { git: NonNullable<Session['git']> }) {
   const title = gitMarkTitle(git);
+  const quiet = useQuiet();
   return (
     <span className={'gitmark' + (git.dirty ? ' gitmark--dirty' : '')} title={title} aria-label={title} role="img">
       <ForkIcon />
       <span className="gitmark__branch">{branchLabel(git.branch)}</span>
       {git.dirty && <span className="gitmark__dot" />}
-      {git.worktree && <span className="gitmark__wt">WT</span>}
+      {git.worktree && <span className="gitmark__wt">{quiet ? 'worktree' : 'WT'}</span>}
     </span>
   );
 }

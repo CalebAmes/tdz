@@ -1,0 +1,89 @@
+/* The picker of a theme. Only ever in zen mode, in its tokens; each swatch is drawn in those of its own theme. */
+.zpick {
+  margin: auto;
+  padding: 44px 48px 40px;
+  border: 1px solid var(--line-bright);
+  border-radius: 18px;
+  background: var(--bg-1);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.35);
+  color: var(--text);
+  outline: none;
+}
+.zpick::backdrop {
+  background: rgb(var(--bg-0-rgb) / 0.5);
+}
+.zpick__title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 36px;
+  color: var(--text-bright);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.zpick__sign {
+  color: var(--accent);
+  font-family: var(--font-jp);
+  font-size: 2.75rem;
+}
+.zpick__themes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 28px;
+  width: 952px; /* all five in a row */
+}
+.zpick__one {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 168px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: 400 1rem / 1 var(--font-ui);
+  cursor: pointer;
+}
+.zpick__mini {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--line-bright);
+}
+.zpick .zpick__one:focus-visible {
+  outline: none; /* the ring around the swatch says it */
+}
+.zpick__one[aria-checked='true'] {
+  color: var(--text-bright);
+}
+.zpick__one[aria-checked='true'] .zpick__mini {
+  outline: 2px solid var(--red);
+  outline-offset: 4px;
+}
+/* three and two where five do not fit, then two by two */
+@media (max-width: 1099px) {
+  .zpick__themes {
+    width: 560px;
+  }
+}
+@media (max-width: 719px) {
+  .zpick__themes {
+    width: 364px;
+  }
+}
+
+.zpick__ground { fill: var(--bg-0); }
+.zpick__row { fill: rgb(var(--text-rgb) / 0.09); }
+.zpick__bar { fill: var(--tmux-bar); }
+.zpick__dim { fill: rgb(var(--text-rgb) / 0.32); }
+.zpick__text { fill: rgb(var(--text-rgb) / 0.55); }
+.zpick__bright { fill: rgb(var(--text-rgb) / 0.8); }
+.zpick__accent { fill: var(--red); }
+.zpick__busy { fill: var(--jade); }
+.zpick__needs { fill: var(--amber); }
+.zpick__red { fill: var(--ansi-red); }
+.zpick__green { fill: var(--ansi-green); }
+.zpick__blue { fill: var(--ansi-blue); }

@@ -1,3 +1,4 @@
+import { useWords } from '../hooks/useTheme.ts';
 import './StatusLight.css';
 
 export type LightState = 'busy' | 'idle' | 'waiting' | 'turn' | 'quiet' | 'dead' | 'offline';
@@ -22,11 +23,12 @@ export type StatusLightProps = {
 };
 
 export function StatusLight({ state, label, jp, className }: StatusLightProps) {
+  const words = useWords();
   const text = label === true ? LABELS[state].en : label || null;
   return (
     <span className={['light', 'light--' + state, className ?? ''].filter(Boolean).join(' ')}>
       <span className="light__dot" aria-hidden="true" />
-      {text ? <span className="light__label">{text}</span> : <span className="sr-only">{LABELS[state].en}</span>}
+      {text ? <span className="light__label">{words(text)}</span> : <span className="sr-only">{LABELS[state].en}</span>}
       {jp && <span className="light__jp jp">{LABELS[state].jp}</span>}
     </span>
   );

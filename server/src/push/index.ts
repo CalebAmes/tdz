@@ -28,6 +28,8 @@ export type PushOptions = {
   sendTimeoutMs?: number;
   /** Config "pushAllowPrivate": also accept endpoints on private addresses and over plain http (a relay of one's own; tests). */
   allowPrivate?: boolean;
+  /** Where the icons are that a device shows with a message (the chosen theme's). */
+  icons?: () => string;
 };
 
 export type Push = {
@@ -52,7 +54,7 @@ export function createPush(options: PushOptions): Push {
 
   async function deliver(subscription: Subscription, payload: PushPayload, sendOptions: SendOptions): Promise<void> {
     sender ??= createSender({ vapid: { ...vapid(), subject: options.contact }, timeoutMs, allowPrivate });
-    const result = await sender(subscription, payload, sendOptions);
+    const result = await sender(subscription, { ...payload, icons: options.icons?.() }, sendOptions);
     if (result.kind === "ok") store.delivered(subscription.id);
     else if (result.kind === "gone") {
       store.remove(subscription.id);

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_THEME, THEMES } from "../../shared/themes.ts";
 import { migrate, openDatabase } from "../src/db/database.ts";
 import { BUILTIN_PROFILES, MIGRATIONS } from "../src/db/migrations.ts";
 import { createLocationStore } from "../src/db/locations.ts";
@@ -141,6 +142,23 @@ test("a database from before worktrees and tmux: its sessions have no project, g
   db.close();
 });
 
+test("a database from before the order was the person's: it begins as the one the sessions were listed in, the last started on top", () => {
+  const db = databaseAt(11);
+  const insert = db.prepare("INSERT INTO sessions (id, name, agent, command, original_command, cwd, status, created_at, cols, rows, socket_path) VALUES (?, ?, 'shell', '', '', '/tmp', ?, ?, 80, 24, '/tmp/s')");
+  const at = (second: number) => `2026-12-01T00:00:0${second}.000Z`;
+  for (const [id, status, second] of [["bbbbbbbbbb", "running", 2], ["dddddddddd", "exited", 4], ["cccccccccc", "running", 1], ["aaaaaaaaaa", "running", 2], ["eeeeeeeeee", "running", 3]] as const) insert.run(id, id[0]!, status, at(second));
+  migrate(db);
+  const store = createSessionStore(db);
+  const order = () => store.all().sort((a, b) => b.place - a.place).map((s) => s.name).join("");
+  assert.equal(order(), "deabc", "(two of the same moment: by their id, as in the list)");
+  assert.deepEqual(store.all().map((s) => s.place).sort(), [1, 2, 3, 4, 5]);
+  store.setPlaces(new Map([["cccccccccc", 5], ["dddddddddd", 1]]));
+  store.save(store.all().find((s) => s.name === "a")!);
+  migrate(db); // once
+  assert.equal(order(), "ceabd");
+  db.close();
+});
+
 test("agent metadata is kept per folder; a listing query takes exactly the folders at and below a root", () => {
   const db = openDatabase(":memory:");
   const meta = createAgentMetaStore(db);
@@ -244,11 +262,29 @@ test("locations are remembered once, most recent first", () => {
   }
 });
 
+test("a new database begins with the default theme; one from before there were themes keeps the original look until another is chosen", () => {
+  const fresh = openDatabase(":memory:");
+  assert.equal(createSettingsStore(fresh, defaultSettings(false)).get().theme, DEFAULT_THEME);
+  fresh.close();
+  const db = databaseAt(12);
+  migrate(db);
+  const settings = createSettingsStore(db, defaultSettings(false));
+  assert.equal(settings.get().theme, "original");
+  for (const bad of ["neon", "", null, 1]) assert.equal(status(() => settings.update({ theme: bad })), 400, JSON.stringify(bad));
+  for (const { id } of THEMES) assert.equal(settings.update({ theme: id }).theme, id);
+  settings.update({ theme: "night-city" });
+  migrate(db); // once
+  assert.equal(settings.get().theme, "night-city");
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'theme'").run(JSON.stringify("from a later version"));
+  assert.equal(settings.get().theme, DEFAULT_THEME);
+  db.close();
+});
+
 test("settings follow the configured default until they are changed", () => {
   const db = openDatabase(":memory:");
   assert.equal(createSettingsStore(db, defaultSettings(true)).get().fakeAgents, true);
   const settings = createSettingsStore(db, defaultSettings(false));
-  assert.deepEqual(settings.get(), { fakeAgents: false, tmux: true, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" }, autoContinue: false });
+  assert.deepEqual(settings.get(), { theme: "night-city", fakeAgents: false, tmux: true, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" }, autoContinue: false });
   assert.equal(settings.update({ fakeAgents: true }).fakeAgents, true);
   assert.equal(createSettingsStore(db, defaultSettings(false)).get().fakeAgents, true);
   assert.equal(status(() => settings.update({ fakeAgents: "yes" })), 400);

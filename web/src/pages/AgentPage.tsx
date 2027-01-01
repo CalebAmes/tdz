@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { useWords } from '../hooks/useTheme.ts';
 import { usePageTitle } from '../hooks/usePageTitle.ts';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.ts';
 import type { AgentDetail, AgentMetaInput, ContextSettings } from '../../../shared/api.ts';
@@ -36,6 +37,7 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
  * path in the query string, so the address survives a reload whatever the folder is called.
  */
 export function AgentPage() {
+  const words = useWords();
   const [params] = useSearchParams();
   const path = params.get('path');
   const notify = useToast();
@@ -162,7 +164,7 @@ export function AgentPage() {
       <Panel title="Sessions" jp="セッション" accent="jade">
         {mine.length === 0 ? (
           <EmptyState size="slim" title="No sessions yet" character={hasLaunch(detail) ? characterOf(detail.kind) : undefined}>
-            START SESSION opens a terminal in this folder; it shows up here while it runs and after.
+            {`${words('START SESSION')} opens a terminal in this folder; it shows up here while it runs and after.`}
           </EmptyState>
         ) : (
           <div className="apage__sessions">

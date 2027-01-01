@@ -90,9 +90,10 @@ function splitFirstWord(command: string): { word: string; rest: string } | null 
  * person's own (Claude Code CLI reference, "--settings"); hooks from every settings source are all
  * run (hooks reference: "Notification" fires when Claude needs permission or has waited a minute
  * for input, "Stop" when it has finished responding, "UserPromptSubmit" when the person sends a
- * prompt, "StopFailure" instead of "Stop" when an API error ended the turn, with the kind of error
- * as its matcher; a "command" hook gets the event as JSON on stdin). "UserPromptSubmit" is there so that a
- * prompt typed somewhere TDZ does not see (a plain "tmux attach") clears the attention too;
+ * prompt, "SessionStart" when a conversation begins, is resumed or cleared, "StopFailure" instead of
+ * "Stop" when an API error ended the turn, with the kind of error as its matcher; a "command" hook gets
+ * the event as JSON on stdin). The third one is there so that a prompt typed somewhere TDZ does not see (a
+ * plain "tmux attach") clears the attention too; the fourth so that TDZ knows the conversation's id;
  * "rate_limit" is a usage limit that is used up, or the service being busy (see "The clock" in shared/api.ts).
  * A file rather than inline JSON keeps the command line readable in the session's header.
  * Returns the arguments to insert, or null when the person's command already has --settings (theirs wins).
@@ -101,7 +102,7 @@ function claudeArgs(rest: string, sessionDir: string, signal: string): string | 
   if (/(^|\s)--settings(\s|=|$)/.test(rest)) return null;
   const hook = (kind: string, matcher?: string) => [{ ...(matcher === undefined ? {} : { matcher }), hooks: [{ type: "command", command: `${signal} ${kind}` }] }];
   const file = join(sessionDir, CLAUDE_SETTINGS_FILE);
-  writeFileSync(file, JSON.stringify({ hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), StopFailure: hook("limit", "rate_limit") } }, null, 2) + "\n", { mode: 0o600 });
+  writeFileSync(file, JSON.stringify({ hooks: { Notification: hook("needs-input"), Stop: hook("turn-done"), UserPromptSubmit: hook("clear"), SessionStart: hook("session"), StopFailure: hook("limit", "rate_limit") } }, null, 2) + "\n", { mode: 0o600 });
   return `--settings ${shellQuote(file)}`;
 }
 

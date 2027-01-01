@@ -1,0 +1,59 @@
+.zswatch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 18px;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-0);
+}
+.zswatch::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--red);
+}
+
+/* on the System page: as large as the previews of the app's themes */
+.choice .zswatch {
+  width: 56px;
+  height: 36px;
+}
+
+/* in the menu: five beside each other, the name under each */
+.zthemes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 4px 4px 6px;
+}
+.zthemes__one {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  font: 400 0.75rem / 1.2 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.zthemes__one .zswatch {
+  width: 44px;
+  height: 28px;
+  border-radius: 6px;
+}
+.zthemes__one .zswatch::after {
+  border-radius: 50%;
+}
+.zthemes__one:is(:hover, [aria-pressed='true']) {
+  color: var(--text-bright);
+}
+.zthemes__one[aria-pressed='true'] .zswatch {
+  outline: 1.5px solid var(--red);
+  outline-offset: 2px;
+}

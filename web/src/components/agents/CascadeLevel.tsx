@@ -8,6 +8,7 @@ import { errorText, readFile } from '../../api.ts';
 import { cliReads, docNames, filePagePath, firstLines, formatBytes, joinPath, levelLabel } from '../../lib/agents.ts';
 import { archiveSourcePath } from '../../lib/kb.ts';
 import { Button } from '../Button.tsx';
+import { useWords } from '../../hooks/useTheme.ts';
 import { PathText } from './PathText.tsx';
 
 const OUTSIDE = 'read-only: it is a link leading outside the folders TDZ looks after';
@@ -47,6 +48,7 @@ export type CascadeLevelProps = {
 
 export function CascadeLevel({ level, index, id, agentIsRoot, agentPath, creatable, openTo, cli, remark, aside, muted, busy, onLink, onNewSkill, onCopySkill, onDeleteSkill, onCreateKb }: CascadeLevelProps) {
   const label = levelLabel(level, index, agentIsRoot);
+  const words = useWords();
   const tone = label.role === 'THIS AGENT' ? 'own' : label.role === 'ROOT' ? 'root' : label.role === 'GLOBAL' ? 'global' : 'parent';
   // a name that is taken by a link leading nowhere cannot be created
   const free = creatable.filter((c) => !level.brokenLinks.some((b) => b.name === c.name));
@@ -56,7 +58,7 @@ export function CascadeLevel({ level, index, id, agentIsRoot, agentPath, creatab
   return (
     <article id={id} className={'clevel clevel--' + tone + (level.cli ? ' agent-' + level.cli : '') + (muted ? ' is-muted' : '')} aria-label={label.role + ' ' + label.name}>
       <header className="clevel__head">
-        <span className="clevel__role">{label.role}</span>
+        <span className="clevel__role">{words(label.role)}</span>
         <h3 className="clevel__name">{label.name}</h3>
         {label.alsoRoot && <span className="tag">root</span>}
         {remark && <span className="clevel__remark">{remark}</span>}

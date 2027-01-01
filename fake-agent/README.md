@@ -39,6 +39,7 @@ answered on plain stdout and the program exits.
 | `claude -c` | continue the latest conversation of this folder |
 | `claude -r [id]` | resume by id; without an id, pick from a list |
 | `--model <name>`, `--dangerously-skip-permissions`, `--version`, `--help` | |
+| `-n, --name`, `--permission-mode`, `--append-system-prompt` | accepted, without effect |
 | `--settings <file-or-json>` | extra settings; its hooks are run (see "Hooks") |
 | `--add-dir <dir>` | another folder to work in (repeatable); shown as "also: …" in the welcome box |
 
@@ -95,7 +96,10 @@ The stand-ins honour the real tools' launch-time hooks, so that whatever hosts t
 | claude `--settings` → `hooks.Stop` | a turn ends (not when it is interrupted) | through the shell, with `{"hook_event_name":"Stop",…}` on stdin |
 | claude `--settings` → `hooks.UserPromptSubmit` | a prompt is sent | through the shell, with `{"hook_event_name":"UserPromptSubmit","prompt":…}` on stdin |
 | claude `--settings` → `hooks.StopFailure` | a turn ends because a limit is used up, instead of `Stop` | through the shell, with `{"hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"You've hit your session limit · resets 3:45pm",…}` on stdin |
+| claude `--settings` → `hooks.SessionStart` | a conversation is opened: `"source"` is `startup`, `resume` or `clear` | through the shell, with `{"hook_event_name":"SessionStart","source":…}` on stdin |
 | codex `-c 'notify=["prog","arg"]'` | a turn ends | `prog arg '{"type":"agent-turn-complete","last-assistant-message":…,"input-messages":[…],…}'` |
+
+Stop also gets `background_tasks`, and with `FAKE_AGENT_PROJECTS=1` every hook of claude gets `transcript_path`.
 
 Only `"type": "command"` hooks are run; matchers are ignored. `notify` must be an array of
 double-quoted strings. Hook commands run detached from the terminal, their output is discarded and
@@ -116,9 +120,12 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 | `limit` | claude: use up the session limit for a minute, `limit 20s` or `limit 5m` for that long (see "Limits") |
 | `crash` | fail with an error, exit code 1 |
 | `exit N` | answer, then exit with code N |
+| `background` | claude: leave a real `sleep 300` running, which ends with the agent |
+| `stubborn` | claude: take 4 seconds to end when it is asked to |
+| `unmovable` | claude: this conversation does not open in another account |
 
-`write` and `claude auth login` are the only things that ever write outside the state folder; the latter writes one marker
-file into the folder `CLAUDE_CONFIG_DIR` names.
+`write`, `claude auth login` and `FAKE_AGENT_PROJECTS` are the only things that ever write outside the state folder; the second
+writes one marker file into the folder `CLAUDE_CONFIG_DIR` names.
 
 ### Limits
 
@@ -172,6 +179,7 @@ back first: raw mode off, cursor shown, bracketed paste off, alternate screen le
 | `FAKE_AGENT_SEED` | any text; the same seed gives the same answers, tool calls and permission questions |
 | `FAKE_AGENT_HOME` | where sessions are saved; default `data/fake-agent` at the top of the TDZ repository |
 | `FAKE_AGENT_USAGE` | which made-up limits to show (see "Usage") |
+| `FAKE_AGENT_PROJECTS` | `1`: claude saves its conversations where the real one does (see "Sessions") |
 | `NO_COLOR` | when set, no colours (bold, dim and inverse remain) |
 
 ## Sessions
@@ -179,6 +187,11 @@ back first: raw mode off, cursor shown, bracketed paste off, alternate screen le
 Every conversation, one-shot runs included, is saved as
 `$FAKE_AGENT_HOME/sessions/<flavor>/<id>.json` with its prompts, answers, folder
 and times. Resuming prints the saved transcript and carries on in the same file.
+
+With `FAKE_AGENT_PROJECTS=1` claude saves them as `projects/<folder>/<id>.jsonl` in its config folder instead: the one
+`CLAUDE_CONFIG_DIR` names, else `~/.claude`. Never set it with your own home folder. A conversation that was had in another
+config folder then brings up a question on resuming, as with the real one: exit, change login, or continue in a copy, which
+gets an id of its own. `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` skips the question.
 
 ## Layout of the code
 

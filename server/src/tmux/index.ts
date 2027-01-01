@@ -17,7 +17,7 @@ import type { RunResult } from "../child.ts";
 import { terminalEnv } from "../sessions/command.ts";
 import { DEFAULT_CHROME, chromeFromOptions, chromeOf } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
-import { captureArgs, clientFlags, saveFinalScreen, textArgs } from "./launch.ts";
+import { captureArgs, clientFlags, respawnArgs, saveFinalScreen, textArgs } from "./launch.ts";
 import type { KnownTmux, TmuxClient } from "./launch.ts";
 import { CLIENTS_FORMAT, DETAILS_FORMAT, IDS_FORMAT, LAYOUT_FORMAT, PANES_FORMAT, PANES_SHOWN_FORMAT, PANE_STATE_FORMAT, parseClients, parseDetails, parseIds, parseLayout, parsePaneState, parsePanes, parsePanesShown } from "./list.ts";
 import type { ListedSession, Pane, PaneState, ShownPane } from "./list.ts";
@@ -300,6 +300,42 @@ export function createTmux(deps: TmuxDeps) {
     later("SIGKILL", 2 * stepMs);
   }
 
+  // ---- opening Claude again in its pane ----------------------------------------------------------
+  // The command of a pane is replaced while the pane stays, and with it the tmux session, its other windows and whoever is attached to it.
+
+  /** Has the pane with TDZ's command stay when that command ends. Null: tmux has no such session. Throws when tmux cannot do it. */
+  async function holdPane(name: string, known: KnownTmux | null): Promise<Pane | null> {
+    const id = await find(name, known);
+    const inside = id === null ? null : await panes(id);
+    if (!inside) return null;
+    const pane = inside.find((candidate) => known?.panes.includes(candidate.pid)) ?? (inside.length === 1 ? inside[0] : undefined);
+    if (!pane) throw new TmuxFailure("TDZ does not know which of its panes Claude is in");
+    const set = await tmux(["set-option", "-p", "-t", pane.id, "remain-on-exit", "on"]);
+    if (set.code !== 0) throw new TmuxFailure(reasonOf(set));
+    return pane;
+  }
+
+  /** What became of a pane; null when it is gone. Throws when tmux cannot say. */
+  async function paneNow(paneId: string): Promise<Pane | null> {
+    const result = await tmux(["display-message", "-p", "-t", paneId, PANES_FORMAT]);
+    const pane = result.code === 0 ? parsePanes(result.stdout)[0] : undefined;
+    if (pane?.id === paneId) return pane;
+    if (result.code === 0 || notThere(result)) return null;
+    throw new TmuxFailure(reasonOf(result));
+  }
+
+  /** Runs the session's run script in a pane that was held, and lets the pane close with it again: one line of commands, which tmux runs at once. */
+  async function respawnPane(paneId: string, sessionDir: string): Promise<void> {
+    const result = await tmux([...respawnArgs(paneId, sessionDir), ";", "set-option", "-p", "-u", "-t", paneId, "remain-on-exit"]);
+    if (result.code !== 0) throw new TmuxFailure(reasonOf(result));
+  }
+
+  /** The command goes on after all, or nothing will run in the pane again: no more staying; one that is empty closes. */
+  async function letPaneGo(paneId: string): Promise<void> {
+    await tmux(["set-option", "-p", "-u", "-t", paneId, "remain-on-exit"]);
+    if ((await paneNow(paneId))?.dead) await tmux(["kill-pane", "-t", paneId]);
+  }
+
   // ---- what a client's screen looks like, and the prefix key ------------------------------------
   /**
    * Which rows of a client's screen are tmux's own. `id`: the session the client will be on;
@@ -359,6 +395,10 @@ export function createTmux(deps: TmuxDeps) {
     paneRef,
     paneScreen,
     typeIntoPane,
+    holdPane,
+    paneNow,
+    respawnPane,
+    letPaneGo,
 
     /** What to remember of a session TDZ has just started: its id and the processes in its panes. Null while tmux does not have it (yet) or cannot say. */
     async identify(name: string): Promise<KnownTmux | null> {

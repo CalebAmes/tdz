@@ -152,12 +152,13 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
 
   function onState(viewer: Viewer, state: HostState) {
     if (state.status === "exited") {
+      // (Or Claude was closed to be opened again in another account: then too the manager has the new host, in a moment.)
       // For a session that lives in tmux the end of this host is only the end of one tmux client,
       // and says nothing true about the session: its exit code is the client's (0, also after a
       // STOP), its last screen "[exited]". The manager is asked again, and answers with the
       // session's new host — or with its real end: then finish() sends the pane's last screen
       // (the browser's is not it, hence "not synced") and the exit as the settled record has it.
-      if (manager.livesInTmux(viewer.sessionId)) {
+      if (manager.outlivesHost(viewer.sessionId)) {
         const link = viewer.link;
         viewer.link = null;
         outOfSync(viewer);
@@ -208,7 +209,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
       // The host went away without reporting an exit. Ask again: the manager works out whether
       // the session is lost (then this ends with "exit") or still there (then we carry on).
       viewer.link = null;
-      if (manager.livesInTmux(viewer.sessionId)) outOfSync(viewer); // (should it be over, its last screen is the pane's, not what this client showed)
+      if (manager.outlivesHost(viewer.sessionId)) outOfSync(viewer); // (should it be over, its last screen is the pane's, not what this client showed)
       start(viewer, true);
     });
     sync(viewer);
@@ -234,7 +235,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
   function onMessage(viewer: Viewer, data: RawData, isBinary: boolean) {
     if (isBinary) {
       // Keys and pastes. Accepted even while this viewer's output is being skipped — Ctrl-C must get through.
-      if (viewer.exit || viewer.done) return;
+      if (viewer.exit || viewer.done || manager.isBetween(viewer.sessionId)) return; // (between two Claudes: it was meant for the one that is gone)
       const chunk = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer);
       options.onInput?.(viewer.sessionId, chunk);
       if (viewer.link) viewer.link.input(chunk);
@@ -254,7 +255,7 @@ export function createTermHub(manager: SessionManager, options: TermHubOptions =
     if (t === "ping") return; // only there to keep the connection warm
     if (t === "mark") {
       if (typeof id !== "number" || !Number.isSafeInteger(id)) return send(viewer, { t: "error", message: "mark needs an integer id" });
-      if (viewer.exit || viewer.done) return; // nothing typed now reaches the session: no answer
+      if (viewer.exit || viewer.done || manager.isBetween(viewer.sessionId)) return; // nothing typed now reaches the session: no answer
       if (viewer.link) return send(viewer, { t: "marked", id });
       if (viewer.pendingInput.length < 1000) viewer.pendingInput.push(id);
       return;

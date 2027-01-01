@@ -93,8 +93,8 @@ function setup(t: TestContext, options: { auto?: boolean; rows?: Map<string, Kep
     agents.set(id, agent);
     sessions.set(id, {
       id, name: id, named: false, title: null, folder: null, agent: "claude", command: "claude", profileId: null, cwd: "/tmp", status: "running", exitCode: null, signal: null,
-      createdAt: at(0), exitedAt: null, lastOutputAt: at(0), lastLine: "", cols: 80, rows: 24, viewers: 0, fake: true,
-      agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, clock: null, ...more,
+      createdAt: at(0), exitedAt: null, place: 1, lastOutputAt: at(0), lastLine: "", cols: 80, rows: 24, viewers: 0, fake: true,
+      agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, clock: null, switching: null, ...more,
     });
     return agent;
   };

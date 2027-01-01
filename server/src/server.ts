@@ -35,6 +35,7 @@ import { dataFolderProblem } from "./tmux/launch.ts";
 import { createUsageStore } from "./db/usage.ts";
 import { createUsage } from "./usage/index.ts";
 import type { UsageOptions } from "./usage/index.ts";
+import { iconFolder } from "../../shared/themes.ts";
 import { createEventsHub } from "./ws/events.ts";
 import { createHeartbeat } from "./ws/heartbeat.ts";
 import { createTermHub } from "./ws/term.ts";
@@ -58,6 +59,8 @@ export type ServerOptions = {
   /** How often live sessions' git facts are looked at again, and the pause between the steps of stopping a session inside tmux; tests shorten both. */
   gitRefreshMs?: number;
   tmuxStopStepMs?: number;
+  /** Switching accounts: how long Claude is given to end before it is asked again. */
+  closeStepMs?: number;
   /** When push messages about "the agent needs you" go out; tests shorten the waits. */
   signals?: { settleMs?: number; minGapMs?: number };
   /** How the CLIs are asked for their usage, and how soon after a page connects; tests ask nobody. */
@@ -140,11 +143,12 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
     git,
     tmux,
     gitRefreshMs: options.gitRefreshMs,
+    closeStepMs: options.closeStepMs,
     log,
   });
   // Listening before the sessions are found again, so that what their screens show now is known from the start…
   const attention = createAttention({ manager, store: createAttentionStore(db), log });
-  const push = createPush({ db, contact: config.pushContact, allowPrivate: config.pushAllowPrivate, log });
+  const push = createPush({ db, contact: config.pushContact, allowPrivate: config.pushAllowPrivate, icons: () => iconFolder(settings.get().theme), log });
   // Before anyone can ask: find the sessions that kept running while the server was away.
   await manager.reconcile();
   // …but telling devices only from here on: a question that was already waiting before this start is not news.
@@ -162,12 +166,16 @@ export async function startServer(config: Config, guard: Guard, options: ServerO
 
   const server = createServer(createApp(config, guard, { manager, profiles, locations, settings, accounts, context, kb, attention, clock, push, git, tmux, usage, home, legacyZone: { zoneDir: config.zoneDir, home }, log }));
   const heartbeat = createHeartbeat();
-  const events = createEventsHub(manager, usage, accounts);
-  const onInput = (id: string, chunk: Uint8Array) => {
-    clock.input(id, chunk);
-    attention.input(id, chunk);
-  };
-  const terms = createTermHub(manager, { log, onInput, ...options.term });
+  const events = createEventsHub(manager, usage, accounts, settings);
+  const terms = createTermHub(manager, {
+    log,
+    onInput(id, chunk) {
+      manager.noteInput(id);
+      clock.input(id, chunk);
+      attention.input(id, chunk);
+    },
+    ...options.term,
+  });
   const detachWebSockets = attachWebSockets(server, guard, heartbeat, { events: events.accept, term: terms.accept });
 
   try {

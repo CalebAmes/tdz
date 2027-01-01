@@ -27,9 +27,9 @@
   color: var(--text);
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .choice__hint {
   color: var(--text-dim);
@@ -39,4 +39,32 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+/* pictures with a name: in columns, the same ones for the choices under each other */
+.choice--tiles {
+  container-type: inline-size;
+}
+.choice--tiles .choice__buttons {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 574px;
+  max-width: 100%;
+}
+.choice--tiles .choice__buttons .btn.btn--sm {
+  min-width: 0;
+  padding: 8px 0 7px;
+}
+.choice--tiles .btn__label {
+  flex-direction: column;
+  letter-spacing: calc(0.04em * var(--spread));
+}
+@container (max-width: 573px) {
+  .choice--tiles .choice__buttons {
+    grid-template-columns: repeat(4, 1fr);
+    max-width: 400px;
+  }
+  .choice--tiles .choice__buttons:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, 1fr);
+  }
 }

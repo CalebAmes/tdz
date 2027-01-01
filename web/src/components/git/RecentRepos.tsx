@@ -1,6 +1,7 @@
 // SYSTEM → Worktrees: the git repositories among the folders sessions were started in lately,
 // each a way into its worktrees. Nothing is scanned: only the remembered locations are asked about.
 import { useEffect, useState } from 'react';
+import { useWords } from '../../hooks/useTheme.ts';
 import type { GitInfo } from '../../../../shared/api.ts';
 import { errorText, getGitInfo, listLocations } from '../../api.ts';
 import { useServerLink } from '../../hooks/useServerLink.ts';
@@ -26,6 +27,7 @@ async function reposOf(dirs: string[], signal: AbortSignal): Promise<GitInfo[]> 
 }
 
 export function RecentRepos() {
+  const words = useWords();
   const online = useServerLink().status === 'online';
   const { home } = useSessions();
   const [repos, setRepos] = useState<GitInfo[] | null>(null);
@@ -50,7 +52,7 @@ export function RecentRepos() {
   return (
     <>
       <p className="sys__lead dim">
-        A session can start in a new worktree of its folder's repository (NEW SESSION, under the folder). They are made next to the repository, in <span className="mono">&lt;repo&gt;.worktrees/</span>, and are never removed by themselves.
+        {`A session can start in a new worktree of its folder's repository (${words('NEW SESSION')}, under the folder). They are made next to the repository, in `}<span className="mono">&lt;repo&gt;.worktrees/</span>, and are never removed by themselves.
       </p>
       {error && <p className="dim">Could not look for repositories — {error}</p>}
       {!error && repos === null && <p className={'dim' + (online ? ' cursor' : '')}>{online ? 'looking' : 'Not known while the server cannot be reached.'}</p>}

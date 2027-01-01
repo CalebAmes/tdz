@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useFlip } from '../hooks/useFlip.ts';
 import { useFx } from '../hooks/useFx.tsx';
+import { useQuiet, useTheme, useWords } from '../hooks/useTheme.ts';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useLingering } from '../hooks/useLingering.ts';
 import { useServerLink } from '../hooks/useServerLink.ts';
@@ -14,6 +15,7 @@ import { Button } from '../components/Button.tsx';
 import { LinkNotice } from '../components/LinkNotice.tsx';
 import { Misprint } from '../components/Misprint.tsx';
 import { NightSky } from '../components/NightSky.tsx';
+import { PageHead } from '../components/PageHead.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { SessionCard } from '../components/SessionCard.tsx';
 import { LEAVE_MS } from '../components/sessionLook.ts';
@@ -78,7 +80,24 @@ function Hero({ size }: { size: HeroSize }) {
   );
 }
 
+/** A quiet theme's city is behind the page, as on every other (Background.tsx): here are only the words over it. */
+function QuietHead({ empty }: { empty: boolean }) {
+  const openNew = useNewSessionLink();
+  const { city } = useTheme();
+  if (!empty) return <PageHead title="Zone" jp="ゾーン" no="TDZ-01" />;
+  return (
+    <section className={'zone__empty' + (city ? ' zone__empty--city' : '')}>
+      <h1>Nothing is running</h1>
+      <p className="dim">Pick a profile and a folder, and an agent starts there.</p>
+      <Button variant="primary" onClick={() => openNew()}>
+        + New session
+      </Button>
+    </section>
+  );
+}
+
 function LinkPanel() {
+  const words = useWords();
   const link = useServerLink();
   const now = useNow(1000);
   const h = link.status === 'online' ? link.health : null;
@@ -103,7 +122,7 @@ function LinkPanel() {
       {offline && (
         <div className="linkp__nosignal">
           <p>
-            <strong>NO SIGNAL</strong> <span className="jp">信号なし</span>
+            <strong>{words('NO SIGNAL')}</strong> <span className="jp">信号なし</span>
           </p>
           <p className="dim">The TDZ server is not answering. Trying again every 5 seconds.</p>
         </div>
@@ -144,6 +163,7 @@ const isLive = (s: { status: string }) => s.status === 'running' || s.status ===
 function SessionsSection({ between }: { between: ReactNode }) {
   const { sessions, link } = useSessions();
   const openNew = useNewSessionLink();
+  const words = useWords();
   const now = useNow(1000);
   const sorted = useMemo(() => sortSessions(sessions), [sessions]);
   // while the server is unreachable nobody can say which sessions need the person or are sitting quiet
@@ -166,8 +186,8 @@ function SessionsSection({ between }: { between: ReactNode }) {
           <span>Sessions</span>
           <span className="jp">セッション</span>
           {sorted.length > 0 && <span className="tag tag--dim">{live} live</span>}
-          {said.needsYou && <span className="tag zone__needs">{said.needsYou}</span>}
-          {said.yourTurn && <span className="tag zone__turn">{said.yourTurn}</span>}
+          {said.needsYou && <span className="tag zone__needs">{words(said.needsYou)}</span>}
+          {said.yourTurn && <span className="tag zone__turn">{words(said.yourTurn)}</span>}
           {quiet > 0 && <span className="tag tag--dim">{quiet} quiet</span>}
         </h2>
         {sorted.length > 0 && (
@@ -214,11 +234,12 @@ export function Zone() {
   const { sessions, loaded } = useSessions();
   const size: HeroSize = sessions.length > 0 ? 'compact' : loaded ? 'empty' : 'full';
   const desktop = useIsDesktop();
+  const quiet = useQuiet();
   // a phone has no room for a second deck of cards: there the tmux sessions are rows, as on the Sessions page
   const tmux = <TmuxSessions shape={desktop ? 'cards' : 'rows'} />;
   return (
     <>
-      <Hero size={size} />
+      {quiet ? <QuietHead empty={size === 'empty'} /> : <Hero size={size} />}
       {size === 'empty' ? (
         <>
           <LinkNotice />

@@ -5,11 +5,11 @@
   gap: var(--sp-2);
 }
 .stopask__q {
-  color: var(--red);
+  color: var(--danger);
   font-family: var(--font-label);
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
   white-space: nowrap;
 }

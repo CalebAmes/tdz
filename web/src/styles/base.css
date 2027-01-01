@@ -5,8 +5,9 @@
 }
 
 html {
-  /* what is scrolled to (a focused control, a heading linked to) stops below the bar that stays at the top */
+  /* what is scrolled to (a focused control, a heading linked to) stops clear of the bars that stay at the top and the bottom */
   scroll-padding-top: calc(var(--topbar-h) + var(--safe-t) + var(--sp-2));
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--sp-2));
   background: var(--bg-0);
   color: var(--text);
   color-scheme: dark;
@@ -45,8 +46,8 @@ h2,
 h3 {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  letter-spacing: calc(0.02em * var(--spread));
+  text-transform: var(--caps);
   line-height: 1.05;
 }
 h1 {
@@ -61,7 +62,7 @@ h3 {
 
 a {
   color: var(--text);
-  text-decoration-color: var(--red);
+  text-decoration-color: var(--trim);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -77,8 +78,8 @@ pre,
 
 .jp {
   font-family: var(--font-jp);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.06em * var(--spread));
 }
 
 .dim {
@@ -101,6 +102,11 @@ pre,
   color: var(--text);
 }
 
+/* a row is being dragged to another place (hooks/useReorder.ts) */
+.is-reordering,
+.is-reordering * {
+  cursor: grabbing !important;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -155,6 +161,7 @@ pre,
 @media (min-width: 900px) {
   html {
     scroll-padding-top: calc(var(--strip-h) + var(--sp-2));
+    scroll-padding-bottom: 0;
   }
   .app {
     display: grid;
@@ -238,7 +245,7 @@ pre,
   color: var(--text-dim);
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
+  letter-spacing: calc(0.08em * var(--spread));
 }
 
 /* "■ SESSIONS セッション ——————" : a red block, the label, the katakana, a rule to the edge */
@@ -252,15 +259,15 @@ pre,
   color: var(--text);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .section-title::before {
   content: '';
   width: 10px;
   height: 10px;
-  background: var(--red);
+  background: var(--trim);
 }
 .section-title::after {
   content: '';
@@ -272,7 +279,7 @@ pre,
 .section-title .jp {
   color: var(--red);
   font-size: var(--fs-micro);
-  letter-spacing: 0.1em;
+  letter-spacing: calc(0.1em * var(--spread));
 }
 
 /* a small printed label */
@@ -284,10 +291,10 @@ pre,
   color: var(--accent);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
   line-height: 1.4;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .tag--amber {

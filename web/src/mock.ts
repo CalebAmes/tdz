@@ -21,6 +21,7 @@ const base: Session = {
   signal: null,
   createdAt: ago(3600),
   exitedAt: null,
+  place: 0,
   lastOutputAt: null,
   lastLine: '',
   cols: 120,
@@ -36,6 +37,7 @@ const base: Session = {
   account: null,
   signIn: false,
   clock: null,
+  switching: null,
 };
 
 export const SAMPLE_SESSIONS: Session[] = [

@@ -65,9 +65,9 @@
   box-shadow: 3px 3px 0 rgb(var(--bg-0-rgb) / 0.9); /* lifts it off the text under it */
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -90,9 +90,9 @@
   color: var(--amber);
   font-family: var(--font-label);
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.12em * var(--spread));
+  text-transform: var(--caps);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -128,9 +128,9 @@
   top: var(--sp-3);
   z-index: 6;
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
+  border: 1px solid var(--danger);
   background: rgb(var(--bg-1-rgb) / 0.96);
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--fs-micro);
 }
 
@@ -155,9 +155,9 @@
   color: var(--amber);
   font-family: var(--font-label);
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.12em * var(--spread));
+  text-transform: var(--caps);
   animation: term-stale-note 1ms 300ms backwards;
 }
 @keyframes term-stale-note {
@@ -184,7 +184,7 @@
   font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--spread));
 }
 .term__veil-note {
   max-width: 42ch;
@@ -205,5 +205,5 @@
   background: rgb(var(--bg-0-rgb) / 0.94);
 }
 .term__veil--gone .term__veil-title {
-  color: var(--red);
+  color: var(--danger);
 }

@@ -5,10 +5,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { EventsMessage, Session } from '../../../shared/api.ts';
+import { movedPlaces } from '../../../shared/session-order.ts';
+import type { Move } from '../../../shared/session-order.ts';
 import { getAccounts, getUsage, listDirs, listSessions } from '../api.ts';
 import { useHealthCheck } from '../hooks/useHealth.tsx';
 import { openLiveSocket } from '../lib/liveSocket.ts';
 import { receiveAccounts } from './accounts.ts';
+import { receiveSettings } from './settings.tsx';
 import { receiveUsage } from './usage.ts';
 
 export type SessionsLink =
@@ -31,6 +34,8 @@ export type SessionsStore = {
   /** Put a session the server just returned into the list without waiting for the next push. */
   upsert: (session: Session) => void;
   remove: (id: string) => void;
+  /** Shows a move in the list before the server has stored it. Call the returned function with whether it did. */
+  showMove: (move: Move) => (stored: boolean) => void;
   /** When a polite stop was requested for a session (Date.now()), so the UI can offer KILL a little later. */
   stopRequestedAt: ReadonlyMap<string, number>;
   markStopRequested: (id: string) => void;
@@ -38,8 +43,19 @@ export type SessionsStore = {
 
 const SessionsContext = createContext<SessionsStore | null>(null);
 
+/** A move made in this tab. Once stored it is in the next list that arrives; until then it is put on top of the one there is (twice is as good as once). */
+type OwnMove = { move: Move; stored: boolean };
+
+function withMove(sessions: Session[], { move }: OwnMove): Session[] {
+  const places = movedPlaces(sessions, move);
+  return places.size === 0 ? sessions : sessions.map((s) => (places.has(s.id) ? { ...s, place: places.get(s.id)! } : s));
+}
+
 export function SessionsProvider({ children }: { children: ReactNode }) {
-  const [sessions, setSessions] = useState<Session[]>([]);
+  /** As the server last told them. */
+  const [told, setSessions] = useState<Session[]>([]);
+  const [moves, setMoves] = useState<OwnMove[]>([]);
+  const sessions = useMemo(() => moves.reduce(withMove, told), [told, moves]);
   const [loaded, setLoaded] = useState(false);
   const [link, setLink] = useState<SessionsLink>('connecting');
   const [home, setHome] = useState<string | null>(() => {
@@ -58,6 +74,11 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     let disposed = false;
     let pollTimer: number | undefined;
     const aborter = new AbortController();
+    const receive = (list: Session[]) => {
+      setSessions(list);
+      setMoves((prev) => (prev.some((m) => m.stored) ? prev.filter((m) => !m.stored) : prev));
+      setLoaded(true);
+    };
 
     // HTTP fallback: only runs while the socket is not open.
     async function poll() {
@@ -66,8 +87,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
       try {
         const list = await listSessions(aborter.signal);
         if (disposed || socketOpen.current) return;
-        setSessions(list);
-        setLoaded(true);
+        receive(list);
         setLink('polling');
         // (an older server does not know them)
         void getUsage(aborter.signal).then(receiveUsage, () => {});
@@ -99,9 +119,9 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
         }
         if (message.t === 'usage') return receiveUsage(message.usage);
         if (message.t === 'accounts') return receiveAccounts(message.accounts);
+        if (message.t === 'settings') return receiveSettings(message.settings);
         if (message.t !== 'sessions' || !Array.isArray(message.sessions)) return;
-        setSessions(message.sessions);
-        setLoaded(true);
+        receive(message.sessions);
         setLink('live');
       },
     });
@@ -151,13 +171,17 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((id: string) => {
     setSessions((prev) => prev.filter((s) => s.id !== id));
   }, []);
+  const showMove = useCallback((move: Move) => {
+    setMoves((prev) => [...prev, { move, stored: false }]);
+    return (stored: boolean) => setMoves((prev) => (stored ? prev.map((m) => (m.move === move ? { move, stored } : m)) : prev.filter((m) => m.move !== move)));
+  }, []);
   const markStopRequested = useCallback((id: string) => {
     setStopRequestedAt((prev) => new Map(prev).set(id, Date.now()));
   }, []);
 
   const value = useMemo<SessionsStore>(
-    () => ({ sessions, loaded, link, home, upsert, remove, stopRequestedAt, markStopRequested }),
-    [sessions, loaded, link, home, upsert, remove, stopRequestedAt, markStopRequested],
+    () => ({ sessions, loaded, link, home, upsert, remove, showMove, stopRequestedAt, markStopRequested }),
+    [sessions, loaded, link, home, upsert, remove, showMove, stopRequestedAt, markStopRequested],
   );
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
 }

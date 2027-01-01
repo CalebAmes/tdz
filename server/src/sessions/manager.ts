@@ -7,7 +7,9 @@ import { realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { LAST_LINE_MAX } from "../../../shared/api.ts";
-import type { AgentKind, Attention, Session, SessionClock, Worktree } from "../../../shared/api.ts";
+import type { AgentKind, Attention, Session, SessionClock, SwitchCheck, Worktree } from "../../../shared/api.ts";
+import { movedPlaces } from "../../../shared/session-order.ts";
+import type { Move } from "../../../shared/session-order.ts";
 import { steadyTitle } from "../../../shared/titles.ts";
 import { isSignIn } from "../accounts/index.ts";
 import type { Accounts } from "../accounts/index.ts";
@@ -33,8 +35,9 @@ import { attachShown, plainHookLaunch, planClient, planLaunch } from "./pipeline
 import type { HookLaunch, Launch } from "./pipeline.ts";
 import { NAME_MAX, clampCols, clampRows, parseName, planFromInput } from "./request.ts";
 import type { Plan } from "./request.ts";
-import type { ShownPane } from "../tmux/list.ts";
+import type { Pane, ShownPane } from "../tmux/list.ts";
 import { removeTempSocket } from "./socket-file.ts";
+import { createSwitching, isBetween, publicSwitch } from "./switching.ts";
 import { atPrompt, titleFor } from "./title.ts";
 
 export { DEFAULT_COLS, DEFAULT_ROWS, clampCols, clampRows, clampSize } from "./request.ts";
@@ -99,6 +102,11 @@ export type TmuxPort = {
    * What it is showing at that moment is first saved into `screenDir` as the session's last screen.
    */
   end(name: string, known: KnownTmux | null, mode: "polite" | "now", screenDir: string): Promise<void>;
+  /** For opening Claude again in the pane it ran in: see server/src/tmux/index.ts. */
+  holdPane(name: string, known: KnownTmux | null): Promise<Pane | null>;
+  paneNow(paneId: string): Promise<Pane | null>;
+  respawnPane(paneId: string, sessionDir: string): Promise<void>;
+  letPaneGo(paneId: string): Promise<void>;
 };
 
 /** See `reach`. In tmux the pane is the one TDZ started the session with (`known`), or the one its client shows (`clientPid`). */
@@ -109,7 +117,7 @@ export type SessionManagerDeps = {
   profiles: ProfileStore;
   locations: LocationStore;
   settings: SettingsStore;
-  accounts: Pick<Accounts, "choose" | "setup">;
+  accounts: Pick<Accounts, "choose" | "find" | "rows" | "setup" | "moveProblem">;
   host: HostApi;
   /** <dataDir>/sessions — one directory per session, named by its id. */
   sessionsDir: string;
@@ -133,10 +141,12 @@ export type SessionManagerDeps = {
   tmuxPanesMs?: number;
   /** After a STOP that tmux does not confirm: how long the session's own processes are watched before saying "could not confirm". */
   stopConfirmMs?: number;
+  /** Switching accounts: the pause between asking Claude to end, asking again and killing it. */
+  closeStepMs?: number;
   log?: (message: string) => void;
 };
 
-type Entry = {
+export type Entry = {
   record: SessionRecord;
   viewers: number;
   /** Set while the agent says it is waiting for the person (see "Signals" in shared/api.ts). Lives only as long as the session has a voice (see hasVoice) and this server runs. */
@@ -155,6 +165,13 @@ type Entry = {
   stopped: "polite" | "now" | null;
   /** When new tmux clients were attached to it lately (see REATTACH_MAX). */
   reattached: number[];
+  /** Claude is being closed and opened again in another account; never rejects. */
+  swap: Promise<void> | null;
+  /** What Claude said was running in the background when its last turn ended. Null: it has not said. */
+  background: string[] | null;
+  /** When somebody last typed into it or changed its size, which both make it paint, and when its last turn ended. 0: not since this server started. */
+  touchedAt: number;
+  turnEndedAt: number;
 };
 
 const isLive = (entry: Entry) => entry.record.status === "starting" || entry.record.status === "running";
@@ -184,9 +201,9 @@ function madeNow({ madeName, cwd, folder, tmux }: SessionRecord): string {
 }
 
 function toSession(entry: Entry): Session {
-  const { originalCommand, socketPath: _socket, signalToken: _token, madeName: _made, number, ...shared } = entry.record;
+  const { originalCommand, socketPath: _socket, signalToken: _token, madeName: _made, number, conversation: _conversation, switching, ...shared } = entry.record;
   const made = madeNow(entry.record);
-  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, clock: hasVoice(entry) ? entry.clock : null, signIn: isSignIn(originalCommand) };
+  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, clock: hasVoice(entry) ? entry.clock : null, signIn: isSignIn(originalCommand), switching: publicSwitch(switching) };
 }
 
 /** Compares two secrets without telling, through timing, how much of a guess was right. */
@@ -214,7 +231,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
   const log = deps.log ?? (() => {});
   const hookLaunch = deps.hookLaunch ?? plainHookLaunch(join(repoRoot, "bin", "tdz-signal"));
   const entries = new Map<string, Entry>();
-  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, clock: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [] });
+  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, clock: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [], swap: null, background: null, touchedAt: 0, turnEndedAt: 0 });
   for (const record of store.all()) entries.set(record.id, newEntry(record));
   let closed = false;
 
@@ -222,6 +239,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
   const listeners = new Set<() => void>();
   const stateListeners = new Set<(session: Session, state: HostState) => void>();
   const endedListeners = new Set<(session: Session, why: EndReason) => void>();
+  const switchingListeners = new Set<(session: Session) => void>();
   let pendingNow: NodeJS.Immediate | null = null;
   let pendingActivity: NodeJS.Timeout | null = null;
   let lastEmit = 0;
@@ -277,6 +295,15 @@ export function createSessionManager(deps: SessionManagerDeps) {
         },
       })
     : null;
+
+  // ---- their order -----------------------------------------------------------------------------
+  function reorder(move: Move) {
+    const places = movedPlaces([...entries.values()].map((entry) => entry.record), move);
+    if (places.size === 0) return;
+    store.setPlaces(places);
+    for (const [id, place] of places) entries.get(id)!.record.place = place;
+    changed();
+  }
 
   // ---- names and titles ------------------------------------------------------------------------
   /**
@@ -406,7 +433,10 @@ export function createSessionManager(deps: SessionManagerDeps) {
     }
     if (ending.lastLine) record.lastLine = ending.lastLine.slice(0, LAST_LINE_MAX);
     // (a session that is only detached keeps what its agent said: the agent is still there, and still waiting)
-    if (!isDetached(entry)) entry.attention = null;
+    if (!isDetached(entry)) {
+      entry.attention = null;
+      switching.ended(entry, why === "ended");
+    }
     store.save(record);
     const link = entry.link;
     entry.link = null;
@@ -508,6 +538,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
     const client: ClientEnd = { status, exitCode: status === "exited" ? (state?.exitCode ?? null) : null, signal: status === "exited" ? (state?.signal ?? null) : null };
     const why = (): EndReason => (entry.stopped === null ? "ended" : "stopped");
     const { id, tmux } = entry.record;
+    // Claude ended because it is being opened again: the session has not (see switching.ts, which also deals with a start that fails).
+    if (isBetween(entry)) return void letGo(entry);
     if (!tmux || !deps.tmux || state?.error) return finish(entry, state, client, why());
     const asked = deps.tmux;
     const gone = () => closed || !entries.has(id) || !isLive(entry);
@@ -531,6 +563,13 @@ export function createSessionManager(deps: SessionManagerDeps) {
         entry.ending = null;
       });
     return entry.ending;
+  }
+
+  /** Its host is of no more use. */
+  function letGo(entry: Entry) {
+    const link = entry.link;
+    entry.link = null;
+    link?.close();
   }
 
   /**
@@ -589,6 +628,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     if (state.status === "exited") return void conclude(entry, "exited", state);
     const record = entry.record;
     const important = record.status !== "running" || record.cols !== state.cols || record.rows !== state.rows;
+    if (record.cols !== state.cols || record.rows !== state.rows) entry.touchedAt = Date.now();
     const printed = record.lastOutputAt !== state.lastOutputAt || record.lastLine !== state.lastLine;
     if (record.tmux) lookAtPanes();
     const retitled = !record.tmux && state.title !== undefined && noteTitle(record, state.title);
@@ -659,7 +699,58 @@ export function createSessionManager(deps: SessionManagerDeps) {
     }
   }
 
+  // ---- moving a running Claude session to another account ----------------------------------------
+  const switching = createSwitching({
+    host,
+    accounts: deps.accounts,
+    tmux: deps.tmux,
+    env,
+    closeStepMs: deps.closeStepMs,
+    log,
+    dirOf,
+    goesOn: (entry) => !closed && entries.has(entry.record.id),
+    full: fullProblem,
+    save(entry) {
+      if (closed) return;
+      store.save(entry.record);
+      changed();
+    },
+    plan({ record }, command, setup, tmux) {
+      const now = settings.get();
+      // As it was started: a real one stays real, and the hooks TDZ knows its conversation by stay too, whatever the settings say by now.
+      const as = { fakeAgents: record.fake, hooks: { ...now.hooks, claude: true } };
+      return planLaunch({ id: record.id, sessionDir: dirOf(record.id), token: record.signalToken, command, cwd: resolveCwd(record.cwd), project: record.project, setup, tmux }, { env, settings: as, fakeAgentBin, hookLaunch, serverUrl: deps.serverUrl?.() ?? "" });
+    },
+    async meta({ record }, made) {
+      const chrome = record.tmux ? await deps.tmux?.chrome(null) : undefined;
+      return { id: record.id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: record.cols, rows: record.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
+    },
+    settle,
+    follow(entry, link) {
+      follow(entry, link);
+      if (entry.record.tmux && !knownTmux(entry)) void learnTmux(entry);
+    },
+    wake(entry) {
+      const { record } = entry;
+      record.status = "running";
+      record.exitCode = record.signal = record.exitedAt = null;
+      giveNumber(record);
+      entry.stopped = null;
+      entry.reattached = [];
+    },
+    hush(entry) {
+      entry.attention = null;
+      tell(switchingListeners, toSession(entry));
+    },
+  });
+
   // ---- creating --------------------------------------------------------------------------------
+  /** Why no more sessions can be started now; null when they can. */
+  function fullProblem(): string | null {
+    const live = [...entries.values()].filter(isLive).length;
+    return live >= deps.maxSessions ? `${live} sessions are running, which is the limit (maxSessions); stop one first` : null;
+  }
+
   function newId(): string {
     for (;;) {
       const id = randomId();
@@ -713,8 +804,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
 
   /** Starts a session: the worktree it asked for, the pipeline, the host. */
   async function launch(plan: Plan): Promise<Session> {
-    const live = [...entries.values()].filter(isLive).length;
-    if (live >= deps.maxSessions) throw wrongState(`${live} sessions are running, which is the limit (maxSessions); stop one first`);
+    const full = fullProblem();
+    if (full !== null) throw wrongState(full);
     const setup = plan.account === null ? "" : deps.accounts.setup(plan.account); // (may refuse: before anything is made)
     const tmuxClient = await tmuxFor(plan);
     const place = await placeFor(plan);
@@ -777,6 +868,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       signal: null,
       createdAt: new Date().toISOString(),
       exitedAt: null,
+      place: Math.max(0, ...[...entries.values()].map((entry) => entry.record.place)) + 1,
       lastOutputAt: null,
       lastLine: "",
       cols: plan.cols,
@@ -790,6 +882,8 @@ export function createSessionManager(deps: SessionManagerDeps) {
       socketPath: host.socketPath(dir, id),
       signalToken: token,
       account: plan.account,
+      conversation: null,
+      switching: null,
     };
     const meta: HostMeta = { id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: plan.cols, rows: plan.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
 
@@ -799,6 +893,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     if (tmux?.role !== "attach" && !isSignIn(plan.originalCommand)) for (const folder of new Set([plan.cwd, place.cwd])) locations.touch(folder);
     const entry = newEntry(record);
     entries.set(id, entry);
+    if (plan.restarts !== undefined) reorder({ id, before: plan.restarts });
     changed();
     if (git === undefined) void gitFacts?.refresh();
 
@@ -860,6 +955,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       project: record.project === null ? null : still(record.project, "project folder"),
       worktree: null,
       tmux: null,
+      restarts: record.id,
     };
   }
 
@@ -868,7 +964,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
 
   // ---- the public face -------------------------------------------------------------------------
   return {
-    /** Newest first. */
+    /** Newest first. (The order on screen is the app's to make, from `place`.) */
     list(): Session[] {
       return [...entries.values()]
         .sort((a, b) => (a.record.createdAt < b.record.createdAt ? 1 : a.record.createdAt > b.record.createdAt ? -1 : a.record.id < b.record.id ? -1 : 1))
@@ -895,9 +991,10 @@ export function createSessionManager(deps: SessionManagerDeps) {
       return recent(store.removedStart(agent, false)) || (fakes && recent(store.removedStart(agent, true)));
     },
 
-    /** The sessions running in this account, also ones merely detached from. */
+    /** The sessions running in this account or on their way to or from it, also ones merely detached from. */
     inAccount(account: string): Session[] {
-      return [...entries.values()].filter((entry) => entry.record.account === account && hasVoice(entry)).map(toSession);
+      const isIn = ({ record: { account: now, switching: move } }: Entry) => now === account || (move !== null && move.phase !== "failed" && (move.to === account || move.from === account));
+      return [...entries.values()].filter((entry) => isIn(entry) && hasVoice(entry)).map(toSession);
     },
 
     /** Called when anything in list() changed. Returns the unsubscribe function. */
@@ -912,13 +1009,18 @@ export function createSessionManager(deps: SessionManagerDeps) {
      */
     onEnded: (listener: (session: Session, why: EndReason) => void): (() => void) => subscribe(endedListeners, listener),
 
+    /** Called when a session's Claude is about to be closed and opened again: it goes on, but what that one said is over. */
+    onSwitching: (listener: (session: Session) => void): (() => void) => subscribe(switchingListeners, listener),
+
     /**
      * After a server start: reconnect to the sessions that were running, settle the ones that are
      * gone — and bring back those that ended here while their tmux session lived on (a detached
      * one whose tmux session is gone by now is settled as ended).
      */
     async reconcile(): Promise<void> {
-      await Promise.all([...entries.values()].filter(isLive).map(settle));
+      // (one whose Claude was being opened again is carried on with in the background: that can take a while)
+      await Promise.all([...entries.values()].filter((entry) => isLive(entry) && !isBetween(entry)).map(settle));
+      for (const entry of entries.values()) if (isLive(entry)) switching.carryOn(entry);
       await Promise.all([...entries.values()].filter(maybeInTmux).map(revive));
       void gitFacts?.refresh(); // what changed in their folders while the server was away
     },
@@ -990,6 +1092,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     async stop(id: string, mode: "polite" | "now"): Promise<Session> {
       const entry = must(id);
       await entry.ready;
+      await entry.swap;
       await entry.ending;
       if (isLive(entry) && !entry.link) await settle(entry);
       if (!isLive(entry)) throw wrongState("the session is not running");
@@ -1003,6 +1106,39 @@ export function createSessionManager(deps: SessionManagerDeps) {
       return toSession(entry);
     },
 
+    // -- another account --
+
+    switchCheck(id: string): SwitchCheck {
+      return switching.check(must(id));
+    },
+    async switchTo(id: string, body: unknown): Promise<Session> {
+      const entry = must(id);
+      await entry.ready;
+      await entry.ending;
+      switching.start(entry, body);
+      return toSession(entry);
+    },
+    dismissSwitch(id: string): Session {
+      const entry = must(id);
+      switching.dismiss(entry);
+      return toSession(entry);
+    },
+    switchBack(id: string): Session {
+      const entry = must(id);
+      switching.back(entry);
+      return toSession(entry);
+    },
+    /** See AttentionManager. */
+    noteClaude(id: string, claude: unknown, idle: boolean): void {
+      const entry = entries.get(id);
+      if (entry) switching.note(entry, claude, idle);
+    },
+    /** Somebody typed into it, or their terminal reported something: what it prints now may be the answer to that. */
+    noteInput(id: string): void {
+      const entry = entries.get(id);
+      if (entry) entry.touchedAt = Date.now();
+    },
+
     /** Gives a session the name the person typed; an empty one takes the typed name away again. */
     rename(id: string, body: unknown): Session {
       const entry = must(id);
@@ -1014,6 +1150,19 @@ export function createSessionManager(deps: SessionManagerDeps) {
       giveNumber(record);
       store.save(record);
       changed();
+      return toSession(entry);
+    },
+
+    /** Puts a running session right above another one, or below all the running ones. */
+    move(id: string, body: unknown): Session {
+      const entry = must(id);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
+      const { before } = body as Record<string, unknown>;
+      if (before !== null && typeof before !== "string") throw badInput("before must be the id of a session, or null");
+      if (before === id) throw badInput("a session cannot go above itself");
+      if (!isLive(entry)) throw wrongState("the session is not running");
+      if (before !== null) must(before); // (one that has just ended still marks the place)
+      reorder({ id, before });
       return toSession(entry);
     },
 
@@ -1099,13 +1248,14 @@ export function createSessionManager(deps: SessionManagerDeps) {
      * `again`: the caller had a connection and lost it. It is told what became of the session, but
      * does not bring back one that was just given up on as "detached" (that is for someone opening it).
      * A connection handed out never starts with "the command has ended" for a session that lives in
-     * tmux (see livesInTmux): that case is worked out here first.
+     * tmux (see outlivesHost): that case is worked out here first.
      */
     async attach(id: string, again = false): Promise<HostLink | null> {
       const entry = must(id);
       await entry.ready;
       if (!again && maybeInTmux(entry)) await revive(entry);
       for (let failures = 0; ; ) {
+        await entry.swap;
         await entry.ending;
         if (!isLive(entry)) return null;
         let link: HostLink;
@@ -1129,15 +1279,22 @@ export function createSessionManager(deps: SessionManagerDeps) {
       }
     },
 
+    /** Its Claude is being closed and opened again: what is typed now would reach nobody. */
+    isBetween(id: string): boolean {
+      const entry = entries.get(id);
+      return entry !== undefined && isBetween(entry);
+    },
+
     /**
-     * True for a session TDZ started inside tmux. The host of such a session reporting "the
+     * True for a session TDZ started inside tmux, and for one that is being moved to another account. The host of such a session reporting "the
      * command ended" only says that a tmux client ended — with the client's exit code, and
      * "[exited]" as its last screen. Whether the session goes on (with a new client) or how it
      * really ended is the manager's to say: a viewer asks attach() again instead of taking the
      * host's word, and gets the new host — or null, when the record and finalSnapshot() are settled.
      */
-    livesInTmux(id: string): boolean {
-      return entries.get(id)?.record.tmux?.role === "launch";
+    outlivesHost(id: string): boolean {
+      const entry = entries.get(id);
+      return entry !== undefined && (entry.record.tmux?.role === "launch" || isBetween(entry));
     },
 
     /** The process of the tmux client a running session's terminal is; null when it is not one, or has none at this moment. */
@@ -1211,6 +1368,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     close(): void {
       storeTitles();
       closed = true;
+      switching.close();
       if (panesLook) clearTimeout(panesLook);
       if (pendingNow) clearImmediate(pendingNow);
       if (pendingActivity) clearTimeout(pendingActivity);
@@ -1218,6 +1376,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       listeners.clear();
       stateListeners.clear();
       endedListeners.clear();
+      switchingListeners.clear();
       for (const entry of entries.values()) {
         const link = entry.link;
         entry.link = null;

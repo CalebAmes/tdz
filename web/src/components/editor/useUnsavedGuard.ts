@@ -25,6 +25,14 @@ export type UnsavedGuard = {
 /** Marks the sentinel entry in history.state, beside what the router keeps there. */
 const SENTINEL = 'tdzUnsaved';
 
+/** Set while a page has unsaved edits. */
+let guard: ((leaving: Leaving) => void) | null = null;
+/** For a way out that is not a link (zen mode): true when there are edits, and the person is being asked. */
+export function askBeforeLeaving(to: string): boolean {
+  guard?.({ kind: 'link', to });
+  return guard !== null;
+}
+
 export function useUnsavedGuard(dirty: boolean, onLeaveAttempt: (leaving: Leaving) => void): UnsavedGuard {
   const navigate = useNavigate();
   const latest = useRef({ dirty, onLeaveAttempt });
@@ -99,7 +107,9 @@ export function useUnsavedGuard(dirty: boolean, onLeaveAttempt: (leaving: Leavin
     };
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('click', onClick, true);
+    guard = (leaving) => latest.current.onLeaveAttempt(leaving);
     return () => {
+      guard = null;
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('click', onClick, true);
       disarm();

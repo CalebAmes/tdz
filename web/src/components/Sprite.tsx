@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import { usePlain } from '../hooks/useTheme.ts';
 import { sprites } from '../sprites.gen.ts';
 import { animateSprite } from './spriteClock.ts';
 import '../sprites.gen.css';
@@ -29,20 +30,22 @@ export type SpriteProps = {
  * A pixel-art character from its generated sprite sheet. The element shows one frame of the
  * sheet; which one is the shared sprite clock's business (spriteClock.ts), not a CSS animation's.
  * The sheets come with the stylesheet (sprites.gen.css), so a character never waits for, or
- * loses, a file of its own.
+ * loses, a file of its own. Zen mode and the quiet themes have no characters at all.
  */
 export function Sprite({ character = 'zoneko', state, scale = 3, paused = false, delayMs = 0, label, className }: SpriteProps) {
   const sheet = sprites[character];
   const { row, frames, fps, loop } = sheet.animations[state];
   const ref = useRef<HTMLSpanElement>(null);
+  const plain = usePlain();
 
   // Before the browser paints: a new animation must not show one frame of the old one's count.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || paused) return;
     return animateSprite(el, { frames, fps, loop, delayMs });
-  }, [character, state, frames, fps, loop, paused, delayMs]);
+  }, [character, state, frames, fps, loop, paused, delayMs, plain]);
 
+  if (plain) return null;
   const style = {
     '--sprite-size': sheet.size,
     '--sprite-scale': Math.max(1, Math.round(scale)),

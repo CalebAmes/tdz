@@ -36,7 +36,7 @@
   --level-c: var(--agent, var(--steel));
   min-width: 0;
   border: 1px solid var(--line);
-  border-top: 3px solid var(--level-c);
+  border-top: var(--edge-thin) solid var(--edge-c, var(--level-c));
   background: var(--bg-2);
 }
 /* a CLI this agent is not started with: there, but stepped back (as the cascade's other global levels are) */
@@ -60,9 +60,9 @@
 }
 .mcpg__cli {
   color: var(--agent, var(--text));
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -119,7 +119,7 @@
   min-width: 0;
   color: var(--text-bright);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   overflow-wrap: anywhere;
 }
 .mcps__transport {
@@ -132,10 +132,10 @@
   color: var(--text);
   font-family: var(--font-label);
   font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
   line-height: 1.4;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   white-space: nowrap;
 }
 .mcps.is-off .mcps__name {
@@ -186,9 +186,9 @@
 /* where it is defined: the folder chain (project), the CLI's own global file (user), or its private per-folder notes (local) */
 .mcps__scope {
   font-family: var(--font-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
 }
 .mcps__scope--project {
   color: var(--rose);

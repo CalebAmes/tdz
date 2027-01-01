@@ -4,6 +4,7 @@
 // a stored value is read back (anything that does not fit falls back to the default, so an older or
 // hand-edited database cannot break the server) and how a value from a PATCH is checked and merged.
 import type { CliName, Settings, UsageChoice } from "../../../shared/api.ts";
+import { DEFAULT_THEME, THEMES, isThemeId } from "../../../shared/themes.ts";
 import { badInput } from "../errors.ts";
 import type { Db } from "./database.ts";
 
@@ -17,6 +18,7 @@ export type SettingsOptions = {
 /** What the settings are until the person changes them; `fakeAgents` comes from the server's configuration. `tmux` is a wish here: see `shown`. */
 export function defaultSettings(fakeAgents: boolean): Settings {
   return {
+    theme: DEFAULT_THEME,
     fakeAgents,
     tmux: true,
     hooks: { claude: true, codex: true, opencode: true },
@@ -77,6 +79,13 @@ function group<N extends string, V>(name: string, names: readonly N[], kind: Kin
 const CLIS: readonly CliName[] = ["claude", "codex", "opencode"];
 
 const KEYS: { [K in keyof Settings]: Key<Settings[K]> } = {
+  theme: {
+    read: (stored, fallback) => (isThemeId(stored) ? stored : fallback),
+    parse(given) {
+      if (!isThemeId(given)) throw badInput(`theme must be one of ${THEMES.map(({ id }) => id).join(", ")}`);
+      return given;
+    },
+  },
   fakeAgents: flag("fakeAgents"),
   tmux: {
     ...flag("tmux"),

@@ -33,7 +33,7 @@
   display: flex;
   align-items: stretch;
   border: 1px solid var(--line-bright);
-  border-left: 4px solid var(--c);
+  border-left: var(--edge) solid var(--edge-c, var(--c));
   background: var(--bg-1);
   box-shadow: 4px 4px 0 rgb(var(--bg-0-rgb) / 0.9);
   color: var(--text);
@@ -84,7 +84,7 @@
   to { opacity: 0; transform: translateX(24px); }
 }
 .toast--error {
-  --c: var(--red);
+  --c: var(--danger);
 }
 /* a session wants the person: its state's colour, as on its card */
 .toast--needs {
@@ -99,7 +99,7 @@
   color: var(--c);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
 }
 .toast__light {
@@ -127,9 +127,9 @@
   color: var(--on-accent);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 /* take it away: a finger-sized ✕ at the very end */
 .toast__close {

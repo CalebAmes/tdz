@@ -23,16 +23,16 @@
 }
 .ctxset__mark {
   width: 1ch;
-  color: var(--red);
+  color: var(--trim);
   font-family: var(--font-mono);
   font-size: 1.125rem;
 }
 .ctxset__title {
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
+  font-weight: var(--bold);
   letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  text-transform: var(--caps);
 }
 .ctxset__toggle .jp {
   color: var(--red);
@@ -118,7 +118,7 @@
     color: var(--text);
   }
   .ctxlist__btn--remove:not(:disabled):hover {
-    color: var(--red);
+    color: var(--danger);
   }
 }
 .ctxlist__add {
@@ -146,12 +146,12 @@
 }
 .ctxlist__btn--add {
   padding: 0 var(--sp-3);
-  color: var(--red);
+  color: var(--trim);
   font-family: var(--font-label);
   font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
 }
 
 /* ---- scan depth: − 3 + ---- */
@@ -197,16 +197,16 @@
   align-items: end;
   gap: var(--sp-2) var(--sp-3);
   padding-left: var(--sp-3);
-  border-left: 4px solid var(--agent);
+  border-left: var(--edge) solid var(--edge-c, var(--agent));
 }
 .ctxset__cli-name {
   align-self: center;
   color: var(--agent);
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
 }
 @media (max-width: 699px) {
   .ctxset__cli {
@@ -228,8 +228,8 @@
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--red);
-  border-left-width: 4px;
+  border: 1px solid var(--danger);
+  border-left-width: var(--edge);
   background: var(--bg-1);
   overflow-wrap: anywhere;
 }

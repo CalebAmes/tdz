@@ -210,14 +210,14 @@ function rank(session: Session): number {
 }
 
 /**
- * The order of every list: the live sessions, the most recently started first, then the ended
- * ones, the most recently ended first. A live session keeps its place whatever its agent does:
- * agents ask and finish all the time, and rows that move for it cannot be found again. That it
- * needs the person is said on its row, in the counts and in the notices.
+ * The order of every list: the live sessions as the person put them (Session.place; a new one is
+ * on top), then the ended ones, the most recently ended first. A live session keeps its place
+ * whatever its agent does: agents ask and finish all the time, and rows that move for it cannot
+ * be found again. That it needs the person is said on its row, in the counts and in the notices.
  */
 export function sortSessions(sessions: readonly Session[]): Session[] {
-  const recency = (s: Session) => (isAlive(s) ? ms(s.createdAt) : (ms(s.exitedAt) ?? ms(s.createdAt))) ?? 0;
-  return [...sessions].sort((a, b) => rank(a) - rank(b) || recency(b) - recency(a));
+  const height = (s: Session) => (isAlive(s) ? s.place : (ms(s.exitedAt) ?? ms(s.createdAt) ?? 0));
+  return [...sessions].sort((a, b) => rank(a) - rank(b) || height(b) - height(a));
 }
 
 /** "/home/kai/code/x" -> "~/code/x" when home is "/home/kai"; unchanged when home is unknown. */

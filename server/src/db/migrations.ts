@@ -30,7 +30,10 @@ const PROJECT_PROFILE_AFTER = "claude-resume";
 /** The profiles TDZ ships with, in the order a new installation lists them. */
 export const BUILTIN_PROFILES: readonly BuiltinProfile[] = FIRST_PROFILES.flatMap((profile) => (profile.id === PROJECT_PROFILE_AFTER ? [profile, PROJECT_PROFILE] : [profile]));
 
-export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
+/** One step. `fresh`: the database is being made now; there is nothing of an older version in it. */
+export type Migration = (db: DatabaseSync, fresh: boolean) => void;
+
+export const MIGRATIONS: readonly Migration[] = [
   // 1 — phase 1: sessions, profiles, locations, settings.
   (db) => {
     db.exec(`
@@ -226,7 +229,29 @@ export const MIGRATIONS: readonly ((db: DatabaseSync) => void)[] = [
     insert.run("claude", "claude", "Claude", new Date().toISOString());
     insert.run("codex", "codex", "Codex", new Date().toISOString());
   },
-  // 11: messages that go to a session later, and which reset they are about ("The clock" in shared/api.ts).
+  // 11: moving a running Claude session to another account ("Switching" in shared/api.ts). Both are JSON and NULL when there is
+  // nothing to say; what runs now has its conversation filled in when its hooks next speak.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sessions ADD COLUMN conversation TEXT;  -- Claude's own id of the conversation it is in: { id, said, file }
+      ALTER TABLE sessions ADD COLUMN switching TEXT;     -- a switch that waits, is under way or was not put away yet; survives a restart in the middle
+    `);
+  },
+  // 12: the order of the sessions is the person's ("place" in shared/api.ts). It begins as the one they were listed in: the last started on top.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sessions ADD COLUMN place INTEGER NOT NULL DEFAULT 0;  -- the higher, the nearer the top
+      UPDATE sessions SET place = (
+        SELECT COUNT(*) FROM sessions AS other
+        WHERE other.created_at < sessions.created_at OR (other.created_at = sessions.created_at AND other.id >= sessions.id)
+      );
+    `);
+  },
+  // 13: themes. An installation from before there were any keeps the look it has until another is chosen; a new one starts with DEFAULT_THEME.
+  (db, fresh) => {
+    if (!fresh) db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', ?)").run(JSON.stringify("original"));
+  },
+  // 14: messages that go to a session later, and which reset they are about ("The clock" in shared/api.ts).
   (db) => {
     db.exec(`
       CREATE TABLE session_clocks (

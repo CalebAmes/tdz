@@ -2,6 +2,8 @@
 // Types and constants only — this file is imported by both sides, so it must stay free of
 // runtime dependencies and use erasable TypeScript only.
 
+import type { ThemeId } from "./themes.ts";
+
 /** Which mascot/colour a session gets, and which commands the fake agents can stand in for. */
 export type AgentKind = "claude" | "codex" | "opencode" | "shell" | "custom";
 
@@ -40,6 +42,9 @@ export type Session = {
   /** ISO timestamps. */
   createdAt: string;
   exitedAt: string | null;
+  /** Where it stands among the sessions: the higher, the nearer the top. A new session gets the highest, a restarted one the place above
+   *  the one it was made from; after that only the person changes it. No two have the same, and the numbers mean nothing else. */
+  place: number;
   /** When the terminal's visible screen last changed (ISO), or null if never. Drives the "quiet for…" light.
    *  Repainting the same frame does not count, so a program waiting at a prompt reads as quiet. */
   lastOutputAt: string | null;
@@ -74,6 +79,8 @@ export type Session = {
   signIn: boolean;
   /** A message TDZ will send to it later, or that it stopped on a usage limit. See "The clock". */
   clock: SessionClock | null;
+  /** Set while it is being moved to another account, and until what came of that has been seen. See "Switching". */
+  switching: AccountSwitch | null;
 };
 
 export type Attention = {
@@ -118,6 +125,8 @@ export type Location = {
 };
 
 export type Settings = {
+  /** How the app looks, on all of the person's devices (shared/themes.ts). Zen mode has themes of its own. */
+  theme: ThemeId;
   /** Replace claude / codex / opencode with TDZ's stand-ins when launching. */
   fakeAgents: boolean;
   /** New sessions start inside tmux. On until the person turns it off; false as well, whatever they chose, while tmux cannot be used. See "tmux". */
@@ -178,10 +187,11 @@ export type ApiError = { error: string; reason?: string };
 //   POST   /api/sessions                 CreateSessionInput → 201 Session
 //   GET    /api/sessions/:id             → Session
 //   PATCH  /api/sessions/:id             { name } → Session   (an empty name takes a typed one away)
+//   POST   /api/sessions/:id/move        { before } → Session   puts a running session right above session `before`; null: below all the running ones
 //   POST   /api/sessions/:id/stop        → Session   polite stop: hang-up, then terminate, then kill
 //   POST   /api/sessions/:id/kill        → Session   kill now
-//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name
-//                                                    (allowed only when the old one is not running)
+//   POST   /api/sessions/:id/restart     → 201 Session   a NEW session with the same profile/command/cwd/account and typed name,
+//                                                    in the old one's place (allowed only when the old one is not running)
 //   PUT    /api/sessions/:id/clock       ClockInput → Session   (409 when TDZ cannot tell Claude Code's prompt there)
 //   DELETE /api/sessions/:id/clock       → Session   nothing is sent, and not by itself either until the next reset
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
@@ -200,8 +210,8 @@ export type ApiError = { error: string; reason?: string };
 // ---- WebSocket: /ws/events --------------------------------------------------------------------
 // Server → client only, JSON text frames. "sessions" is sent on connect and whenever anything in the list changes
 // (status, name, viewers, size; lastOutputAt/lastLine/title at most about once a second per session),
-// "usage" and "accounts" on connect and whenever anything in them changes (see "Usage" and "Accounts").
-export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage } | { t: "accounts"; accounts: Account[] };
+// "usage" and "accounts" on connect and whenever anything in them changes (see "Usage" and "Accounts"), "settings" after a change.
+export type EventsMessage = { t: "sessions"; sessions: Session[] } | { t: "usage"; usage: Usage } | { t: "accounts"; accounts: Account[] } | { t: "settings"; settings: Settings };
 
 // ---- WebSocket: /ws/term/:sessionId -----------------------------------------------------------
 // One socket per terminal on screen, or kept in the background by its page.
@@ -580,8 +590,8 @@ export type KbHit = {
 //
 // Two sources feed Session.attention:
 //  1. HOOKS. When Settings.hooks[cli] is on, TDZ passes hook settings to the CLI on its command line at launch (it never edits the
-//     person's config files): claude gets "--settings <file in the session's data folder>" with Notification, Stop and
-//     StopFailure hooks; codex
+//     person's config files): claude gets "--settings <file in the session's data folder>" with Notification, Stop, StopFailure,
+//     UserPromptSubmit and SessionStart hooks; codex
 //     gets "-c notify=[…]". Each hook runs <repo>/bin/tdz-signal, which posts to the server. opencode has no launch-time hook, so it
 //     relies on source 2. Any script or agent can also call it by hand:  "$TDZ_SIGNAL" needs-input "waiting for review"
 //     (the session's environment has TDZ_URL, TDZ_SESSION_ID, TDZ_SIGNAL_TOKEN and TDZ_SIGNAL, the path of the signal program:
@@ -591,9 +601,12 @@ export type KbHit = {
 // Attention is cleared when the person sends input to the session, when a "clear" signal arrives, or (for "screen") when the
 // wording is gone. Not by mere output: a status-line clock or an idle animation prints too.
 //
-//   POST /api/signal   { sessionId, token, kind: "needs-input" | "turn-done" | "limit" | "clear", message? }  → 204
+//   POST /api/signal   { sessionId, token, kind: "needs-input" | "turn-done" | "limit" | "clear" | "session", message?, claude? }  → 204
 //        Called by bin/tdz-signal from the server machine itself (needs "X-TDZ: 1"; the token is the session's own secret, so one
 //        session cannot speak for another). Unknown session or wrong token → 403.
+//        `claude`: what a hook of Claude Code said about its conversation: { event, id, file?, source?, tasks? }. The id changes with
+//        /clear and /resume, so the latest word counts; anything that is not an id in Claude's form is ignored. It is what "Switching"
+//        opens again. Kind "session" (the SessionStart hook) says only that, and nothing about attention.
 //
 // Telling the person (Settings.notify chooses which events): the app shows NEEDS YOU on the session everywhere and counts it in the
 // tab title; a browser notification while the tab is in the background (after permission); and Web Push to every subscribed device —
@@ -940,6 +953,52 @@ export type Account = {
   /** Settings, skills, history and so on are the first account's. */
   shared: boolean;
 };
+
+// Switching: a running Claude session goes on in another account
+//
+// Claude Code reads its account at its start, so TDZ closes it and opens it again: the same command with "--resume" and the
+// id of its own conversation, with the other account's variables. Only that one session is touched. No sign-in is run, no
+// other session hears of it, and where new sessions start stays as it was. The TDZ session is the same one before and after: id,
+// name, folder, place in the list, tmux session, attached pages (they get a new snapshot). `status` stays "running" meanwhile.
+//
+// What makes it possible: the hooks tell TDZ which conversation Claude is in (see "Signals"), and both accounts share their
+// conversations. While a turn is running it can wait for the turn's end; the waiting is the server's and outlives a restart,
+// and so does a switch that was under way.
+
+export type AccountSwitch = {
+  /** Account ids. */
+  from: string;
+  to: string;
+  /** "waiting": for the turn to end. "switching": Claude is being closed and opened again; what is typed is dropped. "opened": it runs
+   *  in `to` by now, and nobody has said anything there yet. "failed": see `reason`. If the session has ended, it can be opened again in
+   *  `from` (POST …/switch/back); if it is running, nothing was changed. */
+  phase: "waiting" | "switching" | "opened" | "failed";
+  at: string;
+  /** For "failed": what happened, as a sentence. */
+  reason: string | null;
+};
+
+/** What a switch of this session would meet, asked when the person is about to choose. */
+export type SwitchCheck = {
+  /** Why it cannot be switched at all, as a sentence; null when it can. */
+  problem: string | null;
+  /** Claude is in the middle of a turn, as far as TDZ can tell. */
+  working: boolean;
+  /** What Claude said was running in the background when its last turn ended ("npm run dev", "subagent: review"). Null: it has not said, which
+   *  does not mean that there is nothing. */
+  background: string[] | null;
+  /** Nothing has been said in it yet: it starts afresh in the other account. */
+  fresh: boolean;
+  /** The other Claude Code accounts, in their order; `problem`: why it cannot go to this one. */
+  accounts: { id: string; problem: string | null }[];
+};
+
+//   GET    /api/sessions/:id/switch       → SwitchCheck
+//   POST   /api/sessions/:id/switch       { account, when: "turn-end" | "now" } → Session     "turn-end" waits only if a turn is running. Answers at
+//                                            once; the rest follows on /ws/events. Asked again for the same account it changes nothing, except
+//                                            that "now" ends the waiting. 409 with the reason when it cannot be done.
+//   DELETE /api/sessions/:id/switch       → Session     stops waiting, or puts away what "opened" and "failed" say; 409 while "switching"
+//   POST   /api/sessions/:id/switch/back  → Session     after "failed", when the session has ended: opens it again in the account it came from
 
 /** What adding an account would do, to show beforehand. */
 export type AccountPlan = {

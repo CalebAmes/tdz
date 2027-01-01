@@ -1,5 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import '@xterm/xterm/css/xterm.css';
+import { usePlain } from '../../hooks/useTheme.ts';
+import { useZen } from '../../hooks/useZen.ts';
+import { plainWords } from '../../lib/words.ts';
 import { Misprint } from '../Misprint.tsx';
 import { Sprite } from '../Sprite.tsx';
 import type { SpriteName } from '../Sprite.tsx';
@@ -10,6 +13,8 @@ export type TerminalPaneProps = {
   /** The element the terminal is put into (useAttachedTerminal.ts). */
   boxRef: RefObject<HTMLDivElement | null>;
   state: TermState | null;
+  /** Claude is being closed and opened again in this account: what shows is neither the old one nor the new one. */
+  switchingTo?: string | null;
   onTakeOver: () => void;
   /** Scrolled up into the scrollback: the way back down to the live screen. */
   onJumpToBottom: () => void;
@@ -22,11 +27,14 @@ export type TerminalPaneProps = {
 };
 
 /** The terminal's screen area: the box xterm lies in plus everything that can lie over it. */
-export function TerminalPane({ boxRef, state, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
+export function TerminalPane({ boxRef, state, switchingTo = null, onTakeOver, onJumpToBottom, deleted = false, missingAction, character }: TerminalPaneProps) {
   const link = deleted ? 'unknown-session' : (state?.link ?? 'connecting');
   const gone = link === 'unknown-session' || link === 'refused';
   const stale = !gone && state?.stale === true;
   const following = state !== null && state.following && !gone;
+  const zen = useZen(); // what is wrong is one plain line there
+  const plain = usePlain();
+  const say = (words: string) => (plain ? plainWords(words) : words);
 
   return (
     <>
@@ -70,21 +78,32 @@ export function TerminalPane({ boxRef, state, onTakeOver, onJumpToBottom, delete
           <div className="term__veil term__veil--lost" role="status">
             <Sprite character={character} state="waiting" scale={3} />
             <strong className="term__veil-title">
-              <Misprint text="RECONNECTING" />
+              {plain ? 'Reconnecting' : <Misprint text="RECONNECTING" />}
             </strong>
-            <span className="jp">再接続中</span>
-            <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
+            {!zen && (
+              <>
+                <span className="jp">再接続中</span>
+                <span className="term__veil-note">The link to the server dropped. The session keeps running; the screen comes back by itself.</span>
+              </>
+            )}
           </div>
         )}
-        {!gone && !stale && link !== 'reconnecting' && !state?.synced && (
-          <div className="term__veil" role="status">
-            <span className="term__veil-title cursor">ATTACHING</span>
+        {switchingTo !== null && !gone && link !== 'reconnecting' && (
+          <div className="term__veil term__veil--lost" role="status">
+            <Sprite character={character} state="working" scale={3} />
+            <strong className="term__veil-title">{plain ? 'Switching to ' + switchingTo : 'SWITCHING'}</strong>
+            {!zen && <span className="term__veil-note">Claude closes and opens again on {switchingTo}.</span>}
+          </div>
+        )}
+        {switchingTo === null && !gone && !stale && link !== 'reconnecting' && !state?.synced && (
+          <div className="term__veil term__veil--opening" role="status">
+            <span className={'term__veil-title' + (zen ? '' : ' cursor')}>{plain ? 'Opening' : 'ATTACHING'}</span>
           </div>
         )}
         {gone && (
           <div className="term__veil term__veil--gone" role="alert">
             <Sprite character={character} state="dead" scale={3} />
-            <strong className="term__veil-title">{link === 'refused' ? 'ATTACH REFUSED' : 'NO SUCH SESSION'}</strong>
+            <strong className="term__veil-title">{say(link === 'refused' ? 'ATTACH REFUSED' : 'NO SUCH SESSION')}</strong>
             <span className="term__veil-note">
               {link === 'refused' ? 'The server did not accept this terminal connection.' : 'It may have been deleted on another device.'}
             </span>

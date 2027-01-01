@@ -1,16 +1,18 @@
 // Which processes run inside a tmux session, from one run of ps — so that stopping a session TDZ
 // started in tmux can end them as surely as stopping any other session does (the session host does
 // the same for the commands it runs itself; see host/src/stopper.ts).
+import { basename } from "node:path";
 import { run } from "../child.ts";
+import { SH_FAMILY } from "../sessions/command.ts";
 
 /** pid → process group, for the processes of interest. Remembered between the steps of a stop: a pid is only trusted while ps still shows it in the same group. */
 export type Tree = Map<number, number>;
 
 const PS_TIMEOUT_MS = 2000;
 // One -o per column: BSD ps (macOS) takes everything after the first "name=" in a single -o as that column's header.
-const PS_ARGS = ["-A", "-o", "pid=", "-o", "ppid=", "-o", "pgid=", "-o", "stat="];
+const PS_ARGS = ["-A", "-o", "pid=", "-o", "ppid=", "-o", "pgid=", "-o", "stat=", "-o", "comm="];
 
-type Table = Map<number, { ppid: number; pgid: number }>;
+type Table = Map<number, { ppid: number; pgid: number; program: string }>;
 
 /** Every live process (zombies left out), or null when ps could not be run or we are not in its answer — a misread table must not pass for "nothing is running". */
 async function processTable(env: NodeJS.ProcessEnv): Promise<Table | null> {
@@ -18,10 +20,10 @@ async function processTable(env: NodeJS.ProcessEnv): Promise<Table | null> {
   if (result.code !== 0) return null;
   const table: Table = new Map();
   for (const line of result.stdout.split("\n")) {
-    const [pid, ppid, pgid, stat] = line.trim().split(/\s+/);
+    const [pid, ppid, pgid, stat, ...command] = line.trim().split(/\s+/);
     const ids = [pid, ppid, pgid].map(Number);
     if (stat === undefined || !ids.every((id) => Number.isInteger(id) && id >= 0) || stat.includes("Z")) continue;
-    table.set(ids[0]!, { ppid: ids[1]!, pgid: ids[2]! });
+    table.set(ids[0]!, { ppid: ids[1]!, pgid: ids[2]!, program: basename(command.join(" ")).replace(/^-/, "") });
   }
   return table.has(process.pid) ? table : null;
 }
@@ -43,6 +45,17 @@ export async function growTree(known: Tree, roots: readonly number[], env: NodeJ
     queue.push(...(children.get(pid) ?? []));
   }
   return tree;
+}
+
+/** Programs that only lead to the one a session is about. */
+const isShell = (program: string) => SH_FAMILY.has(program) || program === "fish" || program === "login";
+
+/** The programs a session's shells lead to: on each branch from `root` down the first process that is no shell. Null when the process table could not be read. */
+export async function programsBelow(root: number, env: NodeJS.ProcessEnv): Promise<number[] | null> {
+  const table = await processTable(env);
+  if (!table) return null;
+  const from = (pid: number): number[] => (isShell(table.get(pid)!.program) ? [...table].filter(([, { ppid }]) => ppid === pid).flatMap(([child]) => from(child)) : [pid]);
+  return table.has(root) ? from(root) : [];
 }
 
 export function signalTree(tree: Tree, signal: NodeJS.Signals): void {

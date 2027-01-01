@@ -12,11 +12,13 @@ import { saysLimit } from '../lib/clock.ts';
 import { displayPath, isTmuxDetached, runSeconds } from '../lib/sessionState.ts';
 import { stopOnlyDetaches } from '../lib/tmux.ts';
 import { useSessions } from '../stores/sessions.tsx';
+import { useQuiet, useWords } from '../hooks/useTheme.ts';
 import { formatDuration } from '../format.ts';
 import { AgentTag } from './AgentTag.tsx';
 import { characterOf } from './characters.ts';
 import { worthWipe } from './sessionLook.ts';
 import { Button } from './Button.tsx';
+import { InkWipe } from './InkWipe.tsx';
 import { SessionMarks } from './SessionMarks.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { Sprite } from './Sprite.tsx';
@@ -55,7 +57,11 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
   // TDZ has no terminal on it, but it runs on in tmux (and may well be saying that it needs the person)
   const detached = isTmuxDetached(s);
 
+  // it comes in once: moving the card among the others would play that again
+  const [arrived, setArrived] = useState(false);
+
   const card = useRef<HTMLElement>(null);
+  const words = useWords();
   const open = () => {
     // the terminal unfolds from this card (SessionView)
     if (card.current) rememberOrigin(card.current.getBoundingClientRect());
@@ -70,15 +76,15 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
 
   return (
     <article
-      className={'scard rise scard--' + look.tone + (leaving ? ' is-leaving' : '')}
+      className={'scard scard--' + look.tone + (arrived ? '' : ' rise') + (leaving ? ' is-leaving' : '')}
       style={{ '--i': index } as CSSProperties}
       aria-label={label}
       aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => event.animationName === 'rise' && setArrived(true)}
       data-flip={s.id}
       ref={card}
     >
-      {/* a pass of the new state's colour across the card, once per change worth noticing */}
-      {wipes > 0 && <span key={wipes} className="inkwipe" aria-hidden="true" />}
+      <InkWipe count={wipes} />
       <div className="scard__top">
         <div className="scard__stage">
           <Sprite character={characterOf(s.agent)} state={look.sprite} scale={3} paused={look.tone === 'stale'} />
@@ -127,7 +133,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
 
       <div className="scard__foot">
         <div className="scard__up mono">
-          <span className="scard__up-label">{display.alive ? 'UP' : 'RAN'}</span>
+          <span className="scard__up-label">{words(display.alive ? 'UP' : 'RAN')}</span>
           <span className="scard__up-value">{s.status === 'lost' ? '--:--:--' : formatDuration(runSeconds(s, now))}</span>
         </div>
         <div className="scard__actions">
@@ -196,6 +202,7 @@ export function SessionCard({ session: s, index = 0, sample = false, leaving = f
  * only detached — what runs in it goes on in that tmux session, and deleting does not end it.
  */
 export function DeleteWarning({ session, tmuxName }: { session: NamedSession; tmuxName?: string }) {
+  const quiet = useQuiet();
   const byline = sessionByline(session);
   const name = (
     <>
@@ -210,7 +217,7 @@ export function DeleteWarning({ session, tmuxName }: { session: NamedSession; tm
           {name} is still running in tmux — deleting only forgets it here: its card and its saved output go, what runs in it does not stop.
         </p>
         <p>
-          It stays in the TMUX list as <strong className="mono">{tmuxName}</strong>, where it can be attached to again, or ended. This cannot be undone.
+          {`It stays in the ${quiet ? 'tmux' : 'TMUX'} list as `}<strong className="mono">{tmuxName}</strong>, where it can be attached to again, or ended. This cannot be undone.
         </p>
       </>
     );

@@ -15,7 +15,7 @@
 // command), so a folder goes into the script — as shell-quoted text — and never after "-c".
 // The one path tmux does get is the script's own, inside TDZ's data folder: the installation's,
 // not a session's — and checked all the same (tmuxTextProblem).
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { wrongState } from "../errors.ts";
 import { shellQuote } from "../sessions/command.ts";
@@ -157,6 +157,14 @@ export function launchClient(tmux: TmuxClient, name: string, sessionDir: string)
   const problem = dataFolderProblem(script);
   if (problem !== null) throw wrongState(problem);
   return { file: tmux.file, args: [...tmux.flags, "new-session", "-A", "-s", name, `exec /bin/sh ${shellQuote(script)}`] };
+}
+
+/** What the pane of a session runs when Claude is opened again in it (see respawnPane in index.ts). The run script is the new one by then. */
+export const respawnArgs = (paneId: string, sessionDir: string) => ["respawn-pane", "-t", paneId, `exec /bin/sh ${shellQuote(join(sessionDir, RUN_FILE))}`];
+
+/** What the last run left about its end must not be taken for the next one's; nor its tmux session, when the next one gets its own (`andSession`). */
+export function forgetRun(sessionDir: string, andSession: boolean): void {
+  for (const name of [EXIT_FILE, SCREEN_FILE, ...(andSession ? [KNOWN_FILE] : [])]) rmSync(join(sessionDir, name), { force: true, recursive: true });
 }
 
 /** The tmux client for a tmux session that exists, named by tmux's own id for it ("$12") — never by its name. */

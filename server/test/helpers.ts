@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import WebSocket from "ws";
-import type { Account, EventsMessage, Session, TermServerMessage, Usage } from "../../shared/api.ts";
+import type { Account, EventsMessage, Session, TermServerMessage, Settings, Usage } from "../../shared/api.ts";
 import { isAlive, readState } from "../../host/src/client.ts";
 import { loadConfig } from "../src/config.ts";
 import type { Config } from "../src/config.ts";
@@ -441,23 +441,26 @@ export async function openTerm(server: { origin: string }, sessionId: string): P
   };
 }
 
-/** The session lists, the usage and the accounts an events socket has received. */
-export async function openEvents(server: { origin: string }): Promise<{ lists: Session[][]; usage: Usage[]; accounts: Account[][]; close(): Promise<void> }> {
+/** The session lists, the usage, the accounts and the settings an events socket has received. */
+export async function openEvents(server: { origin: string }): Promise<{ lists: Session[][]; usage: Usage[]; accounts: Account[][]; settings: Settings[]; close(): Promise<void> }> {
   const ws = connectWs(`${server.origin.replace("http", "ws")}/ws/events`, server.origin);
   const lists: Session[][] = [];
   const usage: Usage[] = [];
   const accounts: Account[][] = [];
+  const settings: Settings[] = [];
   ws.on("message", (data) => {
     const message = JSON.parse(data.toString()) as EventsMessage;
     if (message.t === "sessions") lists.push(message.sessions);
     else if (message.t === "usage") usage.push(message.usage);
-    else accounts.push(message.accounts);
+    else if (message.t === "accounts") accounts.push(message.accounts);
+    else settings.push(message.settings);
   });
   await new Promise((resolve, reject) => ws.once("open", resolve).once("error", reject));
   return {
     lists,
     usage,
     accounts,
+    settings,
     close: () =>
       new Promise((resolve) => {
         ws.once("close", () => resolve());

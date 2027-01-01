@@ -35,8 +35,8 @@ const settingsWith = (hooks: Record<string, string>) =>
 test('claude: --settings is taken as a file or as JSON, and its command hooks are found', (t) => {
   const dir = tempDir('hooks');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const json = settingsWith({ Notification: 'notify-me', Stop: 'stop-me', UserPromptSubmit: 'prompt-me' });
-  const expected = { permission: [{ shell: 'notify-me' }], turnEnd: [{ shell: 'stop-me' }], prompt: [{ shell: 'prompt-me' }], failure: [] };
+  const json = settingsWith({ Notification: 'notify-me', Stop: 'stop-me', UserPromptSubmit: 'prompt-me', StopFailure: 'fail-me', SessionStart: 'start-me' });
+  const expected = { permission: [{ shell: 'notify-me' }], turnEnd: [{ shell: 'stop-me' }], prompt: [{ shell: 'prompt-me' }], failure: [{ shell: 'fail-me' }], start: [{ shell: 'start-me' }] };
   assert.deepEqual(claudeHooks(json), expected);
   writeFileSync(join(dir, 'settings.json'), json);
   assert.deepEqual(claudeHooks(join(dir, 'settings.json')), expected);
@@ -89,10 +89,10 @@ test('claude: the permission hook says which tool wants permission', async (t) =
   const dir = tempDir('hooks');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = join(dir, 'notification');
-  const runner = new HookRunner({ ...NO_HOOKS, permission: [{ shell: `cat > '${out}'` }] }, { flavor: 'claude', cwd: dir, sessionId: () => 'abc' });
+  const runner = new HookRunner({ ...NO_HOOKS, permission: [{ shell: `cat > '${out}'` }] }, { flavor: 'claude', cwd: dir, sessionId: () => 'abc', transcript: () => '/saved/abc.jsonl', background: () => [] });
   runner.permissionAsked({ tool: 'bash', target: 'rm -rf build', summary: '', output: [], needsPermission: true });
   assert.deepEqual(JSON.parse(await written(out)), {
-    hook_event_name: 'Notification', session_id: 'abc', cwd: dir, message: 'Claude needs your permission to use Bash', notification_type: 'permission_prompt',
+    hook_event_name: 'Notification', session_id: 'abc', transcript_path: '/saved/abc.jsonl', cwd: dir, message: 'Claude needs your permission to use Bash', notification_type: 'permission_prompt',
   });
 });
 

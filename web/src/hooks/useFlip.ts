@@ -12,9 +12,10 @@ type Spot = { x: number; y: number };
  * data-flip="<key>" that now sits somewhere else is drawn at its old place and stepped to the
  * new one. Children that are new have no old place and are left alone (they have their own
  * entrance). Positions are the layout's own (offsetLeft/Top), so a move that is still under
- * way does not confuse the next one.
+ * way does not confuse the next one. `held`: the item in the person's hand, which goes where the
+ * pointer goes (useReorder.ts).
  */
-export function useFlip(list: RefObject<HTMLElement | null>, order: string, enabled: boolean): void {
+export function useFlip(list: RefObject<HTMLElement | null>, order: string, enabled: boolean, held: string | null = null): void {
   const spots = useRef(new Map<string, Spot>());
 
   useLayoutEffect(() => {
@@ -27,14 +28,14 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: string, enab
       const spot = { x: el.offsetLeft, y: el.offsetTop };
       after.set(key, spot);
       const was = before.get(key);
-      if (!enabled || !was || (was.x === spot.x && was.y === spot.y) || typeof el.animate !== 'function') continue;
+      if (!enabled || key === held || !was || (was.x === spot.x && was.y === spot.y) || typeof el.animate !== 'function') continue;
       el.animate([{ transform: 'translate(' + (was.x - spot.x) + 'px, ' + (was.y - spot.y) + 'px)' }, { transform: 'none' }], {
         duration: MOVE_MS,
         easing: 'steps(' + MOVE_STEPS + ', end)',
       });
     }
     spots.current = after;
-  }, [list, order, enabled]);
+  }, [list, order, enabled, held]);
 
   // A resized window moves everything without any reordering: remember the new places quietly.
   useLayoutEffect(() => {

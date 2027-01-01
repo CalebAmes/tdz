@@ -5,7 +5,7 @@
 // with or without this worker. It is registered only when the person turns push on (System page).
 // Changing this file in any way makes browsers install the new one; skipWaiting/claim below make
 // it take over at once instead of waiting for every tab to close.
-const VERSION = 2;
+const VERSION = 3;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -32,7 +32,7 @@ function inAppPath(address) {
 
 /** The payload as a notice. A push must always end in a notification (Safari withdraws the subscription of a worker that stays silent), so anything unreadable is shown as plain text. */
 function noticeOf(data) {
-  const fallback = { title: 'TDZ', body: '', tag: 'tdz', url: '/' };
+  const fallback = { title: 'TDZ', body: '', tag: 'tdz', url: '/', icons: '/icons/' };
   if (!data) return fallback;
   try {
     const sent = data.json();
@@ -43,6 +43,8 @@ function noticeOf(data) {
         tag: typeof sent.tag === 'string' && sent.tag ? sent.tag : fallback.tag,
         // only paths inside the app: a tap never leads anywhere else
         url: inAppPath(sent.url) || fallback.url,
+        // the chosen theme's (shared/themes.ts)
+        icons: /^\/icons\/([a-z-]+\/)?$/.test(sent.icons) ? sent.icons : fallback.icons,
       };
     }
   } catch {
@@ -59,8 +61,8 @@ self.addEventListener('push', (event) => {
       tag: notice.tag,
       // a second message about the same session replaces the first, and says so again
       renotify: true,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/badge-96.png',
+      icon: notice.icons + 'icon-192.png',
+      badge: notice.icons + 'badge-96.png',
       data: { url: notice.url, version: VERSION },
     }),
   );

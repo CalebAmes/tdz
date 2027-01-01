@@ -62,6 +62,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away), in localStorage | `src/lib/devicePrefs.ts` |
 | The main navigation: the desktop sidebar, wide or folded to a rail of icons, and the phone's tab bar (see "The sidebar") | `src/components/NavBar.tsx` |
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
+| Putting the sessions in order: the pointer, the keys and the drawing; where a dragged row lands (unit-tested); what a move changes, shared with the server (unit-tested here) | `src/hooks/useReorder.ts`, `src/lib/reorder.ts`, `../shared/session-order.ts` |
 | Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | A setting with a few fixed choices | `src/components/Choice.tsx` |
@@ -69,7 +70,8 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | How much of each account's limits is used: which limit stands for an account, colors, reset times, every missing state, in words (unit-tested) | `src/lib/usage.ts` |
 | The same on screen: the sidebar's rows and panel, the phone's line and sheet, the switches on the SYSTEM page (see "Usage") | `src/components/usage/`, `src/stores/usage.ts` |
 | The accounts of a CLI: which one a start begins with, how a sign-in went (unit-tested) | `src/lib/accounts.ts`, `src/stores/accounts.ts` |
-| Adding, signing in, the list on the SYSTEM page, the choice at a start (see "Accounts") | `src/components/accounts/` |
+| Moving a running session to another account: who is offered it, what the dialog says, the server's reasons in short (unit-tested) | `src/lib/switching.ts` |
+| Adding, signing in, the list on the SYSTEM page, the choice at a start, moving a running session (see "Accounts") | `src/components/accounts/` |
 | The MCP servers an agent folder is given, grouped by CLI (unit-tested), and their panel | `src/lib/mcp.ts`, `src/components/agents/McpPanel.tsx` |
 | The terminal (see below) | `src/components/terminal/` |
 | The new-session dialog (a route: `/sessions/new`) | `src/components/new-session/` |
@@ -92,13 +94,15 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | A session's small marks on cards, rows and the terminal header: git branch (dot = uncommitted, WT = worktree), TMUX | `src/components/SessionMarks.tsx` |
 | A quiet row that opens to show options most starts do not need | `src/components/Fold.tsx` |
 | Server link state: health poll every 5 s, combined with the live socket | `src/hooks/useHealth.tsx`, `src/hooks/useServerLink.ts` |
+| Themes: what there is, which one is on, the choice under System (see "Themes") | `../shared/themes.ts`, `src/hooks/useTheme.ts`, `src/components/ThemeSetting.tsx`, `src/styles/themes.css`, `quiet.css`, `plain.css` |
 | Calm mode | `src/hooks/useFx.tsx` |
+| Zen mode: the rules (unit-tested), the switch, the list, the look (see "Zen mode") | `src/lib/zen.ts`, `src/hooks/useZen.ts`, `src/components/zen/`, `src/styles/zen.css`, its themes `src/styles/zen-themes.css` |
 | The weather over the city (auto by night, or the person's choice) | `src/hooks/useWeather.ts`, `src/components/city/weather.ts` |
 | The style guide on the SYSTEM page: tokens, components, the cast, motion samples | `src/components/styleguide/` |
 | Sample sessions for the style guide only | `src/mock.ts` |
 | Sprite sources (text grids), one file per character, one shared palette | `sprites/` |
 | Sprite/icon builder | `scripts/build-sprites.ts` |
-| Generated: the sheets (inlined in a stylesheet), their manifest, icons (favicon, apple-touch 180, the web manifest's 192 / 512 / 512 maskable, the notification badge) | `src/sprites.gen.css`, `src/sprites.gen.ts`, `public/icons/`, `public/favicon.ico` |
+| Generated: the sheets (inlined in a stylesheet), their manifest, icons (favicon, apple-touch 180, the web manifest's 192 / 512 / 512 maskable, the notification badge; those of the other themes in a folder each) | `src/sprites.gen.css`, `src/sprites.gen.ts`, `public/icons/`, `public/favicon.ico` |
 | Generated, for looking at only: the sheets as PNG files | `sprites/sheets/` |
 
 The SYSTEM page in the app is the style guide: every token and component in one place, the
@@ -173,7 +177,13 @@ arrives on `/ws/events`. **With one account per CLI none of this shows**, except
 - `useAccountChoice` is the choice at a start: the new-session dialog, an agent's launch picker and start dialog.
   It begins with what the agent keeps, then the profile, then (new-session dialog only) the one used last on
   this device (`tdz.new.account.<cli>`). Which CLI a command runs is `../shared/command.ts`, the server's rule too.
-- `AgentTag` draws the account as a colored edge inside its own padding, so nothing moves; the name is in the hint.
+- `AgentTag` draws the account as a colored edge inside its own padding, so nothing moves; the name is in the hint. In a session's
+  bar the account's own button says it instead. All names lie in one place there, so the button is as wide whichever is shown.
+- `SwitchAccount.tsx` moves a running session ("Switching" in `../shared/api.ts`). Opened from the account's button in the
+  session's bar or from the phone's menu, its dialog asks the server every 2 seconds what a switch would meet, since a turn may
+  end meanwhile. All that follows is drawn from `session.switching`, so every page shows the same: a strip above the terminal
+  (waiting, opened, failed; "opened" goes with the first message or after a minute), the SWITCHING veil in `TerminalPane`,
+  and "Reopen on ..." in the exit banner. It never writes `tdz.new.account.<cli>`.
 - The cascade and the MCP panel show the first account's folder, and say so where another one differs.
 
 ## Switching sessions from the keyboard
@@ -185,12 +195,29 @@ transitions (`main.tsx`), so the next key already goes to the new session. The k
 list's heading while the pointer or the focus is in the list, on devices that have a Cmd key.
 
 - **The order stands while the presses follow each other.** `lib/sessionWalk.ts` keeps the order
-  of the first press until ten seconds pass without another one, or a session is opened some other
-  way. Sessions that start meanwhile come last.
+  of the first press until ten seconds pass without another one, a session is opened some other
+  way, or the list is put in another order. Sessions that start meanwhile come last.
 - **Where Cmd with an arrow already means something it is left alone** (`arrowsTaken()` in
   `lib/shortcuts.ts`): in text fields, and while a dialog or a menu is open. xterm's own hidden
   text field does not count as one.
 - `Sessions.tsx` listens, not the list, so it does not depend on the list being on screen.
+
+## Putting the sessions in order
+
+A live session can be dragged up and down the Sessions list and zen mode's list, with a mouse or a pen;
+there is no handle. Alt+Shift+Up and Down move the row that has the focus and say its new place to a
+screen reader. `hooks/useReorder.ts` does both, for both lists.
+
+- **The order is the server's**: `Session.place`, the higher the nearer the top. A new session gets the
+  highest, a restarted one the place above the one it was made from, and nothing else changes it but a move.
+- **A move is small** ("this one above that one", or below all), so it stays right when sessions start or
+  end meanwhile or another tab moves one too. `showMove` in `stores/sessions.tsx` shows it until the
+  server's list has it, and takes it back when it could not be stored.
+- **While a row is dragged the list is drawn in the order it would get**, and that row is shifted to the
+  pointer. In calm mode, and so in zen mode, the others take their places without a movement.
+- **A click stays a click** up to five pixels. Escape puts the row back. Touch is left alone: there a drag scrolls.
+- React moves rows in the page, which starts their CSS animations again. One that is to play once has to be
+  gone afterwards, like `InkWipe.tsx` and the cards' entrance.
 
 ## The Agents pages and the editor
 
@@ -493,8 +520,8 @@ app's part is to make that unmistakable without noise.
   permission to use Bash"; "asking on its screen" when the knowledge comes from the screen
   and there are no words); "turn-done" is YOUR TURN. Both win over anything read off the
   clock and count how long they have stood once that is a minute ("NEEDS YOU 4m"). They do
-  not move the session: a live one keeps its place in every list, the most recently started
-  on top (`sortSessions`), so it is found where it was. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
+  not move the session: a live one keeps its place in every list (`sortSessions`), so it is
+  found where it was. "QUIET 4m — waiting for you?" is still there for agents that say nothing, drawn
   weaker. The Zone's header counts them ("2 NEED YOU", "1 YOUR TURN", "1 quiet"). The words
   are on the card (two lines), in the Sessions list's row (two lines, all of it in the
   tooltip) and, on desktop, in the terminal's header, where the session's labels step aside
@@ -548,7 +575,9 @@ app's part is to make that unmistakable without noise.
   `script-src 'self'`.
 - **Installing.** `public/manifest.webmanifest` (standalone, ink colours, icons 180 / 192 /
   512 and a maskable 512) and the apple-touch-icon / apple-mobile-web-app tags in
-  `index.html` are what Add to Home Screen uses; the icons come from `npm run sprites`.
+  `index.html` are what Add to Home Screen uses; the icons come from `npm run sprites`. The server
+  puts the chosen theme's colors and icons into both (see "Themes"). iOS keeps the icon it took:
+  after another theme TDZ has to be added again, which the choice says in the installed app.
 
 ## The terminal
 
@@ -744,7 +773,7 @@ Things worth knowing before changing it:
 
 ## The look
 
-Late-night print, not glowing screens (see
+This is the theme "original"; for the others see "Themes". Late-night print, not glowing screens (see
 `../docs/design-direction.md`): warm ink blacks,
 bone/paper text, reds and pinks as the identity, steel only as atmosphere, sodium amber for
 "needs you". Colour is flat; nothing glows. Every value lives in `src/styles/tokens.css`,
@@ -827,6 +856,24 @@ and the SYSTEM page shows them all.
   smaller, and the top bar scrolls away with the page (the tab bar stays; with no signal
   the top bar stays too). `@media (max-height: 480px) and (max-width: 899px)` everywhere.
 
+## Themes
+
+A theme is its colors and how much decoration there is ([design direction](../docs/design-direction.md),
+with how to add one). `Settings.theme` is kept by the server, for all the person's devices.
+
+- **No flash.** The server writes the theme into the page it serves (`server/src/theme-page.ts`):
+  `<html data-theme="night-city" data-quiet>`, the bar color, the icons and the manifest. From there
+  `showTheme` (`hooks/useTheme.ts`) changes it at once, also in other tabs and on other devices: the
+  events socket tells them.
+- **Original** is the components as they are written. `data-quiet` is the quiet style, the same for every quiet theme:
+  tokens first (`tokens.css`: edges, capitals, spacing, weights), then `plain.css` (shared with zen mode) and `quiet.css`.
+  Colors only ever stand in `themes.css`; those of Deep sea, Midnight, Forest and Slate in `zen-themes.css`, as zen mode
+  has the same ones, and `themes.css` has what the app changes in them.
+- **A component with an ornament** leaves it out itself: `useQuiet()` (a quiet theme), `usePlain()` (also
+  in zen mode), `useWords()` for a label written in capitals. A colored edge is
+  `var(--edge) solid var(--edge-c, <color>)`, capitals are `var(--caps)`.
+- Quiet themes are always calm and the switch is hidden; the stored `tdz.fx` is left alone. Zen mode takes both attributes off.
+
 ## Calm mode
 
 One attribute switches the motion: `<html data-fx="full">` or `"calm"`. Everything
@@ -836,6 +883,23 @@ only needs that selector to obey the switch. Calm keeps the city as a still fram
 lit, rain standing). Status lights and the characters keep moving: they carry meaning. The
 choice is stored in localStorage (`tdz.fx`); with nothing stored, the system's "reduce
 motion" setting decides.
+
+## Zen mode
+
+Only the sessions, in a quiet look of its own: Cmd+. or 禅 at the foot of the sidebar, and 禅 at the
+foot of the list leaves. Remembered on this device (`tdz.zen`), offered only with a mouse or trackpad.
+
+- `<html data-zen="deep-sea">` swaps the tokens, the terminal's colors with them: the sizes and type in the
+  last blocks of `tokens.css`, the colors in `styles/zen-themes.css` (four blocks are also themes of the app). `styles/plain.css` (shared with the quiet themes) and `styles/zen.css` hold what tokens cannot
+  say. Dialogs, menus and the terminal are the same components; only the list is another one.
+- **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
+  letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and takes the theme's color (sea green in Deep sea).
+- **Five themes**, chosen on the SYSTEM page or in the terminal's "..." menu (`tdz.zen.theme`). With none
+  chosen yet, zen mode opens with a picker (`ZenPicker.tsx`) that cannot be passed. A new one is a line in
+  `ZEN_THEMES` (`lib/zen.ts`) and a block in `zen-themes.css`; a test checks that none lacks a color.
+- **Every other page leads to the sessions** (`zenPlace`, used in `App.tsx`).
+- **The switch never mounts the terminal anew.** The parts around it come and go; what holds it stays.
+- It is always calm and has no sprites. The stored `tdz.fx` is left alone.
 
 ## The sprites, and how to redraw one
 

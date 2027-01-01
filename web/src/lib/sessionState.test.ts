@@ -23,6 +23,7 @@ function session(over: Partial<Session> = {}): Session {
     signal: null,
     createdAt: ago(10 * 60_000),
     exitedAt: null,
+    place: Date.parse(over.createdAt ?? ago(10 * 60_000)), // as nobody has moved any: the last started is on top
     lastOutputAt: ago(1000),
     lastLine: '',
     cols: 80,
@@ -36,7 +37,9 @@ function session(over: Partial<Session> = {}): Session {
     project: null,
     tmux: null,
     account: null,
-    signIn: false, clock: null,
+    signIn: false,
+    clock: null,
+    switching: null,
     ...over,
   };
 }
@@ -207,6 +210,20 @@ test('sortSessions leaves a live session in its place when it asks something or 
   assert.deepEqual(
     sortSessions(list).map((s) => s.id),
     ['busy-new', 'busy-old', 'asks-late', 'turn', 'asks-first', 'dead'],
+  );
+});
+
+test('sortSessions keeps the live sessions as the person put them; the ended ones go by when they ended', () => {
+  const list = [
+    session({ id: 'new', createdAt: ago(100), place: 1 }),
+    session({ id: 'ended-first', status: 'exited', exitCode: 0, createdAt: ago(200), exitedAt: ago(90), place: 5 }),
+    session({ id: 'old', createdAt: ago(9000), place: 3 }),
+    session({ id: 'ended-last', status: 'exited', exitCode: 0, createdAt: ago(9500), exitedAt: ago(50), place: 2 }),
+    session({ id: 'middle', createdAt: ago(5000), place: 4 }),
+  ];
+  assert.deepEqual(
+    sortSessions(list).map((s) => s.id),
+    ['middle', 'old', 'new', 'ended-last', 'ended-first'],
   );
 });
 

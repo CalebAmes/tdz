@@ -34,7 +34,7 @@
   min-width: 220px;
   max-width: min(360px, calc(100vw - 2 * var(--sp-2))); /* a long path in a note wraps; it does not stretch the menu across the page */
   border: 1px solid var(--line-bright);
-  border-top: 3px solid var(--red);
+  border-top: var(--edge-thin) solid var(--edge-c, var(--red));
   background: var(--bg-1);
   box-shadow: 5px 5px 0 rgb(var(--bg-0-rgb) / 0.9);
 }
@@ -56,10 +56,10 @@
   color: var(--text);
   font-family: var(--font-label);
   font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
   text-align: left;
-  text-transform: uppercase;
+  text-transform: var(--caps);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -83,7 +83,7 @@
   overflow-wrap: anywhere;
 }
 .menu__item--danger {
-  color: var(--red);
+  color: var(--danger);
 }
 .menu__item:disabled {
   color: var(--text-faint);
