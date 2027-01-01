@@ -5,6 +5,7 @@ import { sessionByline, sessionFolder, sessionLabel, sessionName } from '../../.
 import { useIsDesktop } from '../../hooks/useMediaQuery.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
+import { useZen } from '../../hooks/useZen.ts';
 import { accountsOf } from '../../lib/accounts.ts';
 import { displayPath, isTmuxDetached } from '../../lib/sessionState.ts';
 import { ATTACHED_WORDS, switchOffer } from '../../lib/switching.ts';
@@ -201,9 +202,11 @@ function PlaceItems({ session: s, close, onWorktrees }: { session: Session; clos
  * The bar above a terminal. Desktop shows everything in a row; the phone gets a slim bar
  * (back, light, name) with the rest behind a menu, so the terminal keeps the screen. A session
  * called by its title has its made-up name in small under it; the bar is as tall either way.
+ * Zen mode is the phone's menu with the account beside it, on one line of text.
  */
 export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, onBack, onSelectText, onRestart, onDelete }: SessionHeaderProps) {
-  const desktop = useIsDesktop();
+  const zen = useZen();
+  const desktop = useIsDesktop() && !zen;
   const { home } = useSessions();
   const { display, look } = useSessionDisplay(s);
   const actions = useSessionActions();
@@ -222,9 +225,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
   const folder = sessionFolder(s);
   const name = <InlineRename value={sessionName(s)} byline={sessionByline(s)} typed={s.named} editing={renaming} onEditingChange={setRenaming} onRename={(n) => void actions.rename(s.id, n)} />;
   const path = displayPath(folder, home);
-  const light = <StatusLight state={look.light} label={display.label} className="shead__light" />;
+  const light = !zen && <StatusLight state={look.light} label={display.label} className="shead__light" />;
   // what the agent said it needs ("Claude needs your permission to use Bash"): beside its state where there is room
   const said = (look.tone === 'needs' || look.tone === 'turn') && display.detail ? display.detail : null;
+
+  const accountButton = account && <AccountButton account={account} all={accountsOf(accounts, account.cli)} disabled={between} onPress={() => setSwitching(true)} />;
 
   let tools: ReactNode;
   if (desktop) {
@@ -277,7 +282,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
             Copy
           </button>
         )}
-        {account && <AccountButton account={account} all={accountsOf(accounts, account.cli)} disabled={between} onPress={() => setSwitching(true)} />}
+        {accountButton}
         <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
         <DockToggle icon="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10" title="Key bar: Esc, Ctrl, arrows…" on={dock.keys} onToggle={() => dock.toggle('keys')} />
         <DockToggle icon="M4 5h16v10H9l-5 4zM8 9h8M8 12h5" title="Compose bar: write a message, send it in one go" on={dock.compose} onToggle={() => dock.toggle('compose')} />
@@ -287,11 +292,11 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
     );
   } else {
     // Only when it is worth knowing: how much is left for this very session. It sits inside the menu's button, so it moves nothing.
-    const own = everyUsage.find((u) => u.id === s.account && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
+    const own = !zen && everyUsage.find((u) => u.id === s.account && u.percent !== null && u.percent >= WARN_PERCENT && !u.stale && display.alive);
     tools = (
       <>
         <span className="shead__spacer" />
-        <ViewerCount count={s.viewers} />
+        {zen ? accountButton : <ViewerCount count={s.viewers} />}
         <Menu
           label={'Session actions' + (own ? '. Usage: ' + own.words : '')}
           trigger={iconButton('M5 12h.01M12 12h.01M19 12h.01')}
@@ -308,7 +313,17 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 </span>
                 <SessionMarks session={s} />
               </div>
-              {usage.length > 0 && (
+              {zen && onCopy && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    onCopy();
+                  }}
+                >
+                  Copy
+                </MenuItem>
+              )}
+              {!zen && usage.length > 0 && (
                 <MenuItem
                   onSelect={() => {
                     close();
@@ -321,7 +336,7 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                   </span>
                 </MenuItem>
               )}
-              {offer !== null && (
+              {offer !== null && !(zen && account) && (
                 <MenuItem
                   disabled={offer === 'attached' || between}
                   onSelect={() => {
@@ -333,17 +348,20 @@ export function SessionHeader({ session: s, fontSize, onFontSize, onCopy, dock, 
                 </MenuItem>
               )}
               <div className="menu__note">
-                <span>TEXT SIZE</span>
+                <span>{zen ? 'Text size' : 'TEXT SIZE'}</span>
                 <FontButtons fontSize={fontSize} onFontSize={onFontSize} />
               </div>
-              <MenuItem
-                onSelect={() => {
-                  close();
-                  onSelectText();
-                }}
-              >
-                Select text
-              </MenuItem>
+              {/* (with a mouse the terminal's own text is selected where it stands) */}
+              {(!zen || s.tmux) && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    onSelectText();
+                  }}
+                >
+                  {zen ? 'Select text from the history' : 'Select text'}
+                </MenuItem>
+              )}
               <MenuItem
                 onSelect={() => {
                   close();

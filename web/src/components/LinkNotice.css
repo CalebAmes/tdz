@@ -22,6 +22,6 @@
   letter-spacing: var(--tracking-label);
 }
 .link-notice--offline {
-  --c: var(--red);
-  --c-rgb: var(--red-rgb);
+  --c: var(--danger);
+  --c-rgb: var(--danger-rgb);
 }

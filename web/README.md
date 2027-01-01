@@ -94,6 +94,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | A quiet row that opens to show options most starts do not need | `src/components/Fold.tsx` |
 | Server link state: health poll every 5 s, combined with the live socket | `src/hooks/useHealth.tsx`, `src/hooks/useServerLink.ts` |
 | Calm mode | `src/hooks/useFx.tsx` |
+| Zen mode: the rules (unit-tested), the switch, the list, the look (see "Zen mode") | `src/lib/zen.ts`, `src/hooks/useZen.ts`, `src/components/zen/`, `src/styles/zen.css` |
 | The weather over the city (auto by night, or the person's choice) | `src/hooks/useWeather.ts`, `src/components/city/weather.ts` |
 | The style guide on the SYSTEM page: tokens, components, the cast, motion samples | `src/components/styleguide/` |
 | Sample sessions for the style guide only | `src/mock.ts` |
@@ -843,6 +844,20 @@ only needs that selector to obey the switch. Calm keeps the city as a still fram
 lit, rain standing). Status lights and the characters keep moving: they carry meaning. The
 choice is stored in localStorage (`tdz.fx`); with nothing stored, the system's "reduce
 motion" setting decides.
+
+## Zen mode
+
+Only the sessions, in a quiet look of its own: Cmd+. or 禅 at the foot of the sidebar, and 禅 at the
+foot of the list leaves. Remembered on this device (`tdz.zen`), offered only with a mouse or trackpad.
+
+- `<html data-zen>` swaps the tokens (the last block of `tokens.css`), the terminal's colors with
+  them. `styles/zen.css` holds what tokens cannot say. Dialogs, menus and the terminal are the
+  same components; only the list is another one.
+- **A new component needs a look in zen mode too**: tokens bring most of it, without capitals or
+  letter-spacing. Red that means "wrong" is `--danger`; `--red` is the accent and turns sea green.
+- **Every other page leads to the sessions** (`zenPlace`, used in `App.tsx`).
+- **The switch never mounts the terminal anew.** The parts around it come and go; what holds it stays.
+- It is always calm and has no sprites. The stored `tdz.fx` is left alone.
 
 ## The sprites, and how to redraw one
 

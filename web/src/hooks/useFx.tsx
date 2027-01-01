@@ -1,8 +1,11 @@
 // Effects switch ("calm mode"). The state lives in one attribute, <html data-fx="full|calm">,
 // and all CSS effects key off it. The choice is kept in localStorage; without a stored
 // choice we follow the system's reduced-motion setting.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+//
+// Zen mode is always calm, whatever is stored, and leaves what is stored alone.
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useZen } from './useZen.ts';
 
 export type FxMode = 'full' | 'calm';
 const KEY = 'tdz.fx';
@@ -25,9 +28,10 @@ type FxContextValue = { mode: FxMode; calm: boolean; setCalm: (calm: boolean) =>
 const FxContext = createContext<FxContextValue | null>(null);
 
 export function FxProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<FxMode>(readFxMode);
+  const [chosen, setMode] = useState<FxMode>(readFxMode);
+  const mode = useZen() ? 'calm' : chosen;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyFxMode(mode);
   }, [mode]);
 

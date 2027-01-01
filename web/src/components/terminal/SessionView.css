@@ -376,8 +376,8 @@
 
 /* ---- exit banner ---- */
 .sview__exit {
-  --c: var(--red);
-  --c-rgb: var(--red-rgb);
+  --c: var(--danger);
+  --c-rgb: var(--danger-rgb);
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -452,8 +452,8 @@
   text-transform: uppercase;
 }
 .sview__notice--error {
-  border-left-color: var(--red);
-  color: var(--red);
+  border-left-color: var(--danger);
+  color: var(--danger);
 }
 .sview__notice-action {
   min-height: var(--tap);

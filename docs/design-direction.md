@@ -12,3 +12,11 @@ Late-80s Japanese animation and print design at night: **ink and paper, not glow
 - **Motion.** Still lots of it, but cinematic rather than arcade: slow parallax drift of the city layers, windows switching on and off, blinking beacons, streaks; quick wipes or speed-line transitions between pages; stepped, "animated on twos" movement for sprites and small details. Calm mode turns the ambient motion off.
 - **Out:** synthwave sun and perspective grid, katakana rain, CRT scanlines/flicker, RGB-split glitch, neon glow outlines, rotating neon borders, bevelled arcade buttons, Orbitron / Rajdhani / DotGothic16.
 - **Sprites:** pixel art stays; recolored and redrawn to sit in the ink-and-red palette. Original characters only.
+
+## Zen mode, the quiet look
+The one place that leaves all of this behind, on purpose: **deep water, not ink.**
+
+- **Palette.** Blue-green near-blacks on one ground, sea green and soft blue as accents, gray-blue for quiet text. Sand means "needs you", a muted coral means something went wrong. No red.
+- **Type.** The plain condensed sans in sentence case. The only Japanese is its mark, 禅.
+- **Shapes.** Text, a dot and space. No frames, plates, stripes, texture or sprites; small soft corners on what opens.
+- **Motion.** One short fade in and out of it. Nothing else moves.

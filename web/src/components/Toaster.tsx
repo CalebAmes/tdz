@@ -5,6 +5,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useFx } from '../hooks/useFx.tsx';
 import { useLingering } from '../hooks/useLingering.ts';
+import { useZen } from '../hooks/useZen.ts';
+import { zenToast } from '../lib/zen.ts';
 import { StatusLight } from './StatusLight.tsx';
 import type { LightState } from './StatusLight.tsx';
 import './Toaster.css';
@@ -145,7 +147,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [show],
   );
 
-  const shown = useLingering(toasts, idOf, LEAVE_MS, !calm);
+  const zen = useZen();
+  const shown = useLingering(zen ? toasts.filter(zenToast) : toasts, idOf, LEAVE_MS, !calm);
 
   return (
     <ToastContext.Provider value={toaster}>

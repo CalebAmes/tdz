@@ -9,6 +9,7 @@ export type DevicePref =
   | 'tdz.signal.notify' // "1": browser notifications while the page is hidden (needs the browser's permission too)
   | 'tdz.push.device' // the id of this device's push subscription on the server
   | 'tdz.nav.collapsed' // "1": the desktop sidebar is folded to a rail of icons
+  | 'tdz.zen' // "1": zen mode (hooks/useZen.ts)
   | 'tdz.tmux.folded'; // "1": the TMUX section of the session lists is folded to its heading
 
 const listeners = new Set<() => void>();

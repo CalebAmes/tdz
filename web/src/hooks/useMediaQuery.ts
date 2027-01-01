@@ -12,6 +12,6 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-/** The layout breakpoint used throughout the CSS: sidebar and two-pane views from 900px up. */
+/** The layout breakpoint used throughout the CSS: sidebar and two-pane views from 900px up. (Zen mode has its two panes at any width.) */
 export const DESKTOP_QUERY = '(min-width: 900px)';
 export const useIsDesktop = () => useMediaQuery(DESKTOP_QUERY);

@@ -2,7 +2,8 @@
 // ones — in the left list of the Sessions page (rows) and on the Zone (cards; rows on a phone).
 // ATTACH opens one in a TDZ terminal (a tmux client); one that is a TDZ session already opens
 // that session. END ends the tmux session itself, after a question. The heading folds the
-// section away (remembered on this device). The whole section is absent while the machine has
+// section away (remembered on this device). In zen mode it is one faint line that opens to plain
+// names, without END. The whole section is absent while the machine has
 // no tmux or no tmux session: it is an extra, and the SYSTEM page is where its absence is explained.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +17,7 @@ import { Button } from '../Button.tsx';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
 import { useToast } from '../Toaster.tsx';
 import { estimateTerminalSize } from '../terminal/estimate.ts';
+import { ZenFold } from '../zen/ZenFold.tsx';
 import { useTmux } from './useTmux.ts';
 import './tmux.css';
 
@@ -29,14 +31,15 @@ function PanesIcon({ size = 20 }: { size?: number }) {
 }
 
 export type TmuxSessionsProps = {
-  /** 'rows': the compact list beside a terminal; 'cards': the group on the Zone. */
-  shape: 'rows' | 'cards';
+  /** 'rows': the compact list beside a terminal; 'cards': the group on the Zone; 'lines': a name each, for zen mode. */
+  shape: 'rows' | 'cards' | 'lines';
 };
 
 export function TmuxSessions({ shape }: TmuxSessionsProps) {
   const { overview, refresh } = useTmux();
   const { home, upsert, sessions } = useSessions();
   const folded = useDevicePref('tdz.tmux.folded') === '1';
+  const [linesOpen, setLinesOpen] = useState(false);
   const navigate = useNavigate();
   const notify = useToast();
   const now = useNow(15_000);
@@ -76,6 +79,22 @@ export function TmuxSessions({ shape }: TmuxSessionsProps) {
       notify('Could not end ' + row.name + ' — ' + errorText(err));
     }
     refresh();
+  }
+
+  if (shape === 'lines') {
+    if (rows.length === 0) return null;
+    return (
+      <ZenFold word="in tmux" count={rows.length} open={linesOpen} onToggle={() => setLinesOpen(!linesOpen)}>
+        {rows.map((row) => (
+          <li key={row.session.name}>
+            <button type="button" className="zrow zrow--off" onClick={() => void open(row)} disabled={attaching === row.session.name} data-tip={[row.name, row.activity, row.command, row.where].filter(Boolean).join('\n')}>
+              <span className="zrow__dot" />
+              <span className="zrow__name">{row.name}</span>
+            </button>
+          </li>
+        ))}
+      </ZenFold>
+    );
   }
 
   return (

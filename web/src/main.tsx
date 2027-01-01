@@ -17,9 +17,12 @@ import './styles/effects.css';
 
 import { App } from './App.tsx';
 import { applyFxMode, readFxMode } from './hooks/useFx.tsx';
+import { applyZen, isZen } from './hooks/useZen.ts';
+import './styles/zen.css'; // after the components' own
 
-// Set the effects switch before the first paint.
-applyFxMode(readFxMode());
+// Set the look and the effects switch before the first paint.
+applyZen();
+applyFxMode(isZen() ? 'calm' : readFxMode());
 
 // Without transitions a new address is drawn within the event that asked for it. As a transition it
 // would come a moment later, and keys typed right after switching sessions would still go to the
