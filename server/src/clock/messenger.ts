@@ -38,6 +38,9 @@ export type SendOptions = {
   pane?: PaneRef | null;
   /** Only when the limit's message is still the latest thing above the box: the session has not gone on since. */
   afterLimit?: boolean;
+  /** Claude Code would have continued by itself by now, or cannot, as in another account: what a narrow terminal cuts off under the box
+   *  does not matter then. Without it a box under which such a wait may be hidden is "unclear". */
+  waitIsOver?: boolean;
   /** Asked before every step. */
   still?: () => boolean;
   /** Called when the text is in the box, right before Enter. */
@@ -84,7 +87,7 @@ export function createMessenger({ sessions, attention, tmux, now = Date.now }: M
     return true;
   }
 
-  async function obstacle(id: string, console: Console | null, afterLimit: boolean): Promise<Obstacle | null> {
+  async function obstacle(id: string, console: Console | null, { afterLimit = false, waitIsOver = false }: SendOptions): Promise<Obstacle | null> {
     const seen = await lookAt(console);
     const session = sessions.find(id);
     if (!session || closed) return "unclear";
@@ -94,7 +97,7 @@ export function createMessenger({ sessions, attention, tmux, now = Date.now }: M
     if (!prompt) return seen && agentIsAsking(seen) ? "asking" : "unclear";
     if (prompt.busy !== null) return prompt.busy;
     if (prompt.typed !== "") return "typed";
-    if (afterLimit && prompt.limit === null) return "unclear";
+    if ((afterLimit && prompt.limit === null) || (prompt.mayHideWait && !waitIsOver)) return "unclear";
     return isNoisy(session, prompt) ? "noisy" : null;
   }
 
@@ -131,7 +134,7 @@ export function createMessenger({ sessions, attention, tmux, now = Date.now }: M
     prompt: async (id: string, pane: PaneRef | null = null): Promise<Prompt | null> => promptIn(await consoleOf(id, pane)),
 
     /** Could a message be typed into the session now? Null: yes. Only looks. */
-    judge: async (id: string, { pane = null, afterLimit = false }: SendOptions = {}): Promise<Obstacle | null> => obstacle(id, await consoleOf(id, pane), afterLimit),
+    judge: async (id: string, options: SendOptions = {}): Promise<Obstacle | null> => obstacle(id, await consoleOf(id, options.pane ?? null), options),
 
     /** The pane a tmux session TDZ is attached to shows now, for `pane` above. */
     async shownPane(id: string): Promise<PaneRef | null> {
@@ -140,12 +143,12 @@ export function createMessenger({ sessions, attention, tmux, now = Date.now }: M
     },
 
     /** Judges, pastes the message, reads it back off the screen and only then presses Enter. Never twice, whatever happens in between. */
-    async send(id: string, message: string, { pane = null, afterLimit = false, still = () => true, entering = () => {} }: SendOptions = {}): Promise<Sent> {
+    async send(id: string, message: string, { pane = null, still = () => true, entering = () => {}, ...judged }: SendOptions = {}): Promise<Sent> {
       if (typing.has(id)) return "noisy";
       typing.add(id);
       try {
         const console = await consoleOf(id, pane);
-        const inTheWay = await obstacle(id, console, afterLimit);
+        const inTheWay = await obstacle(id, console, judged);
         if (inTheWay !== null || console === null) return inTheWay ?? "unclear";
         const goesOn = () => {
           const session = sessions.find(id);

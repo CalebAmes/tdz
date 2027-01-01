@@ -9,6 +9,7 @@ import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { Session } from "../../shared/api.ts";
+import { look } from "../../host/src/client.ts";
 import { locateTmux } from "../src/tmux/locate.ts";
 import { readAccount } from "../src/usage/read.ts";
 import { openTerm, startTestServer, tempDir, until } from "./helpers.ts";
@@ -59,8 +60,8 @@ const clockIs = (id: string, state: string | null, reason: string | null = null)
   }, `the clock to be ${state} ${reason ?? ""}`, 20_000);
 
 type Running = { id: string; term: TermClient; shows(text: string): Promise<unknown>; screen(): string };
-async function launch(command = "claude"): Promise<Running> {
-  const res = await server.api("POST", "/sessions", { command, cwd: work, cols: 90, rows: 30 });
+async function launch(command = "claude", cols = 90): Promise<Running> {
+  const res = await server.api("POST", "/sessions", { command, cwd: work, cols, rows: 30 });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return watch(res.body.id);
 }
@@ -158,6 +159,61 @@ test("the server is down across the reset: a little late is sent, much too late 
   await clockIs(left.id, "unsent", "missed");
   assert.ok(!(await watch(left.id)).screen().includes(echo));
 });
+
+// In the width of a phone the row under the box is cut off: "⏵⏵ accept edits on · 1 background task · esc to …"
+for (const inTmux of [false, true]) {
+  test(`in 51 columns${inTmux ? ", in tmux" : ""}: working, waiting by itself, stopped and idle are told apart`, { skip: inTmux && skip }, async () => {
+    const message = (id: string) => server.api("PUT", `/sessions/${id}/clock`, { afterMs: 0, message: "hello there" });
+    const goOn = (id: string, done: (session: Session) => boolean) =>
+      until(async () => {
+        ahead += 5000;
+        return done(await sessionOf(id));
+      }, "the clock to go on", 30_000);
+    await server.api("PATCH", "/settings", { tmux: inTmux });
+    const agent = await launch("claude", 51);
+    await server.api("PATCH", "/settings", { tmux: false });
+    assert.equal((await sessionOf(agent.id)).tmux !== null, inTmux);
+    ahead = 0;
+    await agent.shows("for shortcuts");
+    agent.term.type("\x1b[Z");
+    await agent.shows("accept edits on");
+
+    agent.term.type("background long\r");
+    /** Ends the turn about this, which may be asking something by then. */
+    const end = (what: string) => {
+      let looks = 0; // (its prompt is on the screen a moment before the turn begins)
+      return until(async () => {
+        const { rows } = await look({ cols: 51, rows: 30, data: agent.screen() });
+        const idle = agent.screen().includes(what) && rows.some((row) => row.endsWith("↓ to ma…"));
+        looks = idle ? looks + 1 : 0;
+        if (!idle) agent.term.type("\x1b");
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return looks === 3;
+      }, `the end of the turn: ${what}`, 20_000);
+    };
+    await agent.shows("1 background task · esc to …");
+    await agent.shows("⏺ "); // (its own "a prompt was sent" is through by then, which would take the clock off)
+    assert.equal((await message(agent.id)).status, 200);
+    await goOn(agent.id, ({ clock }) => clock?.state === "unsent");
+    assert.equal((await sessionOf(agent.id)).clock?.reason, "working");
+    await end("> background long");
+    await message(agent.id);
+    await goOn(agent.id, ({ clock }) => clock === null);
+    await end("> hello there");
+
+    await limited(agent, "limit 4s wait", "claude");
+    await agent.shows("> Continue the task");
+    await clockIs(agent.id, null);
+    rmSync(join(env.FAKE_AGENT_HOME, "limit.json"), { force: true });
+    await end("> Continue the task");
+    agent.term.type("limit 4s\r");
+    await clockIs(agent.id, "set");
+    await pastReset(agent);
+    await goOn(agent.id, ({ clock }) => clock === null);
+    await agent.shows(echo);
+    await agent.term.close();
+  });
+}
 
 test("moved to another account while it waits: the clock goes, and Claude's own question gets nothing typed", async () => {
   ahead = 0;

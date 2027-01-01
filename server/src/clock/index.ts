@@ -155,7 +155,8 @@ export function createClock(deps: ClockDeps) {
     const prompt = await messenger.prompt(id, keptOf(id).pane);
     if (!still()) return;
     const overdue = clock.at === null ? 0 : now() - Date.parse(clock.at);
-    if (prompt?.busy === "waiting" || (prompt === null && overdue < CLOCK_LATE_MS)) {
+    const cannotTell = prompt === null || prompt.busy === "unclear" || (overdue < ITS_TURN_MS && prompt.mayHideWait);
+    if (prompt?.busy === "waiting" || (cannotTell && overdue < CLOCK_LATE_MS)) {
       if (overdue > CLOCK_LATE_MS) unsent(id, clock, "unclear");
       else later.set(id, { at: now() + MINUTE, tries: 0 });
     } else if (overdue > 0 && clock.auto) {
@@ -183,13 +184,15 @@ export function createClock(deps: ClockDeps) {
       return keep(id, { clock: { ...clock, at: afterReset(limit.resetsAt), limit } });
     }
 
+    // (as long as it is tried again when the box is unclear: a wait that is hidden delays the message, and does not stop it)
+    const waitIsOver = now() - Date.parse(resetsAt ?? clock.at!) >= ITS_TURN_MS;
     let entered: number | undefined | null = null;
     const entering = () => {
       entered = moves.get(id);
       keep(id, { clock: null, ...(clock.auto ? { spent: resetsAt, sentAt: iso(now()) } : {}) });
       if (session.account !== null) sentTo.set(session.account, now());
     };
-    const sent = await messenger.send(id, clock.message, { pane: keptOf(id).pane, afterLimit: clock.auto, still, entering }).catch((err: unknown) => {
+    const sent = await messenger.send(id, clock.message, { pane: keptOf(id).pane, afterLimit: clock.auto, waitIsOver, still, entering }).catch((err: unknown) => {
       log(`session ${id}: a message could not be typed: ${(err as Error).message}`);
       return "unconfirmed" as const;
     });

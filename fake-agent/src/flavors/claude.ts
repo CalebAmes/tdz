@@ -80,7 +80,11 @@ export const claudeSkin: InlineSkin = {
 
   input(state: InputState, conversation: Conversation, width: number) {
     const typed = state.layout.lines.map((line, i) => (i === 0 ? '> ' : '  ') + line);
-    const left = state.notice ?? this.modes[state.mode] ?? '';
+    const mode = this.modes[state.mode] ?? '';
+    const tasks = conversation.background.length;
+    // (as the real one: what does not fit is cut off at the end, "esc to interrupt" before anything else)
+    const facts = [tasks > 0 && `${tasks} background task${tasks === 1 ? '' : 's'}`, state.working ? 'esc to interrupt' : tasks > 0 && '↓ to manage'].filter((fact) => fact !== false);
+    const left = state.notice ?? (facts.length === 0 ? mode : [mode.replace(/ \(.*/, ''), ...facts].join(' · '));
     const right = `${formatTokens(conversation.totals.outputTokens)} tokens`;
     const gap = width - 4 - stringWidth(left) - stringWidth(right);
     const hint = gap >= 2 ? left + ' '.repeat(gap) + right : left;
@@ -95,7 +99,7 @@ export const claudeSkin: InlineSkin = {
   status(frame: number, seconds: number, turn: number): string {
     const glyph = SPINNER[frame % SPINNER.length] ?? '';
     const verb = VERBS[turn % VERBS.length] ?? '';
-    return orange(`${glyph} ${verb}…`) + style.dim(` (${seconds}s · esc to interrupt)`);
+    return orange(`${glyph} ${verb}…`) + style.dim(` (${seconds}s · ↓ ${formatTokens(seconds * 40)} tokens)`);
   },
 
   toolHead(call: ToolCall, width: number): string[] {

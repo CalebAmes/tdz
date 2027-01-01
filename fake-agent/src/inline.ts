@@ -28,6 +28,8 @@ export interface InputState {
   mode: number;
   /** A passing message for the hint line, such as "press Ctrl-C again to exit". */
   notice: string | null;
+  /** A turn is running. */
+  working: boolean;
   /** Waiting for a usage limit to reset: when it does, in ms since 1970. */
   waitingFor: number | null;
 }
@@ -291,6 +293,7 @@ export class InlineApp implements TurnView {
       isEmpty: this.editor.isEmpty,
       mode: this.mode,
       notice: this.notice,
+      working: this.turn !== null,
       waitingFor: this.wait?.resetsAt ?? null,
     };
     const input = this.skin.input(state, this.conversation, width);

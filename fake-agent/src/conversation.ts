@@ -47,7 +47,8 @@ export class Conversation {
   limited: { limit: Limit; after: AfterLimit } | null = null;
   /** The prompt being answered. */
   private asking: string | null = null;
-  private readonly background: string[] = [];
+  /** What runs in the background: one command line each. */
+  readonly background: string[] = [];
   /** It was told to take its time when it is asked to end. */
   slowToEnd = false;
 

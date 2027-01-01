@@ -120,7 +120,7 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 | `limit` | claude: use up the session limit for a minute, `limit 20s` or `limit 5m` for that long (see "Limits") |
 | `crash` | fail with an error, exit code 1 |
 | `exit N` | answer, then exit with code N |
-| `background` | claude: leave a real `sleep 300` running, which ends with the agent |
+| `background` | claude: leave a real `sleep 300` running, which ends with the agent; it is counted under the input box |
 | `stubborn` | claude: take 4 seconds to end when it is asked to |
 | `unmovable` | claude: this conversation does not open in another account |
 

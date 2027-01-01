@@ -12,7 +12,8 @@ import { createClock } from "../src/clock/index.ts";
 import { createMessenger } from "../src/clock/messenger.ts";
 import { createLimitWatch } from "../src/clock/notice.ts";
 import type { LimitStop } from "../src/clock/notice.ts";
-import { readPrompt } from "../src/clock/prompt.ts";
+import { holds, readPrompt } from "../src/clock/prompt.ts";
+import type { Prompt } from "../src/clock/prompt.ts";
 import type { ClockStore, Kept } from "../src/clock/store.ts";
 import type { PaneRef } from "../src/tmux/index.ts";
 import { openDatabase } from "../src/db/database.ts";
@@ -400,6 +401,9 @@ const NEVER: [string, (agent: Agent, s: ReturnType<typeof setup>) => void, strin
   ["a screen without an input box", (agent) => (agent.instead = ["$ "]), "unclear"],
   ["a shell command being typed", (agent) => (agent.instead = ["─".repeat(60), "! rm -rf build", "─".repeat(60)]), "unclear"],
   ["a list to choose from between two lines", (agent) => (agent.instead = ["─".repeat(60), "❯ 1. Red", "  2. Green", "─".repeat(60)]), "typed"],
+  ["a working agent whose line above the box is all that says so", (agent) => (agent.above.push("✶ Fixing the checkout… (18s · ↓ 2.5k tokens)", ""), (agent.footer = ["⏵⏵ auto mode on · 2 background tasks · ↓ to ma…"])), "gone"],
+  ["a footer cut off where it may say that it works", (agent) => (agent.footer = ["⏵⏵ auto mode on · 12 background tasks · es…"]), "unclear"],
+  ["a list of agents where one is chosen", (agent) => (agent.footer = ["⏵⏵ auto mode on · 2 background tasks", "", "❯ ⏺ main", "  ◯ general-purpose  Reading… 3s"]), "asking"],
   ["a session that went on without TDZ hearing of it", (agent) => (agent.above = ["⏺ All done."]), "unclear"],
 ];
 for (const [what, arrange, reason] of NEVER) {
@@ -410,7 +414,7 @@ for (const [what, arrange, reason] of NEVER) {
     arrange(agent, s);
     s.usage.limits = [];
     for (let i = 0; i < 14; i++) await s.goTo(DUE + i * 15 * SECOND);
-    assert.deepEqual([...reasonOf(s.now()), agent.input], ["unsent", reason, ""]);
+    assert.deepEqual(reason === "gone" ? [s.now(), agent.input] : [...reasonOf(s.now()), agent.input], reason === "gone" ? [null, ""] : ["unsent", reason, ""]);
   });
 }
 
@@ -426,6 +430,20 @@ test("a working agent: the automatic message is dropped, one set by hand waits a
   assert.equal(s.now("b")?.state, "set");
   for (let i = 1; i < 14; i++) await s.goTo(DUE + i * 15 * SECOND);
   assert.deepEqual([...reasonOf(s.now("b")), agent.input + other.input], ["unsent", "working", ""]);
+});
+
+test("a footer that is cut off could hide that Claude Code waits by itself: it gets its turn first, then the message goes out", async (t) => {
+  const s = setup(t);
+  const [agent, hand] = [s.add("a"), s.add("b", { account: "other" })];
+  await s.stop("a");
+  await s.server.clock.set("b", { at: at(DUE) });
+  agent.footer = hand.footer = ["⏵⏵ auto mode on · 2 background tasks · ↓ to ma…"];
+  s.usage.limits = [];
+  const sentAt: number[] = [];
+  agent.onSent = hand.onSent = () => void sentAt.push(minute);
+  let minute = 0;
+  for (let i = 0; i < 14; i++) await s.goTo((minute = DUE + i * 15 * SECOND));
+  assert.deepEqual([agent.sent, hand.sent, sentAt], [["continue working"], ["continue working"], [DUE + 2 * MINUTE, DUE + 3 * MINUTE]]);
 });
 
 test("a session that printed something a moment ago is waited for", async (t) => {
@@ -818,12 +836,68 @@ const seen = (rows: string[], cursorRow = 0): Look => ({ rows, solid: rows, curs
 
 test("the input box is found in the stand-in's look as well; its question and other agents' prompts are none", () => {
   const read = (name: keyof typeof screens) => {
-    const { above: _, ...prompt } = readPrompt(seen([...screens[name].rows], screens[name].cursorRow)) ?? { above: "", typed: null, busy: null, limit: null };
-    return prompt;
+    const { typed, busy, limit } = readPrompt(seen([...screens[name].rows], screens[name].cursorRow)) ?? { typed: null, busy: null, limit: null };
+    return { typed, busy, limit };
   };
   assert.deepEqual(read("claudeIdle"), { typed: "", busy: null, limit: null });
   assert.deepEqual(read("claudeDeclined"), { typed: "", busy: null, limit: null });
   for (const name of ["claudeAsking", "codexIdle", "codexAsking", "opencodeIdle", "opencodeAsking", "shellAsking"] as const) assert.ok(read(name).typed !== "" || read(name).busy !== null, name);
+});
+
+// Screens of the real Claude Code (2.1.355) in 51 columns, words replaced.
+const LINE51 = "─".repeat(51);
+const box51 = (above: string[], ...footer: string[]) => [...above, "", LINE51, "❯ ", LINE51, ...footer];
+const AGENTS = ["", "  ⏺ main", "  ◯ general-purpose  Wa… 2m 14s · ↓ 121.9k tokens"];
+const SAID = ["⏺ The report is on its way. I will look", "  until it lands."];
+const LIMIT51 = [...SAID, `  ⎿  ${SESSION_LIMIT}`, "     /upgrade to increase your usage limit."];
+const REAL: [string, string[], Prompt["busy"], boolean][] = [
+  ["working", box51(["✶ Pondering… (48s · thinking some more)"], "  ⏵⏵ auto mode on · 1 shell · esc to interrupt ·…"), "working", true],
+  ["working, the footer cut within its last word", box51(["✻ Pondering… (48s · ↓ 2.5k tokens)"], "  ⏵⏵ auto mode on · /tasks to see everything · es…"), "working", false],
+  ["working, with agents in the background", box51(["✢ Pondering… (51s · ↓ 5.8k tokens)"], "  ⏵⏵ auto mode on · 2 background tasks · esc to …", ...AGENTS), "working", false],
+  ["the turn is over, agents go on in the background", box51(SAID, "  ⏵⏵ auto mode on · 2 background tasks · ↓ to ma…", ...AGENTS), null, false],
+  // and made from them, for what was not met
+  ["working, the line above the box cut off", box51(["✳ Pondering… (1m 2s · ↓ 2.5…"], "  ⏵⏵ auto mode on · 2 background tasks · ↓ to ma…"), "working", false],
+  ["working on a long task, which takes two rows", box51(["✽ Moving the whole of the checkout form to the", "  new library… (1m 2s · ↓ 2.5k tokens)", "  ⎿  ◻ Then the tests"], "  ⏵⏵ auto mode on"), "working", false],
+  ["working with tasks and a queued message under the line", box51(["· Pondering…", "  ⎿  ◼ One", "     ◻ Two", "", "  ❯ and then this"], "  ⏵⏵ auto mode on"), "working", false],
+  ["over, and says how long it took", box51([...SAID, "", "✻ Worked for 2m 3s"], "  ⏵⏵ auto mode on (shift+tab to cycle)"), null, false],
+  ["over, and that is cut off", box51([...SAID, "", "✻ Worked for 2m 3s · 2 background tasks still ru…"], "  ⏵⏵ auto mode on · 2 background tasks · ↓ to ma…"), null, false],
+  ["an old line further up, left there by a resize", box51(["✻ Pondering… (48s · ↓ 2.5k tokens)", ...SAID], "  ⏵⏵ auto mode on"), null, false],
+  ["stopped on the limit", box51(LIMIT51, "  ⏵⏵ auto mode on (shift+tab to cycle)"), null, false],
+  ["stopped on the limit, the footer cut off", box51(LIMIT51, "  ⏵⏵ auto mode on · 2 background tasks · ↓ to ma…", ...AGENTS), null, true],
+  ["waiting for the reset", box51(LIMIT51, "  Usage limit reached · limit resets 3:45pm", "  Continuing automatically at 3:45pm · esc to can…"), "waiting", true],
+  ["waiting, cut off where it could go on with the word for working", box51(LIMIT51, "  Continuing automatically at Mon 3:45pm · esc to…"), "waiting", true],
+  ["waiting, behind something else", box51(LIMIT51, "  ⏵⏵ bypass permissions on · 1 shell · continuing…"), "waiting", true],
+  ["waiting, said above the box", box51([...LIMIT51, "", "  Continuing automatically at 3:45pm"], "  ⏵⏵ auto mode on"), "waiting", false],
+  ["continued by itself, as the conversation says", box51([...SAID, "  Usage limit reset · Continuing automatically"], "  ⏵⏵ auto mode on"), null, false],
+  ["nothing of the last item is left", box51(SAID, "  ⏵⏵ auto mode on · 1 monitor · 2 more shells ·…"), null, true],
+  ["a menu's keys, cut off", box51(SAID, "  ↑/↓ to choose · space to mark the row · enter t…"), "asking", false],
+  ["a menu's keys over two rows", box51(SAID, "  ↑/↓ to choose · space to mark the row · Enter", "  to confirm"), "asking", false],
+];
+for (const [what, rows, busy, mayHideWait] of REAL) {
+  test(`in 51 columns: ${what}`, () => {
+    assert.ok(rows.every((row) => row.length <= 51), "fits");
+    const prompt = readPrompt(seen([...rows, "", ""], rows.indexOf("❯ ")));
+    assert.deepEqual([prompt?.typed, prompt?.busy, prompt?.mayHideWait, prompt?.limit], ["", busy, mayHideWait, rows.some((row) => row.includes("hit your")) ? "hit your session limit" : null]);
+  });
+}
+
+test("in any width the cut footer of a working session is never taken for a free one, and that of an idle one only holds a message up", () => {
+  for (let cols = 36; cols <= 80; cols++) {
+    const cut = (row: string) => (row.length <= cols ? row : row.slice(0, cols - 1).trimEnd() + "…");
+    const at = (above: string[], footer: string[]) => readPrompt(seen([...above.map(cut), "", "─".repeat(cols), "❯ ", "─".repeat(cols), ...footer.map(cut)]));
+    assert.equal(at(["✻ Pondering… (1m 48s · ↓ 12.5k tokens)"], ["  ⏵⏵ bypass permissions on · 2 background tasks · esc to interrupt"])?.busy, "working", `${cols}`);
+    assert.equal(at(LIMIT51.slice(2), ["  Usage limit reached · limit resets 3:45pm", "  Continuing automatically at 3:45pm · esc to cancel"])?.busy, "waiting", `${cols}`);
+    assert.equal(at(SAID, ["  ⏵⏵ bypass permissions on · 2 background tasks · ↓ to manage"])?.busy, null, `${cols}`);
+    const behind = at(LIMIT51.slice(2), ["  ⏵⏵ bypass permissions on · 2 shells · Continuing automatically at 3:45pm"])!;
+    assert.ok(behind.busy !== null || behind.mayHideWait, `${cols}`);
+  }
+});
+
+test("a message is found again in a narrow box, and a line with a long name on it is still its edge", () => {
+  const message = "please go on with the checkout form, then run all of the tests and tell me which of them fail; do not push anything before I have looked at it";
+  const rows = (message.match(/.{1,36}(\s|$)/g) ?? []).map((row, i) => (i === 0 ? "❯ " : "  ") + row.trim());
+  const prompt = readPrompt(seen([...SAID, "", "── a rather long name here " + "─".repeat(13), ...rows, "─".repeat(40)]));
+  assert.ok(rows.length > 3 && prompt !== null && holds(prompt, message));
 });
 
 test("which limit it is, and when it resets", () => {
