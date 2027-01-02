@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSY_WINDOW_MS, WAITING_AFTER_MS } from '../../../shared/api.ts';
 import type { Session } from '../../../shared/api.ts';
-import { DETACHED_LINE, detachedReason, endedInTmuxWithoutCode, isTmuxDetached, attentionCounts, attentionSummary, deriveDisplay, describeEnding, displayPath, formatQuiet, liveAttention, runSeconds, sortSessions } from './sessionState.ts';
+import { DETACHED_LINE, detachedReason, endedInTmuxWithoutCode, isTmuxDetached, attentionCounts, attentionSummary, deriveDisplay, describeEnding, displayPath, endedLine, formatQuiet, groupSessions, isEnded, liveAttention, runSeconds, shownEnded, sortSessions } from './sessionState.ts';
 
 const NOW = Date.parse('2026-11-29T12:00:00.000Z');
 const ago = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+const inTmux = { name: 'tdz-abc', role: 'launch' as const };
+const detachedLine = DETACHED_LINE + ' as tdz-abc';
 
 function session(over: Partial<Session> = {}): Session {
   return {
@@ -229,6 +231,38 @@ test('sortSessions keeps the live sessions as the person put them; the ended one
   );
 });
 
+test('groupSessions parts the live, the detached and the ended ones, each in the order of the list', () => {
+  const list = [
+    session({ id: 'live' }),
+    session({ id: 'starting', status: 'starting' }),
+    session({ id: 'detached', status: 'exited', tmux: inTmux, lastLine: detachedLine }),
+    session({ id: 'done', status: 'exited', exitCode: 0 }),
+    session({ id: 'lost', status: 'lost' }),
+    session({ id: 'over-in-tmux', status: 'exited', exitCode: 0, tmux: inTmux }),
+  ];
+  const { live, detached, ended } = groupSessions(list);
+  assert.deepEqual([live, detached, ended].map((g) => g.map((s) => s.id)), [['live', 'starting'], ['detached'], ['done', 'lost', 'over-in-tmux']]);
+  assert.deepEqual(list.filter(isEnded), ended);
+});
+
+test('endedLine counts the ended ones and says how many of them failed', () => {
+  const ended = (over: Partial<Session>) => session({ status: 'exited', ...over });
+  const calm = [ended({ exitCode: 0 }), ended({ signal: 'SIGHUP' }), ended({ exitCode: 130 }), ended({ signal: 'SIGKILL' }), session({ status: 'lost' })];
+  assert.equal(endedLine(calm.slice(0, 1)), '1 ended');
+  assert.equal(endedLine(calm), '5 ended', 'stopped, killed and lost are not failed');
+  assert.equal(endedLine([...calm.slice(0, 2), ended({ exitCode: 3 })]), '3 ended, 1 failed');
+  assert.equal(endedLine([ended({ exitCode: 1 }), ended({ signal: 'SIGSEGV' })]), '2 ended, 2 failed');
+});
+
+test('shownEnded: folded away, only the session that is open keeps its row', () => {
+  const ended = ['a', 'b', 'c'].map((id) => session({ id, status: 'exited', exitCode: 0 }));
+  const ids = (open: boolean, selected?: string) => shownEnded(ended, open, selected).map((s) => s.id);
+  assert.deepEqual(ids(true, 'b'), ['a', 'b', 'c']);
+  assert.deepEqual(ids(false, 'b'), ['b']);
+  assert.deepEqual(ids(false, 'a-live-one'), []);
+  assert.deepEqual(ids(false), []);
+});
+
 test('displayPath shows the home folder as ~', () => {
   assert.equal(displayPath('/home/kai/code/x', '/home/kai'), '~/code/x');
   assert.equal(displayPath('/home/kai', '/home/kai'), '~');
@@ -239,9 +273,6 @@ test('displayPath shows the home folder as ~', () => {
 });
 
 // ---- tmux: a client that let go ----
-const inTmux = { name: 'tdz-abc', role: 'launch' as const };
-const detachedLine = DETACHED_LINE + ' as tdz-abc';
-
 test('detached: a tmux client that ended while its tmux session lives on', () => {
   assert.equal(isTmuxDetached({ tmux: inTmux, status: 'exited', lastLine: detachedLine }), true);
   assert.equal(isTmuxDetached({ tmux: { name: 'work', role: 'attach' }, status: 'exited', lastLine: detachedLine }), true);

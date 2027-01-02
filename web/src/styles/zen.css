@@ -422,16 +422,22 @@
       padding-left: 6px;
       overflow: hidden;
     }
-    /* open: the whole list, lying over the terminal, which keeps its size */
-    .zlist:is(:hover, :has(:focus-visible), :has([aria-expanded='true'])) {
+    /* open: the whole list, lying over the terminal, which keeps its size (an unfolded line does not hold it open: that is remembered) */
+    .zlist:is(:hover, :has(:focus-visible), :has([aria-expanded='true']:not(.zfold__line))) {
       right: auto;
       width: 212px;
       padding-right: 8px;
       border-right: 1px solid var(--line-bright);
       overflow: visible;
     }
-    .zlist:not(:hover, :has(:focus-visible), :has([aria-expanded='true'])) :is(.zrow__name, .zrow__clock, .zfold, .usage, .zmark__word, .zlist__lost) {
-      visibility: hidden;
+    .zlist:not(:hover, :has(:focus-visible), :has([aria-expanded='true']:not(.zfold__line))) {
+      :is(.zrow__name, .zrow__clock, .zfold, .usage, .zmark__word, .zlist__lost) {
+        visibility: hidden;
+      }
+      /* (the session on screen keeps its dot) */
+      .zfold .zrow.is-selected {
+        visibility: visible;
+      }
     }
     .toasts {
       top: auto;

@@ -15,7 +15,7 @@ It is meant for a Mac or Linux box that only you can reach, like a home server o
 - **More than one Claude Code account.** Add a second one, sign in to it once, see what each has left, pick one when you start a session, and move a running session to another one. See [Accounts](#accounts).
 - **It shows what an agent will read.** Point it at the folder where you keep your agents and it finds every 'AGENTS.md', 'CLAUDE.md', and skill, including the ones inherited from folders above. You can edit them right there. The files stay where they are.
 - **It reads your notes.** Any 'kb' folder of markdown or HTML next to your agents can be read, searched, and edited.
-- **The list is in your order.** Drag a session to where you want it, or press Alt+Shift+Up and Down on the one that has the focus. It is the same on every device.
+- **The list is in your order.** Drag a session to where you want it, or press Alt+Shift+Up and Down on the one that has the focus. It is the same on every device. Sessions that ended are folded to one line, a click away.
 - **Themes.** Six dark and calm ones (Night city, Concrete, Deep sea, Midnight, Forest, Slate), or the original, loud and printed, with characters and a living city. Chosen under System, for all your devices; the icon follows.
 - **Zen mode.** Cmd+. leaves only your sessions, in a dark, quiet look with five color themes. Cmd+. again brings everything back.
 - **Worktrees.** A session can start on a new branch in a new git worktree.

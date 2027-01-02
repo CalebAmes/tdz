@@ -220,6 +220,28 @@ export function sortSessions(sessions: readonly Session[]): Session[] {
   return [...sessions].sort((a, b) => rank(a) - rank(b) || height(b) - height(a));
 }
 
+/**
+ * It is over, and the lists fold it away. Not a detached one: that runs on in tmux, where its agent may
+ * need the person, so it stays listed after the live ones.
+ */
+export const isEnded = (session: Session): boolean => !isAlive(session) && !isTmuxDetached(session);
+
+/** The parts of a sorted list, in the order they are shown. */
+export function groupSessions(sorted: readonly Session[]): { live: Session[]; detached: Session[]; ended: Session[] } {
+  return { live: sorted.filter(isAlive), detached: sorted.filter((s) => !isAlive(s) && !isEnded(s)), ended: sorted.filter(isEnded) };
+}
+
+/** What the folded line says: "3 ended", or "3 ended, 1 failed". One the person stopped or killed did not fail. */
+export function endedLine(ended: readonly Session[]): string {
+  const failed = ended.filter((s) => deriveDisplay(s, 0).ending === 'failed').length;
+  return ended.length + ' ended' + (failed > 0 ? ', ' + failed + ' failed' : '');
+}
+
+/** The ended sessions that are on screen: all of them, or while they are folded away only the one that is open. */
+export function shownEnded(ended: Session[], open: boolean, selectedId: string | undefined): Session[] {
+  return open ? ended : ended.filter((s) => s.id === selectedId);
+}
+
 /** "/home/kai/code/x" -> "~/code/x" when home is "/home/kai"; unchanged when home is unknown. */
 export function displayPath(path: string, home: string | null): string {
   if (!home) return path;
