@@ -27,6 +27,10 @@ test("the real claude's choices are seen: a question it asks, and whether to tru
   assert.equal(agentIsAsking({ rows: question, cursorRow: 2 }), true);
   const trust = ["Trust this folder?", "", "❱ No, exit", "  Yes, I trust this folder", "", "enter to confirm · esc to cancel"];
   assert.equal(agentIsAsking({ rows: trust, cursorRow: 2 }), true);
+  // Before it opens a conversation again (the wordings are in the program's text; the screens are put together from them)
+  const again = [["Resume this conversation?", "", "❯ Yes, resume", "  No, exit"], ["This session is 5h 2m old and 130k tokens.", "", "❯ 1. Resume from summary (recommended)", "  2. Resume full session as-is"], ["This session belongs to another account", "❯ Exit"]];
+  for (const rows of again) assert.equal(agentIsAsking({ rows, cursorRow: 2 }), true, rows[0]);
+  assert.equal(agentIsAsking({ rows: ["⏺ It can resume from summary, or you run claude again.", "❯ "], cursorRow: 1 }), false);
   // …and its idle prompt and its working line are not
   for (const footer of ["⏵⏵ auto mode on (shift+tab to cycle) · ← 2 agents", "⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"]) assert.equal(agentIsAsking({ rows: ["❯ ", footer], cursorRow: 0 }), false, footer);
 });

@@ -1,5 +1,5 @@
 // Session records. The session manager keeps the live copy in memory; this is what survives a restart.
-import type { AgentKind, Session, SessionStatus } from "../../../shared/api.ts";
+import type { AgentKind, AtLimitChoice, Session, SessionStatus } from "../../../shared/api.ts";
 import { isConversation, isStoredSwitch, readStored } from "../sessions/conversation.ts";
 import type { Conversation, StoredSwitch } from "../sessions/conversation.ts";
 import { transaction } from "./database.ts";
@@ -9,7 +9,7 @@ import type { Db } from "./database.ts";
  * A session as stored: the public fields — minus what only exists while the server runs (the viewer
  * count, the agent's "I need you") or is told from its command (signIn) — plus what the server needs to manage it and to start it again.
  */
-export type SessionRecord = Omit<Session, "viewers" | "attention" | "clock" | "signIn" | "switching"> & {
+export type SessionRecord = Omit<Session, "viewers" | "attention" | "clock" | "moved" | "signIn" | "switching"> & {
   /** The name TDZ made up for it at its start. `name` is this one as long as `named` is false; a shell that went elsewhere is shown by another (see madeNow in sessions/manager.ts). */
   madeName: string;
   /** From 2: shown behind a made-up name, because another live session had the same one (see giveNumber in sessions/manager.ts). */
@@ -32,8 +32,14 @@ type Row = {
   last_output_at: string | null; last_line: string; cols: number; rows: number; fake: number; socket_path: string;
   agent_name: string | null; agent_path: string | null;
   project: string | null; git: string | null; tmux_name: string | null; tmux_role: string | null; signal_token: string;
-  named: number; made_name: string; number: number; title: string | null; folder: string | null; account: string | null; conversation: string | null; switching: string | null; place: number;
+  named: number; made_name: string; number: number; title: string | null; folder: string | null; account: string | null; conversation: string | null; switching: string | null; at_limit: string | null; place: number;
 };
+
+const flagOf = (value: unknown) => (typeof value === "boolean" ? value : null);
+function parseAtLimit(text: string | null): AtLimitChoice {
+  const stored = readStored<Record<string, unknown>>(text, () => true);
+  return { autoSwitch: flagOf(stored?.autoSwitch), autoContinue: flagOf(stored?.autoContinue) };
+}
 
 /** The stored git facts, or null when there are none — or when what is stored is not what this version writes. */
 function parseGit(text: string | null): Session["git"] {
@@ -82,6 +88,7 @@ const toRecord = (row: Row): SessionRecord => ({
   account: row.account,
   conversation: readStored<Conversation>(row.conversation, isConversation),
   switching: readStored<StoredSwitch>(row.switching, isStoredSwitch),
+  atLimit: parseAtLimit(row.at_limit),
 });
 
 /** The row of the settings table with what removed sessions leave behind: when one with each agent was last started. */
@@ -93,13 +100,13 @@ export type SessionStore = ReturnType<typeof createSessionStore>;
 export function createSessionStore(db: Db) {
   const insert = db.prepare(`INSERT INTO sessions
     (id, name, agent, command, original_command, profile_id, cwd, status, exit_code, signal, created_at, exited_at, last_output_at, last_line, cols, rows, fake, socket_path,
-     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder, account, conversation, switching, place)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+     agent_name, agent_path, project, git, tmux_name, tmux_role, signal_token, named, made_name, number, title, folder, account, conversation, switching, at_limit, place)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   // The fields that change during a session's life; the rest is fixed at creation.
   // (tmux_name: what its tmux session is called follows a rename there; the role never changes.
   // command and account: only moving it to another account changes them. Its place has a statement of its own.)
   const update = db.prepare(`UPDATE sessions SET name = ?, profile_id = ?, status = ?, exit_code = ?, signal = ?, exited_at = ?,
-    last_output_at = ?, last_line = ?, cols = ?, rows = ?, git = ?, tmux_name = ?, named = ?, number = ?, title = ?, folder = ?, command = ?, account = ?, conversation = ?, switching = ? WHERE id = ?`);
+    last_output_at = ?, last_line = ?, cols = ?, rows = ?, git = ?, tmux_name = ?, named = ?, number = ?, title = ?, folder = ?, command = ?, account = ?, conversation = ?, switching = ?, at_limit = ? WHERE id = ?`);
   const updatePlace = db.prepare("UPDATE sessions SET place = ? WHERE id = ?");
   const readRemoved = db.prepare("SELECT value FROM settings WHERE key = ?");
   const writeRemoved = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
@@ -125,7 +132,7 @@ export function createSessionStore(db: Db) {
     insert(s: SessionRecord): void {
       insert.run(s.id, s.name, s.agent, s.command, s.originalCommand, s.profileId, s.cwd, s.status, s.exitCode, s.signal, s.createdAt, s.exitedAt,
         s.lastOutputAt, s.lastLine, s.cols, s.rows, s.fake ? 1 : 0, s.socketPath, s.agentName, s.agentPath, s.project, jsonText(s.git), s.tmux?.name ?? null, s.tmux?.role ?? null, s.signalToken, s.named ? 1 : 0, s.madeName, s.number, s.title, s.folder, s.account,
-        jsonText(s.conversation), jsonText(s.switching), s.place);
+        jsonText(s.conversation), jsonText(s.switching), jsonText(s.atLimit), s.place);
     },
     /** Gives these sessions, by id, another place in the order. */
     setPlaces(places: ReadonlyMap<string, number>): void {
@@ -135,7 +142,7 @@ export function createSessionStore(db: Db) {
     },
     save(s: SessionRecord): void {
       update.run(s.name, s.profileId, s.status, s.exitCode, s.signal, s.exitedAt, s.lastOutputAt, s.lastLine, s.cols, s.rows, jsonText(s.git), s.tmux?.name ?? null, s.named ? 1 : 0, s.number, s.title, s.folder,
-        s.command, s.account, jsonText(s.conversation), jsonText(s.switching), s.id);
+        s.command, s.account, jsonText(s.conversation), jsonText(s.switching), jsonText(s.atLimit), s.id);
     },
     remove(id: string): void {
       db.prepare("DELETE FROM sessions WHERE id = ?").run(id);

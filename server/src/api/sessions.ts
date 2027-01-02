@@ -36,6 +36,9 @@ export function sessionsRouter(manager: SessionManager, clock: Clock): Router {
   router.delete("/:id/clock", (req, res) => {
     res.json(clock.cancel(req.params.id));
   });
+  router.patch("/:id/limit", (req, res) => {
+    res.json(manager.chooseAtLimit(req.params.id, req.body));
+  });
   router.get("/:id/switch", (req, res) => {
     res.json(manager.switchCheck(req.params.id));
   });

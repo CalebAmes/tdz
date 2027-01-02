@@ -1,10 +1,12 @@
 // What the clock remembers of each session across a restart. Rows go with their session (ON DELETE CASCADE).
-import type { SessionClock } from "../../../shared/api.ts";
+import type { Session, SessionClock } from "../../../shared/api.ts";
 import type { Db } from "../db/database.ts";
 import type { PaneRef } from "../tmux/index.ts";
 
+/** (`stays` is said of the session, whatever becomes of its clock) */
+export type KeptClock = Omit<SessionClock, "stays">;
 export type Kept = {
-  clock: SessionClock | null;
+  clock: KeptClock | null;
   /** The account the session ran in when this was written: what is kept about limits is about that one. */
   account: string | null;
   /** The reset for which nothing goes out by itself any more: it has, or the person said no. */
@@ -15,8 +17,21 @@ export type Kept = {
   sentAt: string | null;
   /** For a session in tmux: the pane that was meant. */
   pane: PaneRef | null;
+  /** When another account is looked for, to move it there; null: not. Only while there is a clock about a limit. */
+  look: string | null;
+  /** See SessionClock. */
+  stays: boolean;
+  /** Written down before the move begins, so that a restart in the middle knows whose it was. */
+  moving: Session["moved"];
+  /** The accounts it was moved out of by itself, each with the reset that was the reason: none of these moves it again. Outlives a move and the session's end. */
+  left: { account: string; resetsAt: string }[];
+  moved: Session["moved"];
+  /** When the message that follows a move went out. */
+  wentOnAt: string | null;
+  /** The reset for which the person said no. */
+  refused: string | null;
 };
-export const NOTHING_KEPT: Kept = { clock: null, account: null, spent: null, seen: null, sentAt: null, pane: null };
+export const NOTHING_KEPT: Kept = { clock: null, account: null, spent: null, seen: null, sentAt: null, pane: null, look: null, stays: false, moving: null, left: [], moved: null, wentOnAt: null, refused: null };
 
 export type ClockStore = ReturnType<typeof createClockStore>;
 

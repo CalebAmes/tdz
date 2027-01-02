@@ -25,6 +25,7 @@ export function defaultSettings(fakeAgents: boolean): Settings {
     notify: { needsInput: true, turnDone: false, exited: false },
     usage: { claude: "auto", codex: "auto" },
     autoContinue: false,
+    autoSwitch: false,
   };
 }
 
@@ -101,6 +102,7 @@ const KEYS: { [K in keyof Settings]: Key<Settings[K]> } = {
   // (It was a switch. Off was chosen by hand; on was the default, and stored along when the other one was changed.)
   usage: group("usage", ["claude", "codex"], USAGE_CHOICE, (stored) => (stored === false ? "never" : stored === true ? "auto" : stored)),
   autoContinue: flag("autoContinue"),
+  autoSwitch: flag("autoSwitch"),
 };
 const NAMES = Object.keys(KEYS) as (keyof Settings)[];
 

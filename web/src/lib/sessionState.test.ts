@@ -40,6 +40,8 @@ function session(over: Partial<Session> = {}): Session {
     signIn: false,
     clock: null,
     switching: null,
+    moved: null,
+    atLimit: { autoSwitch: null, autoContinue: null },
     ...over,
   };
 }

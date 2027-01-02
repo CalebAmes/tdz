@@ -20,7 +20,7 @@ function session(id: string, more: Partial<Session> = {}): Session {
   return {
     id, name: `claude · ${id}`, named: false, title: null, folder: null, agent: "claude", command: "claude", profileId: null, cwd: "/tmp", status: "running", exitCode: null, signal: null,
     createdAt: "2026-01-01T00:00:00.000Z", exitedAt: null, place: 1, lastOutputAt: null, lastLine: "", cols: 80, rows: 24, viewers: 0, fake: true,
-    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, clock: null, switching: null, ...more,
+    agentPath: null, agentName: null, attention: null, git: null, project: null, tmux: null, account: "claude", signIn: false, clock: null, switching: null, moved: null, atLimit: { autoSwitch: null, autoContinue: null }, ...more,
   };
 }
 
@@ -178,6 +178,33 @@ test("the screen raises needs-input and clears it again", (t) => {
   assert.equal(manager.history.length, 4);
 });
 
+test("the server waits for the input box: what is there instead needs the person, whatever the host makes of it, until the box is there", (t) => {
+  const { manager, attention, now, raised, type } = setup(t);
+  attention.question("a", "asks", "Needs you");
+  assert.deepEqual([now()?.kind, now()?.source, now()?.message], ["needs-input", "screen", "Needs you"]);
+  manager.screen("a", false); // (an older host does not know the question)
+  type("1");
+  attention.question("a", "asks", "Needs you");
+  assert.equal(now()?.kind, "needs-input");
+  attention.question("a", "over");
+  assert.equal(now(), null);
+  assert.deepEqual(raised, ["a needs-input"], "told once");
+  // nobody waits any more: it ends as any other does
+  attention.question("a", "asks");
+  attention.question("a", "left");
+  assert.equal(now()?.kind, "needs-input");
+  type("1");
+  assert.equal(now(), null);
+  // what the host sees as well is over when the host says so
+  attention.question("a", "asks");
+  manager.screen("a", true);
+  attention.question("a", "over");
+  assert.equal(now()?.kind, "needs-input");
+  manager.screen("a", false);
+  assert.equal(now(), null);
+  attention.question("nobody", "asks");
+});
+
 test("hook and screen seeing the same question: one attention, the hook's message, the first `at`", (t) => {
   // the usual order: the hook fires, the host sees the dialog within a second
   const first = setup(t);
@@ -273,6 +300,10 @@ test("what a terminal sends by itself is not the person typing", (t) => {
   assert.equal(isPersonInput(Buffer.from("\x1b[O\x1b[I")), false, "focus out and in");
   assert.equal(isPersonInput(Buffer.from("\x1b[<64;10;5M\x1b[<0;3;4m")), false, "mouse wheel and release");
   assert.equal(isPersonInput(Buffer.from("\x1b[M !!")), false, "old-style mouse report");
+  const answers = ["\x1b[?1;2c", "\x1b[>0;276;0c", "\x1b[24;1R", "\x1b[?24;1R", "\x1b[0n", "\x1b[?997;1n", "\x1b[?2026;2$y", "\x1b[?0u", "\x1b[8;30;90t", "\x1b]11;rgb:0a0a/0b0b/0c0c\x1b\\", "\x1b]10;rgb:ff/ff/ff\x07", "\x1bP>|xterm.js(5.6.0)\x1b\\", "\x1b_Gi=31;OK\x1b\\"];
+  for (const answer of answers) assert.equal(isPersonInput(Buffer.from(answer)), false, `an answer to the program: ${JSON.stringify(answer)}`);
+  assert.equal(isPersonInput(Buffer.from(answers.join("") + "y")), true);
+  for (const key of ["\x1b", "\x1b[A", "\x1b[1;5C", "\x1b[200~hello\x1b[201~", "\x1b[13;2u", "\x1bOP", "\x1b[15~"]) assert.equal(isPersonInput(Buffer.from(key)), true, `a key: ${JSON.stringify(key)}`);
   assert.equal(isPersonInput(Buffer.from("")), false);
   assert.equal(isPersonInput(Buffer.from("\x1b[I1")), true);
   assert.equal(isPersonInput(Buffer.from("\r")), true);
@@ -466,7 +497,7 @@ function notifying(t: TestContext, notify: Partial<Settings["notify"]> = {}, min
   const notifier = createNotifier({
     attention: base.attention,
     manager: base.manager,
-    settings: { get: () => ({ theme: "original", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify, usage: { claude: "auto", codex: "auto" }, autoContinue: false }) },
+    settings: { get: () => ({ theme: "original", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: settings.notify, usage: { claude: "auto", codex: "auto" }, autoContinue: false, autoSwitch: false }) },
     push: { send: (payload, options) => void sent.push({ payload, urgency: options.urgency, topic: options.topic }) },
     settleMs: SETTLE_MS,
     minGapMs,

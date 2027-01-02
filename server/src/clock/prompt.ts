@@ -120,5 +120,51 @@ export function readPrompt({ rows, solid, cursorRow }: Look): Prompt | null {
   };
 }
 
+// ---- before a session that stopped on its limit is moved to another account ------------------------------------
+export type Stand = {
+  /** "free": the empty box, the limit's message above it, whether or not Claude Code waits by itself. "menu": what it offers at a limit
+   *  ("Stop and wait for limit to reset"). "gone": the limit's message is no longer the latest thing. */
+  state: "free" | "menu" | "typed" | "working" | "gone" | "unclear";
+  /** Does it say that something runs in the background? "hidden": where it would, there is something else. "unclear": it is cut off there. */
+  background: "none" | "some" | "hidden" | "unclear";
+};
+
+const LIMIT_MENU = [/what do you want to do\?/i, /\bwait for limit to reset\b|\bwait here, then continue\b/i];
+/** "2 shells", "1 local agent", "3 background tasks", "1 background dynamic workflow". ("← 2 agents" are sessions of their own.) */
+const COUNTED = /(?<!← )\b\d+\+? (?:more )?(?:(?:background|dynamic|remote|local|cloud|mcp|artifact comment) )*(?:shells?|monitors?|teams?|agents?|sessions?|workflows?|tasks?)\b/i;
+const NAMED = /\b(ultraplan|dreaming|auto-mode scan|memory import|saving memories)\b/i;
+/** The list of agents under the box. */
+const AGENT_ROW = /^\s*[◯○◉●⏺] \S/u;
+/** Above the box: "✻ Worked for 2m · 1 shell still running", "Waiting for 1 background agent to finish". */
+const LEFT_RUNNING = /\bstill ru|^\W*waiting for \d/i;
+/** The row that begins with the mode and then counts what runs. Without one the count comes first. */
+const MODE_ROW = /⏵⏵|⏸|\bmode on\b|\bpermissions on\b|\? for shortcuts/;
+
+function backgroundIn(above: string[], footer: string[]): Stand["background"] {
+  const under = footer.map((row) => row.trim()).filter(Boolean);
+  if (above.filter((row) => row.trim() !== "").slice(-FOOTER_ROWS).some((row) => LEFT_RUNNING.test(row))) return "some";
+  if (under.some((row) => COUNTED.test(row) || NAMED.test(row) || AGENT_ROW.test(row)) || COUNTED.test(under.join(" "))) return "some";
+  const mode = under.find((row) => MODE_ROW.test(row));
+  if (mode === undefined) return under.some((row) => WAITING.test(row) || LIMIT_ROW.some((wording) => row.toLowerCase().includes(wording))) ? "hidden" : "none";
+  if (!mode.endsWith("…")) return "none";
+  // Cut off: is enough left to say that the count is not behind the cut? It stands right after the mode, where "(shift+tab to cycle)" does without one.
+  const [, second, third] = mode.slice(0, -1).split(/·|\s{2,}/u).map((item) => item.trim());
+  if (third !== undefined || mode.includes("(shift")) return "none";
+  return second !== undefined && second.length > 2 && !/^\d/.test(second) ? "none" : "unclear";
+}
+
+export function readStand(look: Look): Stand {
+  const { rows } = look;
+  const prompt = readPrompt(look);
+  if (prompt === null || prompt.busy === "asking") {
+    const shown = rows.filter((row) => row.trim() !== "").slice(-BOX_ROWS);
+    return LIMIT_MENU.every((wording) => shown.some((row) => wording.test(row))) ? { state: "menu", background: shown.some((row) => LEFT_RUNNING.test(row)) ? "some" : "hidden" } : { state: "unclear", background: "unclear" };
+  }
+  const edges = rows.flatMap((row, y) => (isEdge(row) ? [y] : []));
+  const background = backgroundIn(prompt.above.split("\n"), rows.slice(edges.at(-1)! + 1));
+  const state = prompt.limit === null ? "gone" : prompt.busy === "working" || prompt.busy === "unclear" ? prompt.busy : prompt.typed !== "" ? "typed" : "free";
+  return { state, background };
+}
+
 /** Does the box hold exactly this message? (A long one is broken into rows wherever they end.) */
 export const holds = (prompt: Prompt, message: string) => prompt.typed.replace(/\s+/g, "") === message.replace(/\s+/g, "");

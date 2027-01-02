@@ -5,7 +5,7 @@ import { useNow } from '../../hooks/useNow.ts';
 import { summaryLine, summaryOf } from '../../lib/usage.ts';
 import type { UsageSummary } from '../../lib/usage.ts';
 import { useUsage } from '../../stores/usage.ts';
-import { USAGE_TICK_MS, UsageDetails, UsageFoot, UsageHead, useUsageReader } from './UsageDetails.tsx';
+import { LimitDefaults, USAGE_TICK_MS, UsageDetails, UsageFoot, UsageHead, useUsageReader } from './UsageDetails.tsx';
 import { UsageFigure } from './UsageFigure.tsx';
 
 /** How long it takes to leave; keep in step with usheet-out in Usage.css. */
@@ -135,6 +135,7 @@ export function UsageSheet({ onClose }: { onClose: () => void }) {
         <div className="upanel__body" ref={body}>
           {usage && <UsageDetails usage={usage} onLeave={onClose} />}
         </div>
+        {usage && <LimitDefaults usage={usage} />}
         <footer className="upanel__foot">{usage && <UsageFoot usage={usage} reader={reader} onLeave={onClose} />}</footer>
       </div>
     </dialog>

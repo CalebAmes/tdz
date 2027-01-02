@@ -7,9 +7,11 @@ import { creditsWords, isStale, limitTone, percentText, problemWords, resetWords
 import { signInOf } from '../../lib/accounts.ts';
 import { showAddAccount } from '../../stores/accounts.ts';
 import { useSessions } from '../../stores/sessions.tsx';
+import { useServerSettings } from '../../stores/settings.tsx';
 import { receiveUsage } from '../../stores/usage.ts';
 import { SignInButton } from '../accounts/SignInButton.tsx';
 import { Button } from '../Button.tsx';
+import { AtLimit } from './AtLimit.tsx';
 import { UsageBar, UsageMark } from './UsageFigure.tsx';
 
 /** Often enough for words that count minutes. */
@@ -103,6 +105,18 @@ export function UsageDetails({ usage, onLeave }: { usage: Usage; onLeave: () => 
         <Account key={account.id} account={account} now={now} onLeave={onLeave} />
       ))}
     </>
+  );
+}
+
+/** What sessions do at a limit, as long as nothing else was chosen for one; only for Claude Code. */
+export function LimitDefaults({ usage }: { usage: Usage }) {
+  const { settings } = useServerSettings();
+  // (Claude Code may not be shown here, by choice: what is on can still be turned off)
+  if (!usage.accounts.some(({ cli }) => cli === 'claude') && !settings?.autoSwitch && !settings?.autoContinue) return null;
+  return (
+    <div className="upanel__limit">
+      <AtLimit />
+    </div>
   );
 }
 

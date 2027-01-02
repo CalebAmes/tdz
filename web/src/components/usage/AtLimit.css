@@ -1,0 +1,74 @@
+/* ---- the head of a short section: what it is, and a word on what it is for (AtLimit.tsx, SessionUsageDialog.tsx) ---- */
+.usec__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.usec__title {
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-weight: var(--bold);
+  letter-spacing: calc(0.1em * var(--spread));
+  text-transform: var(--caps);
+}
+.usec__aside {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+/* ---- what happens at a limit: two switches ---- */
+.atlimit .toggle {
+  flex-direction: row-reverse; /* the words first, as in the lines around them */
+  min-height: 38px;
+  padding: 4px 0;
+}
+.atlimit .usec__head {
+  margin-bottom: 2px;
+}
+.atlimit .toggle__label {
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.atlimit .toggle__state {
+  display: none; /* (the block's side and color say it, and a reader hears it) */
+}
+.atlimit .toggle__track {
+  width: 42px;
+  height: 22px;
+}
+.atlimit .toggle__thumb {
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+}
+.atlimit .toggle[aria-checked='true'] .toggle__thumb {
+  transform: translateX(20px);
+}
+.atlimit .toggle--unknown .toggle__thumb {
+  transform: translateX(10px);
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .atlimit .toggle {
+    min-height: var(--tap);
+  }
+}
+.atlimit__refused {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+/* in the usage panel and the phone's sheet: under the accounts, which scroll when there is no room for all */
+.upanel__limit {
+  flex: none;
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+.usheet .upanel__limit {
+  padding-right: calc(var(--sp-4) + var(--safe-r));
+  padding-left: calc(var(--sp-4) + var(--safe-l));
+}

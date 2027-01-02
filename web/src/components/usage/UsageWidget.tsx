@@ -4,7 +4,7 @@ import type { Usage } from '../../../../shared/api.ts';
 import { useNow } from '../../hooks/useNow.ts';
 import { summaryOf } from '../../lib/usage.ts';
 import { useUsage } from '../../stores/usage.ts';
-import { USAGE_TICK_MS, UsageDetails, UsageFoot, UsageHead, useUsageReader } from './UsageDetails.tsx';
+import { LimitDefaults, USAGE_TICK_MS, UsageDetails, UsageFoot, UsageHead, useUsageReader } from './UsageDetails.tsx';
 import { UsageBar, UsageMark } from './UsageFigure.tsx';
 
 function Panel({ id, usage, onClose }: { id: string; usage: Usage; onClose: () => void }) {
@@ -17,6 +17,7 @@ function Panel({ id, usage, onClose }: { id: string; usage: Usage; onClose: () =
       <div className="upanel__body">
         <UsageDetails usage={usage} onLeave={onClose} />
       </div>
+      <LimitDefaults usage={usage} />
       <footer className="upanel__foot">
         <UsageFoot usage={usage} reader={reader} onLeave={onClose} />
       </footer>

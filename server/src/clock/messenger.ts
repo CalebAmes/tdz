@@ -10,8 +10,8 @@ import type { AttentionService } from "../signals/attention.ts";
 import type { PaneRef } from "../tmux/index.ts";
 import { paneConsole, terminalConsole } from "./console.ts";
 import type { Console, PanePort } from "./console.ts";
-import { holds, readPrompt } from "./prompt.ts";
-import type { Prompt } from "./prompt.ts";
+import { holds, readPrompt, readStand } from "./prompt.ts";
+import type { Prompt, Stand } from "./prompt.ts";
 
 /** Nothing was printed for this long: what is on the screen is not about to change. */
 const QUIET_MS = 5000;
@@ -132,6 +132,12 @@ export function createMessenger({ sessions, attention, tmux, now = Date.now }: M
   return {
     /** What the session's input box shows now; null when there is none, or none to be told for sure. */
     prompt: async (id: string, pane: PaneRef | null = null): Promise<Prompt | null> => promptIn(await consoleOf(id, pane)),
+
+    /** What a session that stopped on its limit shows; null when it cannot be read. */
+    async stand(id: string): Promise<Stand | null> {
+      const seen = await lookAt(await consoleOf(id, null));
+      return seen && readStand(seen);
+    },
 
     /** Could a message be typed into the session now? Null: yes. Only looks. */
     judge: async (id: string, options: SendOptions = {}): Promise<Obstacle | null> => obstacle(id, await consoleOf(id, options.pane ?? null), options),

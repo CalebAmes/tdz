@@ -198,47 +198,6 @@
   flex: none;
   color: var(--text);
 }
-.shead__switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-.shead__switch svg {
-  flex: none;
-}
-/* every account's name in the same place, the widest making the width; a long one is cut */
-.shead__accounts {
-  display: grid;
-  max-width: 160px;
-}
-.shead__accounts > span {
-  grid-area: 1 / 1;
-  min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  visibility: hidden;
-}
-.shead__accounts > .is-shown {
-  visibility: visible;
-}
-.shead__switch:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-@container sview (max-width: 860px) {
-  .shead__accounts {
-    max-width: 88px;
-  }
-}
-/* no room for a name that says anything: its color and the sign stay */
-@container sview (max-width: 520px) {
-  .shead__accounts {
-    display: none;
-  }
-}
 .shead__font {
   flex: none;
   display: inline-flex;
@@ -291,11 +250,12 @@
 @media (min-width: 900px) {
   @container sview (max-width: 620px) {
     .shead__said,
-    .shead:has(.shead__switch) > .viewers {
+    .shead:has(.susage) > .viewers {
       display: none;
     }
-    .shead__accounts {
-      max-width: 56px;
+    .shead:has(.susage) .light__label {
+      position: absolute; /* (still read out) */
+      clip-path: inset(50%);
     }
   }
   @container sview (max-width: 520px) {
@@ -309,40 +269,26 @@
     }
   }
 }
-/* when the session goes on: a button like the other tools, as quiet as its mark */
-.shead__clock {
-  text-transform: none;
-}
-.shead__clock .clockmark__short {
-  display: none;
-}
-/* in a narrow pane only the time, and what the row beside it shows as well goes */
+/* while the account's button says when the session goes on, it has the room of what the row beside it shows as well */
 @container sview (max-width: 860px) {
-  .shead__clock .clockmark__full,
-  .shead:has(.shead__clock) :is(.shead__dims, .shead__path, .viewers, .agent-tag) {
+  .shead:has(.susage__beside:not(.susage__beside--moved)) :is(.shead__dims, .shead__path, .viewers, .agent-tag) {
     display: none;
-  }
-  .shead__clock .clockmark__short {
-    display: inline;
   }
 }
 @container sview (max-width: 720px) {
-  .shead:has(.shead__clock) .light__label {
+  .shead:has(.susage__beside:not(.susage__beside--moved)) .light__label {
     position: absolute; /* (still read out) */
     clip-path: inset(50%);
   }
-  .shead:has(.shead__later) :is(.shead__font-size, .agent-tag) {
+  .shead:has(.susage) :is(.shead__font-size, .agent-tag) {
     display: none;
   }
 }
 @container sview (max-width: 520px) {
-  .shead__later,
-  .shead:has(.shead__clock) > .shead__font {
+  .shead:has(.susage) > .viewers,
+  .shead:has(.susage__beside:not(.susage__beside--moved)) > .shead__font {
     display: none;
   }
-}
-.shead__clock--unsent {
-  border-color: var(--amber);
 }
 /* inside the phone menu they all come back, and the size buttons are finger-sized */
 .menu .agent-tag {
@@ -357,17 +303,6 @@
   font-size: 0.8125rem;
 }
 
-/* phone: how full the session's own limit is, under the menu's dots, and all of it in the menu */
-.shead__usage {
-  position: absolute;
-  right: 0;
-  bottom: 3px;
-  left: 0;
-  font-size: 0.6875rem;
-  font-weight: var(--bold);
-  line-height: 1;
-  text-align: center;
-}
 .shead__usage-line {
   display: flex;
   gap: var(--sp-3);
@@ -395,14 +330,6 @@
   }
   .shead .light__label {
     letter-spacing: calc(0.08em * var(--spread));
-  }
-  .shead__clock {
-    height: 36px;
-  }
-  /* beside the countdown the light's color and the character say the state alone: the name needs the room */
-  .shead:has(.shead__clock) .light__label {
-    position: absolute; /* (still read out) */
-    clip-path: inset(50%);
   }
   .shead .rename {
     height: var(--tap); /* a finger-sized target: tap the name to rename */

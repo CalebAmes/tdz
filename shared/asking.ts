@@ -16,7 +16,8 @@ export const ASKING_ROWS = 12;
 
 export const QUESTION_PATTERNS: readonly RegExp[] = [
   /Do you want to (proceed|make this edit|create|allow|run)\b/i, // claude
-  /\benter to (select|confirm)\b.*\besc to cancel\b/i, // claude: a question with choices, and "Trust this folder?"
+  /\benter to (select|confirm)\b.*\besc to (cancel|resume|continue)\b/i, // claude: a question with choices, and "Trust this folder?"
+  /^\W*(resume this conversation\?|this session belongs to another account\b|(\d\. )?resume from summary\b)/i, // claude: before it opens a conversation again
   /Would you like to (run|make|apply|allow)\b/i, // codex
   /Allow command\?/i, // codex
   /Permission required/i, // opencode

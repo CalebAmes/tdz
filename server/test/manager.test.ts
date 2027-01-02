@@ -76,6 +76,7 @@ function world(over: Partial<SessionManagerDeps> = {}) {
       // (switching accounts is tested with a real one: switching.test.ts)
       holdPane: async () => null,
       paneNow: async () => null,
+      paneRef: async () => null,
       respawnPane: async () => {},
       letPaneGo: async () => {},
       // (like the real one: a noted id counts only while one of the noted processes is still in that session)

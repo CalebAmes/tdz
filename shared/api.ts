@@ -81,7 +81,14 @@ export type Session = {
   clock: SessionClock | null;
   /** Set while it is being moved to another account, and until what came of that has been seen. See "Switching". */
   switching: AccountSwitch | null;
+  /** The last time TDZ moved it to another account by itself; null again once the person moves it. See "The clock". */
+  moved: { from: string; to: string; at: string } | null;
+  /** What this session does at a usage limit, where that was chosen for it. */
+  atLimit: AtLimitChoice;
 };
+
+/** A session's own choice for the two settings of the same name. Null: it follows the setting, also when that changes. */
+export type AtLimitChoice = { autoSwitch: boolean | null; autoContinue: boolean | null };
 
 export type Attention = {
   /** "needs-input" = asking something / wants permission; "turn-done" = finished its turn and is waiting for the next prompt. */
@@ -137,8 +144,11 @@ export type Settings = {
   notify: { needsInput: boolean; turnDone: boolean; exited: boolean };
   /** Whether this CLI is in the usage display, and is asked for it. See "Usage". */
   usage: Record<UsageCli, UsageChoice>;
-  /** Send CLOCK_MESSAGE to a Claude Code session that stopped on its session limit, once that has reset. Off until the person turns it on. See "The clock". */
+  /** Send CLOCK_MESSAGE to a Claude Code session that stopped on its session limit, once that has reset. Off until the person turns it on. A
+   *  session can have a choice of its own (Session.atLimit). See "The clock". */
   autoContinue: boolean;
+  /** Move a Claude Code session that stopped on a usage limit to another account that has room, and send CLOCK_MESSAGE there. The same applies. */
+  autoSwitch: boolean;
 };
 
 export type CreateSessionInput = {
@@ -194,6 +204,8 @@ export type ApiError = { error: string; reason?: string };
 //                                                    in the old one's place (allowed only when the old one is not running)
 //   PUT    /api/sessions/:id/clock       ClockInput → Session   (409 when TDZ cannot tell Claude Code's prompt there)
 //   DELETE /api/sessions/:id/clock       → Session   nothing is sent, and not by itself either until the next reset
+//   PATCH  /api/sessions/:id/limit       { autoSwitch?, autoContinue? } → Session   true or false, for this session alone. What the setting
+//                                                    says as well makes it follow the setting again.
 //   DELETE /api/sessions/:id             → 204       only when not running; removes its log too
 //   GET    /api/profiles                 → Profile[]
 //   POST   /api/profiles                 ProfileInput → 201 Profile
@@ -878,13 +890,26 @@ export type Usage = { fake: boolean; accounts: UsageAccount[] };
 // Another account ("Switching"): nothing is sent or noticed while a switch waits or is under way. In the other account only a message
 // set by hand for a time of day stays; everything about the old account's limits is forgotten.
 //
-// In server/src/clock: notice.ts tells that a session stopped on its limit, messenger.ts judges the prompt and types, index.ts waits.
+// Switching by itself (Settings.autoSwitch): when a session stops on its session limit or the weekly one for all models, the other Claude
+// accounts are read, and it is moved to the one with the most room: signed in, and every limit under ROOM_PERCENT. There CLOCK_MESSAGE
+// is sent as soon as the empty input box is on the screen. If Claude Code asks something first the session "needs you", and for some
+// minutes the message still goes out once that is answered. With no room anywhere the session stays and the rules above hold; should
+// another account reset earlier than its own, it is moved then. That Claude Code waits by itself does not matter.
+// It is not moved while it has something running in the background that would end (SessionClock.stays), or when that cannot be told, nor
+// with text in its input box, nor while a message set by hand waits. One reset of one account moves a session once at most; when the new
+// account stops it right away, nothing more happens until one of the two has reset. It does not go back by itself. Several sessions
+// go one after the other, with the accounts read again in between.
+//
+// In server/src/clock: notice.ts tells that a session stopped on its limit, messenger.ts judges the prompt and types, room.ts chooses an
+// account, index.ts waits, moves and sends.
 
 export const CLOCK_MESSAGE = "continue working";
 export const CLOCK_MESSAGE_MAX = 300;
 export const CLOCK_LATE_MS = 30 * 60_000;
 /** A message for a reset goes out this long after it. */
 export const CLOCK_AFTER_RESET_MS = 60_000;
+/** An account with any limit used up to this much is not one to move a session to. */
+export const ROOM_PERCENT = 95;
 
 export type SessionClock = {
   /** "set": `message` goes out at `at`.
@@ -892,6 +917,7 @@ export type SessionClock = {
    *  "limit": it stopped on a limit and nothing will be sent.
    *  "unsent": it was to go out at `at` and did not; `reason` says why. */
   state: "set" | "claude" | "limit" | "unsent";
+  /** For a session that will be moved first: when that is tried. Then nothing may come of it. */
   at: string | null;
   message: string;
   /** TDZ set it, not the person. */
@@ -899,6 +925,8 @@ export type SessionClock = {
   /** The limit it stopped on, or that a message set by hand waits for. */
   limit: ClockLimit | null;
   reason: ClockReason | null;
+  /** It was not moved to another account by itself, because that would end what it has running in the background. */
+  stays: boolean;
 };
 
 /** `name` as in UsageLimit; resetsAt null: not known. `session`: it is the session limit, which resets after hours and not days. */

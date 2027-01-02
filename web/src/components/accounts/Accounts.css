@@ -106,46 +106,6 @@
 .accpick__one .ubar {
   margin-top: auto;
 }
-.accpick__one:disabled {
-  border-color: var(--line);
-  border-left-color: var(--edge-c, var(--agent));
-  cursor: default;
-}
-.accpick__one:disabled .accpick__name {
-  color: var(--text-dim);
-}
-.accpick__say {
-  color: var(--text-dim);
-  font-size: var(--fs-micro);
-  overflow-wrap: anywhere;
-}
-.accpick__say--warn {
-  color: var(--amber);
-}
-
-/* ---- moving a session to another account ---- */
-.switchacc {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-.switchacc .accpick {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
-}
-/* (only the tiles that cannot be chosen have a note: the bars stay level without it) */
-.switchacc .ubar {
-  margin-top: 0;
-}
-.switchacc__what {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-}
-.switchacc__problem {
-  margin: 0;
-}
-
 /* ---- around the terminal of a sign-in ---- */
 .signin {
   flex: none;

@@ -260,4 +260,6 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `);
   },
+  // 15: what a session does at a usage limit, where that was chosen for it alone. NULL: what the settings say.
+  (db) => db.exec("ALTER TABLE sessions ADD COLUMN at_limit TEXT;"),
 ];

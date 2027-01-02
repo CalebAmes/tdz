@@ -2,12 +2,21 @@
 // it, and by the web app, which offers it as a time. See "The clock" and "Usage" in api.ts.
 //
 // Imported by Node and the browser: no dependencies, erasable TypeScript only.
-import type { ClockLimit, UsageLimit, UsageReading } from "./api.ts";
+import type { ClockLimit, Session, Settings, UsageLimit, UsageReading } from "./api.ts";
 
 const SESSION = "Session";
 const WEEK = "Week, all models";
 /** (the CLI rounds; a limit it stops at may read a little less than all of it) */
 const USED_UP = 99.5;
+
+/** What holds for a session at a limit: its own choice, else the setting. */
+export const atLimitNow = (settings: Pick<Settings, "autoSwitch" | "autoContinue">, { atLimit }: Pick<Session, "atLimit">) => ({
+  autoSwitch: atLimit.autoSwitch ?? settings.autoSwitch,
+  autoContinue: atLimit.autoContinue ?? settings.autoContinue,
+});
+
+/** Does it stop the account whatever the model? */
+export const stopsAll = ({ name }: { name: string }) => name === SESSION || name === WEEK;
 
 /** The limit one of Claude Code's messages is about ("You've hit your session limit · resets 3:45pm"): "session", "weekly", "Opus"; null when it names none. */
 export const namedLimit = (message: string): string | null => /\bhit your ([^·|]{1,40}?) limit\b/i.exec(message)?.[1]?.toLowerCase() ?? null;

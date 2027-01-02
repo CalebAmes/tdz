@@ -68,7 +68,7 @@ export type ServerOptions = {
   /** How the CLIs are asked for their usage, and how soon after a page connects; tests ask nobody. */
   usage?: Pick<UsageOptions, "read" | "settleMs" | "now">;
   /** What time it is for the messages that go out later; tests set it. */
-  clock?: Pick<ClockDeps, "now" | "tickMs"> & { stoppedMs?: number };
+  clock?: Pick<ClockDeps, "now" | "tickMs" | "standMs" | "movedMs"> & { stoppedMs?: number };
 };
 
 export type RunningServer = {

@@ -7,7 +7,7 @@ import { clockForm, clockInput, clockLook, clockOf, clockTime, resetFor, saysLim
 const NOW = new Date(2027, 0, 12, 13, 35).getTime(); // (a Tuesday, on the clock of the device)
 const after = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
 const limit: ClockLimit = { name: 'Session', resetsAt: after(129), session: true };
-const clock = (change: Partial<SessionClock>): SessionClock => ({ state: 'set', at: after(130), message: 'continue working', auto: true, limit, reason: null, ...change });
+const clock = (change: Partial<SessionClock>): SessionClock => ({ state: 'set', at: after(130), message: 'continue working', auto: true, limit, reason: null, stays: false, ...change });
 const session = (change: Partial<Session> = {}): Session => ({ ...SAMPLE_SESSIONS[0]!, account: 'claude', ...change });
 
 test('a message that is set says until when it waits', () => {
