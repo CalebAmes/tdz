@@ -64,7 +64,7 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
 | Putting the sessions in order: the pointer, the keys and the drawing; where a dragged row lands (unit-tested); what a move changes, shared with the server (unit-tested here) | `src/hooks/useReorder.ts`, `src/lib/reorder.ts`, `../shared/session-order.ts` |
 | Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
-| The ended sessions folded to a line (see "The ended sessions"): which ones, what the line says (unit-tested); the remembered choice; the line | `src/lib/sessionState.ts`, `src/hooks/useEndedFold.ts`, `src/components/EndedFold.tsx` |
+| The ended sessions folded to a line (see "The ended sessions"): which ones, what the line says (unit-tested); the remembered choice; the line | `src/lib/sessionState.ts`, `src/hooks/useEndedFold.ts`, `src/components/EndedFold.tsx`; the heading it shares with TMUX: `src/components/FoldHead.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | A setting with a few fixed choices | `src/components/Choice.tsx` |
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
@@ -205,7 +205,8 @@ list's heading while the pointer or the focus is in the list, on devices that ha
 
 ## The ended sessions
 
-They are one line, "3 ended, 1 failed", on the Sessions page, the Zone and in zen mode, folded until the
+On the Sessions page and the Zone they are one heading, the same as TMUX has, with how many there are and how
+many failed; in zen mode one line, "3 ended, 1 failed". Folded until the
 person opens it. One choice for all three, remembered on this device (`tdz.ended.open`). No ended session, no line.
 
 - **Failed** is what `deriveDisplay` calls so: not one that was stopped, killed or lost.

@@ -15,6 +15,7 @@ import type { TmuxRow } from '../../lib/tmux.ts';
 import { useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
+import { FoldHead } from '../FoldHead.tsx';
 import { useToast } from '../Toaster.tsx';
 import { estimateTerminalSize } from '../terminal/estimate.ts';
 import { ZenFold } from '../zen/ZenFold.tsx';
@@ -99,16 +100,7 @@ export function TmuxSessions({ shape }: TmuxSessionsProps) {
 
   return (
     <section className={'tmx tmx--' + shape} aria-label="tmux sessions">
-      <h2 className="tmx__head">
-        <button type="button" className="section-title tmx__title" aria-expanded={!folded} onClick={() => writeDevicePref('tdz.tmux.folded', folded ? null : '1')}>
-          <span>tmux</span>
-          <span className="jp">ティーマックス</span>
-          <span className="tag tag--dim">{overview.sessions.length}</span>
-          <svg className="tmx__fold" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      </h2>
+      <FoldHead title="tmux" jp="ティーマックス" count={overview.sessions.length} open={!folded} onToggle={() => writeDevicePref('tdz.tmux.folded', folded ? null : '1')} />
       {!folded && shown.length > 0 && (
         <ul className="tmx__list">
           {shown.map((row) => (
