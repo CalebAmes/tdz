@@ -9,8 +9,10 @@ export function FoldHead({ title, jp, count, note, open, onToggle }: FoldHeadPro
       <button type="button" className="section-title fhead__title" aria-expanded={open} onClick={onToggle}>
         <span>{title}</span>
         <span className="jp">{jp}</span>
-        <span className="tag tag--dim">{count}</span>
-        {note && <span className="tag tag--dim">{note}</span>}
+        <span className="fhead__end">
+          {note && <span className="fhead__note">{note}</span>}
+          <span className="tag tag--dim fhead__count">{count}</span>
+        </span>
         <svg className="fhead__arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>

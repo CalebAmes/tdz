@@ -20,6 +20,23 @@
     min-height: var(--tap);
   }
 }
+/* the counts stand under each other, and so do the arrows, whatever the titles are */
+.fhead__end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  order: 1;
+  margin-left: auto;
+}
+.fhead__count {
+  justify-content: center;
+  min-width: 30px;
+}
+.fhead__note {
+  color: var(--text-dim);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
 .fhead__arrow {
   flex: none;
   order: 1; /* after the rule that runs to the edge */

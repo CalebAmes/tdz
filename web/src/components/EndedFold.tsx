@@ -9,7 +9,7 @@ export function EndedFold({ ended, open, onToggle, children }: { ended: readonly
   const failed = failedCount(ended);
   return (
     <section className="efold" aria-label="Ended sessions">
-      <FoldHead title="Ended" jp="終了" count={ended.length} note={failed > 0 ? failed + ' failed' : null} open={open} onToggle={onToggle} />
+      <FoldHead title="ended" jp="終了" count={ended.length} note={failed > 0 ? failed + ' failed' : null} open={open} onToggle={onToggle} />
       {children}
     </section>
   );
