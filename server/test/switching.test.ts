@@ -137,21 +137,21 @@ for (const tmux of [false, true]) {
     assert.match(moved.command, new RegExp(`claude --resume ${conversation} --dangerously-skip-permissions --model fake-opus-4-1$`));
     for (const field of ["id", "name", "cwd", "createdAt", "place", "project", "git", "tmux", "profileId"] as const) assert.deepEqual(moved[field], before.record[field], field);
 
-    // the page that was open all along shows Claude's own question, with the other folder behind it
-    await shows(moving, "This session belongs to another account");
+    // it is open, with the other folder behind it; Claude's own question about accounts is off
     await until(() => agentPid(moving.id) > 0, "the new process");
     assert.equal(folderOf(agentPid(moving.id)), work.folder);
-    const copies = conversations().length;
-    moving.term.type("3");
-    await until(() => conversations().length > copies, "the copy");
-    await until(() => moving.term.output().slice(moving.term.output().lastIndexOf("another account")).includes(remember), "the conversation on the screen");
-    assert.ok(!moving.screen().includes("lost on the way"));
+    await until(async () => {
+      const fresh = await look(moving.id);
+      await fresh.term.close();
+      return fresh.screen().includes("for shortcuts");
+    }, "the input box");
+    assert.ok(!/lost on the way|another account/.test(moving.screen()));
     await say(moving, goOn);
     const after = await now(moving.id);
     assert.deepEqual([after.switching, after.account], [null, work.id]);
-    const copy = conversations().find((name) => readFileSync(join(home, ".claude/projects", name), "utf8").includes(goOn))!;
-    assert.ok(readFileSync(join(home, ".claude/projects", copy), "utf8").includes(remember), "the conversation goes on");
-    assert.ok(!copy.includes(conversation), "in a copy");
+    const [same] = conversations().filter((name) => readFileSync(join(home, ".claude/projects", name), "utf8").includes(goOn));
+    assert.equal(same, saved, "the same conversation goes on");
+    assert.ok(readFileSync(join(home, ".claude/projects", same!), "utf8").includes(remember), "with what was said before");
 
     // the other two: same process, same account, same screen
     assert.deepEqual([quiet, busy].map(({ id }) => agentPid(id)), before.agents);
@@ -162,10 +162,10 @@ for (const tmux of [false, true]) {
     const next = await server.api("POST", "/sessions", { command: "claude", cwd: join(home, "work") });
     assert.equal(next.body.account, "claude");
 
-    // and back again, with the id of the copy
+    // and back again
     assert.equal((await go(moving.id, "claude")).status, 200);
     const home2 = await phaseIs(moving.id, "opened");
-    assert.match(home2.command, new RegExp(`--resume ${/([^/]+)\.jsonl$/.exec(copy)![1]}`));
+    assert.match(home2.command, new RegExp(`--resume ${conversation}`));
     await until(() => agentPid(moving.id) > 0, "the new process");
     assert.equal(folderOf(agentPid(moving.id)), null);
     for (const id of [moving.id, quiet.id, busy.id, next.body.id]) await server.api("POST", `/sessions/${id}/kill`);
@@ -189,7 +189,6 @@ test("in the middle of a turn it waits for the end; that can be called off, and 
   const again = await look(seen.id);
   await phaseIs(seen.id, "opened", 40_000);
   assert.equal(isAlive(pid), false);
-  again.term.type("3");
   await shows(again, "a long one");
   await server.api("POST", `/sessions/${seen.id}/kill`);
 });
@@ -243,7 +242,6 @@ test("right away, in the middle of a turn: what was asked is in the conversation
   const again = await look(seen.id);
   const moved = await phaseIs(seen.id, "opened");
   assert.deepEqual([moved.status, moved.account, isAlive(pid)], ["running", work.id, false]);
-  again.term.type("3");
   await shows(again, "another long one");
   await server.api("POST", `/sessions/${seen.id}/kill`);
 });
@@ -323,10 +321,10 @@ test("inside tmux its session stays, with the window somebody opened next to it,
 
 test("leaving Claude's question with Exit is a switch that failed, and not a lost session", async () => {
   const seen = await launch();
-  await say(seen, "hello");
+  await say(seen, "reask hello");
   await go(seen.id, work.id);
-  await shows(seen, "belongs to another account");
-  seen.term.type("1");
+  await shows(seen, "Resume this conversation?");
+  seen.term.type("2");
   const failed = await phaseIs(seen.id, "failed");
   assert.deepEqual([failed.status, failed.account], ["exited", "claude"]);
   assert.equal((await server.api("DELETE", `/sessions/${seen.id}/switch`)).body.switching, null);

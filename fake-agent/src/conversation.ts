@@ -102,7 +102,8 @@ export class Conversation {
     if (this.flavor !== 'claude') return;
     if (hasWord(prompt, 'stubborn')) this.slowToEnd = true;
     if (!hasWord(prompt, 'background')) return;
-    spawn('sleep', ['300'], { stdio: 'ignore' }).on('error', () => {}).unref();
+    // (the name of a snapshot of the shell's settings is how a command of the real one is told from its other processes)
+    spawn('/bin/sh', ['-c', ': /shell-snapshots/snapshot-sh-fake.sh; sleep 300; exit'], { stdio: 'ignore' }).on('error', () => {}).unref();
     this.background.push('sleep 300');
   }
 
@@ -112,8 +113,8 @@ export class Conversation {
     const plan: Step[] = this.limited
       ? [{ kind: 'think', ms: 700 }, { kind: 'limit', message: limitMessage(this.limited.limit) }]
       : planTurn(prompt, this.rng, { askPermission: this.canAsk && !this.autoApprove });
-    this.hooks.promptSubmitted(prompt);
     this.asking = prompt;
+    await this.hooks.promptSubmitted(prompt);
     this.prepare(prompt);
     const result = await runTurn(plan, view, { pace: this.pace, signal, prompt, cwd: this.cwd, rng: this.rng, onAsk: (call) => this.hooks.permissionAsked(call) });
     if (result.always) this.autoApprove = true;

@@ -7,7 +7,7 @@ import { MODEL_CHOICES, testHookLines } from './args.ts';
 import type { Conversation } from './conversation.ts';
 import { describeSession } from './conversation.ts';
 import type { Decision, ToolCall, TurnContext, TurnView, Usage } from './engine.ts';
-import { WORD_MS } from './engine.ts';
+import { hasWord, WORD_MS } from './engine.ts';
 import type { InputLayout } from './editor.ts';
 import { LineEditor } from './editor.ts';
 import type { LiveFrame } from './live.ts';
@@ -222,7 +222,7 @@ export class InlineApp implements TurnView {
   private async begin(): Promise<void> {
     if (this.options.resume.kind === 'pick' && !(await this.pickSession())) return;
     this.conversation.opened();
-    if (!(await this.settleAccount())) return;
+    if (!(await this.settleAccount()) || !(await this.settleResume())) return;
     this.welcome();
     for (const turn of this.conversation.session.turns) {
       this.print((width) => [...this.skin.echo(turn.prompt, width), '']);
@@ -252,6 +252,24 @@ export class InlineApp implements TurnView {
     if (answer === 'copy') this.conversation.takeCopy();
     else this.quit(0);
     return answer === 'copy';
+  }
+
+  /** What the real claude may ask before it goes on with a conversation that is long or some time old. False: the person left. */
+  private async settleResume(): Promise<boolean> {
+    const asked = (word: string) => this.conversation.session.turns.some((turn) => hasWord(turn.prompt, word));
+    const recap = asked('recap');
+    if (this.conversation.flavor !== 'claude' || (!recap && !asked('reask'))) return true;
+    const answer = recap
+      ? await this.choose(() => ['This session is 5h 2m old and 130k tokens.', ''], [
+        { label: 'Resume from summary (recommended)', value: 'summary' },
+        { label: 'Resume full session as-is', value: 'full' },
+      ])
+      : await this.choose(() => ['Resume this conversation?', ''], [
+        { label: 'Yes, resume', value: 'full' },
+        { label: 'No, exit', value: 'exit' },
+      ]);
+    if (answer === 'exit') this.quit(0);
+    return answer !== 'exit';
   }
 
   private async pickSession(): Promise<boolean> {

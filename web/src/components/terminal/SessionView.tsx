@@ -14,7 +14,7 @@ import { plainWords } from '../../lib/words.ts';
 import { useSession, useSessions } from '../../stores/sessions.tsx';
 import { Button } from '../Button.tsx';
 import { SignInGuide, SignInResult } from '../accounts/SignInGuide.tsx';
-import { ReopenButton, SwitchNotice, useSwitchVeil } from '../accounts/SwitchAccount.tsx';
+import { ReopenButton, StaysNotice, SwitchNotice, useSwitchVeil } from '../accounts/SwitchAccount.tsx';
 import { copyText } from '../archive/copyText.ts';
 import { characterOf } from '../characters.ts';
 import { ConfirmDialog } from '../ConfirmDialog.tsx';
@@ -273,6 +273,7 @@ function AttachedSession({ sessionId, onBack, listPath }: SessionViewProps) {
 
       {session?.signIn && !ended && !deleted && <SignInGuide session={session} />}
       {session && !ended && !deleted && <SwitchNotice session={session} />}
+      {session && !ended && !deleted && <StaysNotice session={session} />}
       <TerminalPane
         switchingTo={switchingTo}
         boxRef={boxRef}

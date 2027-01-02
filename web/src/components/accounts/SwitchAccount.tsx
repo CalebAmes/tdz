@@ -1,121 +1,49 @@
-// Moving a running Claude session to another account: the dialog that asks, what stands over the terminal meanwhile, and what
-// is said when it did not work.
+// What is said around the terminal of a session that moves to another account: that it will, that it did not, and how to get it back.
 import { useEffect, useState } from 'react';
-import type { Account, Session, SwitchCheck } from '../../../../shared/api.ts';
-import { errorText, getSwitchCheck } from '../../api.ts';
+import type { Session } from '../../../../shared/api.ts';
 import { useSessionActions } from '../../hooks/useSessionActions.ts';
-import { accountsOf, looksLikeSameLogin } from '../../lib/accounts.ts';
-import { shortProblem, switchLine } from '../../lib/switching.ts';
+import { shortProblem, switchOffer } from '../../lib/switching.ts';
 import { useAccounts } from '../../stores/accounts.ts';
-import { useUsage } from '../../stores/usage.ts';
 import { Button } from '../Button.tsx';
-import { Modal } from '../Modal.tsx';
-import { AccountTiles } from './AccountChoice.tsx';
-import type { TileNote } from './AccountChoice.tsx';
+import { SessionUsageDialog } from '../usage/SessionUsageDialog.tsx';
 import './Accounts.css';
 
-/** A turn may end, and a first message be sent, while the dialog is open. */
-const CHECK_MS = 2000;
 /** How long "Now on ..." stays. */
 const OPENED_MS = 60_000;
-
-/** What the server says about switching this session, asked again while it is open. */
-function useSwitchCheck(sessionId: string): { check: SwitchCheck | null; error: string | null } {
-  const [answer, setAnswer] = useState<{ check: SwitchCheck | null; error: string | null }>({ check: null, error: null });
-  useEffect(() => {
-    const gone = new AbortController();
-    let timer = 0;
-    const ask = () =>
-      getSwitchCheck(sessionId, gone.signal)
-        .then((check) => setAnswer({ check, error: null }))
-        .catch((err: unknown) => {
-          if (!gone.signal.aborted) setAnswer((before) => (before.check ? before : { check: null, error: errorText(err) }));
-        })
-        .finally(() => {
-          if (!gone.signal.aborted) timer = window.setTimeout(ask, CHECK_MS);
-        });
-    void ask();
-    return () => {
-      gone.abort();
-      window.clearTimeout(timer);
-    };
-  }, [sessionId]);
-  return answer;
-}
-
-export function SwitchAccountDialog({ session, onClose }: { session: Session; onClose: () => void }) {
-  const choices = accountsOf(useAccounts(), 'claude');
-  const usage = useUsage();
-  const actions = useSessionActions();
-  const { check, error } = useSwitchCheck(session.id);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const readingOf = (id: string | null) => usage?.accounts.find((account) => account.id === id)?.reading ?? null;
-  function noteOf(account: Account): TileNote | null {
-    if (account.id === session.account) return { text: 'Current', off: true };
-    const problem = check?.accounts.find(({ id }) => id === account.id)?.problem;
-    if (problem) return { text: shortProblem(problem), off: true };
-    const [here, there] = [readingOf(session.account), readingOf(account.id)];
-    if (here && there && looksLikeSameLogin(here, there)) return { text: 'Same login', warn: true };
-    return check === null || check.problem !== null ? { text: '', off: true } : null;
-  }
-  const open = choices.filter((account) => !noteOf(account)?.off);
-  // (only one to go to: that one is meant)
-  const target = open.find((account) => account.id === picked) ?? (open.length === 1 ? open[0]! : null);
-  const ready = check !== null && check.problem === null && target !== null;
-
-  async function go(when: 'turn-end' | 'now') {
-    if (!target) return;
-    setBusy(true);
-    if (await actions.switchTo(session.id, target.id, when)) onClose();
-    else setBusy(false);
-  }
-
-  return (
-    <Modal
-      title="Switch account"
-      accent="amber"
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} data-autofocus>
-            Cancel
-          </Button>
-          {check?.working && check.problem === null ? (
-            <>
-              <Button variant="danger" onClick={() => void go('now')} disabled={!ready || busy}>
-                Now
-              </Button>
-              <Button variant="primary" onClick={() => void go('turn-end')} disabled={!ready || busy}>
-                After this turn
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" onClick={() => void go('now')} disabled={!ready || busy}>
-              Switch
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div className="switchacc">
-        <AccountTiles choices={choices} chosen={target?.id ?? session.account} onChoose={setPicked} noteOf={noteOf} />
-        {(error ?? check?.problem) && (
-          <p className="switchacc__problem" role="alert">
-            {check?.problem ? shortProblem(check.problem) : error}
-          </p>
-        )}
-        {ready && <p className="switchacc__what">{switchLine(check)}</p>}
-      </div>
-    </Modal>
-  );
-}
 
 const useName = () => {
   const accounts = useAccounts();
   return (id: string) => accounts.find((account) => account.id === id)?.name ?? 'the other account';
 };
+
+/** It stopped on a limit and was not moved by itself, because that would end what it runs in the background: the person may. */
+export function StaysNotice({ session }: { session: Session }) {
+  const offer = switchOffer(session, useAccounts());
+  const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState<string | null>(null);
+  const limit = session.clock?.limit?.resetsAt ?? null;
+  const shown = session.clock?.stays === true && !session.switching && offer === 'yes' && seen !== limit;
+  return (
+    <>
+      {shown && (
+        <div className="signin signin--not" role="status">
+          <div className="signin__head">
+            <span>Not switched: something runs in the background.</span>
+            <span className="signin__acts">
+              <Button size="sm" variant="ghost" onClick={() => setSeen(limit)}>
+                OK
+              </Button>
+              <Button size="sm" onClick={() => setOpen(true)}>
+                Switch
+              </Button>
+            </span>
+          </div>
+        </div>
+      )}
+      {open && <SessionUsageDialog session={session} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
 
 /** Above the terminal: waiting for the turn's end, done, or not done while the session goes on as before. */
 export function SwitchNotice({ session }: { session: Session }) {
@@ -155,7 +83,7 @@ export function SwitchNotice({ session }: { session: Session }) {
         {switching.phase === 'opened' && (
           <>
             <span>
-              Now on <strong>{to}</strong>. If Claude asks, continue in a copy.
+              Now on <strong>{to}</strong>.
             </span>
             <span className="signin__acts">{close('OK')}</span>
           </>

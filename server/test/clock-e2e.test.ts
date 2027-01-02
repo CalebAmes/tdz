@@ -220,10 +220,10 @@ test("moved to another account while it waits: the clock goes, and Claude's own 
   mkdirSync(join(server.home, ".claude", "projects"), { recursive: true });
   const other = (await server.api("POST", "/accounts", { cli: "claude", name: "Other", share: true })).body;
   const agent = await launch();
-  await limited(agent, "limit 5m", "set");
+  await limited(agent, "reask limit 5m", "set");
   const switched = await server.api("POST", `/sessions/${agent.id}/switch`, { account: other.id, when: "now" });
   assert.equal(switched.status, 200, JSON.stringify(switched.body));
-  await agent.shows("This session belongs to another account");
+  await agent.shows("Resume this conversation?");
   await until(async () => (await sessionOf(agent.id)).switching?.phase === "opened", "the other account");
   await clockIs(agent.id, null);
   assert.equal((await sessionOf(agent.id)).account, other.id);
@@ -236,8 +236,8 @@ test("moved to another account while it waits: the clock goes, and Claude's own 
   }, "the message to be given up", 30_000);
   assert.ok(!agent.screen().includes("hello there"));
   // answered: now there is an input box, and it arrives
-  agent.term.type("3");
-  await until(() => agent.term.output().lastIndexOf("for shortcuts") > agent.term.output().lastIndexOf("another account"), "the conversation");
+  agent.term.type("1");
+  await until(() => agent.term.output().lastIndexOf("for shortcuts") > agent.term.output().lastIndexOf("Resume this conversation?"), "the conversation");
   await server.api("PUT", `/sessions/${agent.id}/clock`, { afterMs: 0, message: "hello there" });
   ahead += MINUTE;
   await agent.shows("> hello there");

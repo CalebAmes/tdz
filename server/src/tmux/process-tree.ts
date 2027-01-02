@@ -58,6 +58,17 @@ export async function programsBelow(root: number, env: NodeJS.ProcessEnv): Promi
   return table.has(root) ? from(root) : [];
 }
 
+/** What Claude Code's shell tool starts has the copy of the person's shell it made in its command line: ".../shell-snapshots/snapshot-zsh-….sh". */
+const CLAUDE_SHELL = /\/shell-snapshots\/snapshot-/;
+/** Is a command of Claude's running anywhere below `root`? (Its MCP servers and hooks are not.) Null when the process table could not be read. */
+export async function claudeRunsCommands(root: number, env: NodeJS.ProcessEnv): Promise<boolean | null> {
+  const tree = await growTree(new Map(), [root], env);
+  if (!tree || tree.size === 0) return null;
+  const result = await run("ps", ["-ww", "-o", "args=", "-p", [...tree.keys()].join(",")], { env, timeoutMs: PS_TIMEOUT_MS });
+  // (it fails when none of them is left, which is no answer about the session)
+  return result.code === 0 ? CLAUDE_SHELL.test(result.stdout) : null;
+}
+
 export function signalTree(tree: Tree, signal: NodeJS.Signals): void {
   for (const pid of tree.keys()) {
     try {

@@ -91,6 +91,8 @@ export type TmuxPort = {
   find(name: string, known?: KnownTmux | null): Promise<string | null>;
   /** Does this tmux session exist? null: tmux could not say. */
   has(name: string, known?: KnownTmux | null): Promise<boolean | null>;
+  /** The pane a session's command runs in, and its first process. Null: cannot be told. */
+  paneRef(known: KnownTmux | null, clientPid: number | null): Promise<{ id: string; pid: number } | null>;
   /** What to note of a session TDZ has just started (its id, the processes in its panes); null while tmux does not have it. */
   identify(name: string): Promise<KnownTmux | null>;
   /** What the pane of each tmux client shows, by the client's process. Rejects when tmux cannot say. */
@@ -153,6 +155,8 @@ export type Entry = {
   attention: Attention | null;
   /** The message that is to go to it later ("The clock" in shared/api.ts), for as long as it has a voice. */
   clock: SessionClock | null;
+  /** See Session.moved. */
+  moved: Session["moved"];
   /** The manager's own connection to the host while the session runs. */
   link: HostLink | null;
   /** Pending launch; never rejects. */
@@ -203,7 +207,7 @@ function madeNow({ madeName, cwd, folder, tmux }: SessionRecord): string {
 function toSession(entry: Entry): Session {
   const { originalCommand, socketPath: _socket, signalToken: _token, madeName: _made, number, conversation: _conversation, switching, ...shared } = entry.record;
   const made = madeNow(entry.record);
-  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, clock: hasVoice(entry) ? entry.clock : null, signIn: isSignIn(originalCommand), switching: publicSwitch(switching) };
+  return { ...shared, name: shared.named ? shared.name : number === 1 ? made : `${made} ${number}`, viewers: entry.viewers, attention: hasVoice(entry) ? entry.attention : null, clock: hasVoice(entry) ? entry.clock : null, moved: hasVoice(entry) ? entry.moved : null, signIn: isSignIn(originalCommand), switching: publicSwitch(switching) };
 }
 
 /** Compares two secrets without telling, through timing, how much of a guess was right. */
@@ -231,7 +235,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
   const log = deps.log ?? (() => {});
   const hookLaunch = deps.hookLaunch ?? plainHookLaunch(join(repoRoot, "bin", "tdz-signal"));
   const entries = new Map<string, Entry>();
-  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, clock: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [], swap: null, background: null, touchedAt: 0, turnEndedAt: 0 });
+  const newEntry = (record: SessionRecord): Entry => ({ record, viewers: 0, attention: null, clock: null, moved: null, link: null, ready: null, settling: null, ending: null, stopped: null, reattached: [], swap: null, background: null, touchedAt: 0, turnEndedAt: 0 });
   for (const record of store.all()) entries.set(record.id, newEntry(record));
   let closed = false;
 
@@ -884,6 +888,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       account: plan.account,
       conversation: null,
       switching: null,
+      atLimit: plan.atLimit ?? { autoSwitch: null, autoContinue: null },
     };
     const meta: HostMeta = { id, file: made.file, args: made.args, cwd: made.cwd, env: made.env, cols: plan.cols, rows: plan.rows, ...(chrome ? { chrome } : {}), socketPath: record.socketPath };
 
@@ -955,6 +960,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
       project: record.project === null ? null : still(record.project, "project folder"),
       worktree: null,
       tmux: null,
+      atLimit: record.atLimit,
       restarts: record.id,
     };
   }
@@ -1111,6 +1117,10 @@ export function createSessionManager(deps: SessionManagerDeps) {
     switchCheck(id: string): SwitchCheck {
       return switching.check(must(id));
     },
+    /** Does its Claude have a command running? Null: that cannot be told. */
+    async runsCommands(id: string): Promise<boolean | null> {
+      return switching.runsCommands(must(id));
+    },
     async switchTo(id: string, body: unknown): Promise<Session> {
       const entry = must(id);
       await entry.ready;
@@ -1196,12 +1206,29 @@ export function createSessionManager(deps: SessionManagerDeps) {
 
     // -- for the clock --
 
-    /** Sets or clears what is shown of a session's clock. A new object for every change. */
-    setClock(id: string, clock: SessionClock | null): void {
+    /** Sets or clears what is shown of a session's clock, and of its last move to another account. A new object for every change. */
+    setClock(id: string, clock: SessionClock | null, moved: Session["moved"]): void {
       const entry = entries.get(id);
-      if (!entry || entry.clock === clock) return;
-      entry.clock = clock;
+      if (!entry || (entry.clock === clock && entry.moved === moved)) return;
+      Object.assign(entry, { clock, moved });
       changed();
+    },
+    /** What this session does at a usage limit: the body of PATCH /api/sessions/:id/limit. */
+    chooseAtLimit(id: string, body: unknown): Session {
+      const entry = must(id);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw badInput("expected a JSON object");
+      const next = { ...entry.record.atLimit };
+      const defaults = settings.get();
+      for (const name of ["autoSwitch", "autoContinue"] as const) {
+        const given = (body as Record<string, unknown>)[name];
+        if (given === undefined) continue;
+        if (typeof given !== "boolean") throw badInput(`${name} must be true or false`);
+        next[name] = given === defaults[name] ? null : given;
+      }
+      entry.record.atLimit = next;
+      store.save(entry.record);
+      changed();
+      return toSession(entry);
     },
     /** How to reach what runs in a session: its terminal, and for one in tmux what its pane is known by. Null when TDZ has no terminal on it now. */
     reach(id: string): SessionReach | null {

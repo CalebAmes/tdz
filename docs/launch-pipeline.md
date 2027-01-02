@@ -19,6 +19,6 @@ The host then runs it as before. Restart re-runs the pipeline from the stored or
 
 "Switch account" (server/src/sessions/switching.ts) closes a running claude and sends the same session through the pipeline again:
 the command as the person wrote it, rewritten by server/src/sessions/resume-command.ts to `--resume <id>` (its own resume, continue and first prompt
-go, all other flags stay), with the other account's variables. A command that is more than one plain `claude` call is refused. Each step
+go, all other flags stay), with the other account's variables and CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1, so that Claude does not ask about the account. A command that is more than one plain `claude` call is refused. Each step
 is stored before it is taken, so a server that restarts in the middle carries on from there. Inside tmux the pane is kept while claude
 is closed, and the new command is started in it, so the tmux session, its other windows and its clients stay.

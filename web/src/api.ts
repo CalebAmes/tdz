@@ -7,6 +7,7 @@ import type {
   AgentRoot,
   AgentSummary,
   ApiError as ApiErrorBody,
+  AtLimitChoice,
   ClockInput,
   ContextSettings,
   CreateSessionInput,
@@ -121,6 +122,8 @@ export const stopSession = (sessionId: string) => api<Session>('/sessions/' + id
 export const killSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/kill', { method: 'POST' });
 /** Starts a NEW session with the same profile, command, folder and name; answers with the new one. */
 export const setClock = (sessionId: string, input: ClockInput) => api<Session>('/sessions/' + id(sessionId) + '/clock', { method: 'PUT', body: input, timeoutMs: 15000 });
+/** What this session does at a usage limit, for it alone. What the setting says as well makes it follow the setting again. */
+export const chooseAtLimit = (sessionId: string, choice: Partial<Record<keyof AtLimitChoice, boolean>>) => api<Session>('/sessions/' + id(sessionId) + '/limit', { method: 'PATCH', body: choice });
 export const cancelClock = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/clock', { method: 'DELETE' });
 export const restartSession = (sessionId: string) => api<Session>('/sessions/' + id(sessionId) + '/restart', { method: 'POST', timeoutMs: 15000 });
 /** What switching it to another account would meet (see "Switching" in shared/api.ts). */

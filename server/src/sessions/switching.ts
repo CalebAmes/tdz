@@ -8,7 +8,8 @@
 //   starting   it is gone. What runs in the session from here on is the new one: if something does, it is not started again.
 //   opened     it runs in the other account. If it ends by itself before anything was said there, the switch has failed.
 //   failed     the record is back in the account it came from, with the conversation it had
-// Claude gets "--resume" and the id its own hooks reported; what it then asks is for the person to answer.
+// Claude gets "--resume" and the id its own hooks reported, and is told not to ask about the account; whatever else it asks is for the
+// person to answer.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -16,12 +17,13 @@ import { BUSY_WINDOW_MS } from "../../../shared/api.ts";
 import type { AccountSwitch, SwitchCheck } from "../../../shared/api.ts";
 import { isSignIn } from "../accounts/index.ts";
 import type { Accounts } from "../accounts/index.ts";
+import { exportLines } from "../accounts/variables.ts";
 import { isDir } from "../disk.ts";
 import { badInput, wrongState } from "../errors.ts";
 import { CLAUDE_SETTINGS_FILE } from "../signals/inject.ts";
 import { forgetRun, rememberTmux, rememberedTmux, tmuxNameFor } from "../tmux/launch.ts";
 import type { TmuxClient } from "../tmux/launch.ts";
-import { growTree, programsBelow, signalTree } from "../tmux/process-tree.ts";
+import { claudeRunsCommands, growTree, programsBelow, signalTree } from "../tmux/process-tree.ts";
 import type { Tree } from "../tmux/process-tree.ts";
 import { nextConversation, parseClaudeNote } from "./conversation.ts";
 import type { StoredSwitch } from "./conversation.ts";
@@ -46,6 +48,9 @@ const TURN_QUIET_MS = 20_000;
 const LAST_PAINT_MS = 3000;
 /** After a restart of this server, how often a start that was under way is looked for. */
 const FIND_ATTEMPTS = 8;
+
+/** "This session belongs to another account": the person chose the account, or had TDZ choose it (the variable is in Claude Code's changelog). */
+const NO_ACCOUNT_QUESTION = exportLines({ CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1" });
 
 const SEND_FIRST = "Send it one message first. TDZ does not know yet which conversation it is in.";
 
@@ -242,7 +247,7 @@ export function createSwitching(context: SwitchingContext) {
 
     const { command, problem } = commandFor(entry);
     if (command === null) throw new Error(`TDZ cannot open it again by itself: ${problem}.`);
-    const setup = accounts.setup(account);
+    const setup = NO_ACCOUNT_QUESTION + accounts.setup(account);
     let client: TmuxClient | null = null;
     if (record.tmux) {
       client = (await tmux?.client()) ?? null;
@@ -357,6 +362,13 @@ export function createSwitching(context: SwitchingContext) {
         fresh: record.conversation?.said === false,
         accounts: accounts.rows().filter(({ id, cli }) => cli === "claude" && id !== record.account).map(({ id }) => ({ id, problem: problem === null ? accountProblem(entry, id) : null })),
       };
+    },
+
+    /** Does Claude have a command running (in the background, when no turn is)? Null: that cannot be told. */
+    async runsCommands({ record, link }: Entry): Promise<boolean | null> {
+      const pane = record.tmux ? await tmux?.paneRef(rememberedTmux(context.dirOf(record.id)), null).catch(() => null) : null;
+      const root = record.tmux ? pane?.pid : link?.state.childPid;
+      return root == null ? null : claudeRunsCommands(root, env);
     },
 
     /** The body of POST /api/sessions/:id/switch. Returns when it is stored; the rest goes on by itself. */

@@ -260,7 +260,9 @@ test("the order is the person's: a move is stored and told, a new session comes 
     assert.equal(await order(), "a c b d");
     await move(d, null); // there already
     assert.equal(await order(), "a c b d");
-    await Promise.all([move(d, a), move(b, a)]); // two at once
+    await Promise.all([move(d, a), move(b, a)]); // two at once: both count, whichever arrives first
+    assert.ok(["d b a c", "b d a c"].includes(await order()));
+    await move(d, b);
     assert.equal(await order(), "d b a c");
 
     // what cannot be
@@ -359,7 +361,7 @@ test("fs/dirs completes folder names and nothing else", async () => {
 });
 
 test("settings and unknown paths", async () => {
-  assert.deepEqual((await server.api("GET", "/settings")).body, { theme: "night-city", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" }, autoContinue: false });
+  assert.deepEqual((await server.api("GET", "/settings")).body, { theme: "night-city", fakeAgents: true, tmux: false, hooks: { claude: true, codex: true, opencode: true }, notify: { needsInput: true, turnDone: false, exited: false }, usage: { claude: "auto", codex: "auto" }, autoContinue: false, autoSwitch: false });
   assert.equal((await server.api("PATCH", "/settings", { fakeAgents: 1 })).status, 400);
   assert.equal((await server.api("GET", "/nope")).status, 404);
 });

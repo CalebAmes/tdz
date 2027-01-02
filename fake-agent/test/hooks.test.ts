@@ -136,3 +136,14 @@ test('bad hook arguments are usage errors', async () => {
   assert.equal(notify.code, 2);
   assert.match(notify.stderr, /array of strings/);
 });
+
+test('claude: a turn waits for the hook of its prompt, so that what comes after it is told after it', async (t) => {
+  const dir = tempDir('hooks');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const out = join(dir, 'order');
+  const settings = settingsWith({ UserPromptSubmit: `sleep 0.3; echo prompt >> '${out}'`, Stop: `echo stop >> '${out}'` });
+  const result = await cli('claude', ['--settings', settings, '-p', 'hello'], { cwd: dir });
+  assert.equal(result.code, 0, result.stderr);
+  for (let i = 0; i < 250 && !(existsSync(out) && readFileSync(out, 'utf8').includes('stop')); i++) await sleep(20);
+  assert.equal(readFileSync(out, 'utf8'), 'prompt\nstop\n');
+});

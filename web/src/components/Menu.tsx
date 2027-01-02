@@ -12,11 +12,9 @@ export type MenuProps = {
   children: (close: () => void) => ReactNode;
   /** 'wide': the trigger is a labelled button rather than a 44px icon square. */
   shape?: 'icon' | 'wide';
-  /** A few characters under the icon, inside the button: they take no room of their own. */
-  badge?: ReactNode;
 };
 
-export function Menu({ label, trigger, children, shape = 'icon', badge }: MenuProps) {
+export function Menu({ label, trigger, children, shape = 'icon' }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -41,7 +39,6 @@ export function Menu({ label, trigger, children, shape = 'icon', badge }: MenuPr
     <div className={'menu menu--' + shape} ref={root}>
       <button type="button" className="menu__trigger" aria-label={label} title={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         {trigger}
-        {badge}
       </button>
       {open && (
         <div className="menu__sheet" id={id} role="menu">

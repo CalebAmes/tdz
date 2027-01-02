@@ -93,15 +93,15 @@ export function codexHooks(overrides: readonly string[]): Hooks {
   return argv ? { ...NO_HOOKS, turnEnd: [{ argv }] } : NO_HOOKS;
 }
 
-/** Start one hook command with its event and let it go. Never throws. */
-function launch(command: HookCommand, event: Record<string, unknown>, cwd: string): void {
+/** Start one hook command with its event. Resolves when it is over; the agent may exit before that, unless it is `awaited`. Never throws. */
+const launch = (command: HookCommand, event: Record<string, unknown>, cwd: string, awaited: boolean) => new Promise<void>((over) => {
   const json = JSON.stringify(event);
   try {
     const options = { cwd, detached: true, stdio: ['pipe', 'ignore', 'ignore'] as ['pipe', 'ignore', 'ignore'] };
     const child = 'shell' in command
       ? spawn(command.shell, { ...options, shell: true })
       : spawn(command.argv[0] as string, [...command.argv.slice(1), json], options);
-    child.on('error', () => {}); // no such program: the hook is simply not run
+    child.on('error', () => over()); // no such program: the hook is simply not run
     child.stdin.on('error', () => {}); // it did not read its input
     child.stdin.end('shell' in command ? json : '');
     const timer = setTimeout(() => {
@@ -111,13 +111,16 @@ function launch(command: HookCommand, event: Record<string, unknown>, cwd: strin
         // already gone
       }
     }, HOOK_TIMEOUT_MS);
-    timer.unref();
-    child.on('exit', () => clearTimeout(timer));
-    child.unref(); // the agent may exit while a hook still runs
+    if (!awaited) timer.unref();
+    child.on('exit', () => {
+      clearTimeout(timer);
+      over();
+    });
+    if (!awaited) child.unref();
   } catch {
-    // a hook must never take the agent down
+    over(); // a hook must never take the agent down
   }
-}
+});
 
 /** What claude calls the tools in its messages. */
 const TOOL_NAMES: Record<ToolCall['tool'], string> = { read: 'Read', edit: 'Edit', bash: 'Bash', write: 'Write' };
@@ -144,8 +147,8 @@ export class HookRunner {
     this.context = context;
   }
 
-  private run(commands: HookCommand[], event: Record<string, unknown>): void {
-    for (const command of commands) launch(command, event, this.context.cwd);
+  private async run(commands: HookCommand[], event: Record<string, unknown>, awaited = false): Promise<void> {
+    await Promise.all(commands.map((command) => launch(command, event, this.context.cwd, awaited)));
   }
 
   private claudeEvent(name: string, more: Record<string, unknown>): Record<string, unknown> {
@@ -153,21 +156,22 @@ export class HookRunner {
   }
 
   started(source: 'startup' | 'resume' | 'clear' | 'fork'): void {
-    this.run(this.hooks.start, this.claudeEvent('SessionStart', { source }));
+    void this.run(this.hooks.start, this.claudeEvent('SessionStart', { source }));
   }
 
-  promptSubmitted(prompt: string): void {
-    this.run(this.hooks.prompt, this.claudeEvent('UserPromptSubmit', { prompt }));
+  /** The turn begins once these are over, as with claude: what they say comes before anything the turn does. */
+  promptSubmitted(prompt: string): Promise<void> {
+    return this.run(this.hooks.prompt, this.claudeEvent('UserPromptSubmit', { prompt }), true);
   }
 
   permissionAsked(call: ToolCall): void {
     const message = `Claude needs your permission to use ${TOOL_NAMES[call.tool]}`;
-    this.run(this.hooks.permission, this.claudeEvent('Notification', { message, notification_type: 'permission_prompt' }));
+    void this.run(this.hooks.permission, this.claudeEvent('Notification', { message, notification_type: 'permission_prompt' }));
   }
 
   /** A turn ended because a usage limit is used up. */
   limitHit(message: string): void {
-    this.run(this.hooks.failure, this.claudeEvent('StopFailure', { error: 'rate_limit', last_assistant_message: message }));
+    void this.run(this.hooks.failure, this.claudeEvent('StopFailure', { error: 'rate_limit', last_assistant_message: message }));
   }
 
   /** A turn ended by itself; `lastMessage` is the last thing the agent said in it. */
@@ -179,6 +183,6 @@ export class HookRunner {
           stop_hook_active: false,
           background_tasks: this.context.background().map((command, i) => ({ id: `task-${i + 1}`, type: 'shell', status: 'running', description: command, command })),
         });
-    this.run(this.hooks.turnEnd, event);
+    void this.run(this.hooks.turnEnd, event);
   }
 }

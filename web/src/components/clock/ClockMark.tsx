@@ -12,8 +12,8 @@ export function ClockIcon({ size = 12 }: { size?: number }) {
   );
 }
 
-/** When a session goes on, or that it does not: "continues 3:10 PM". `short`: only the time, where there is little room; 'narrow': where the bar above a terminal is narrow. Nothing for a session without a clock. */
-export function ClockMark({ session, short = false, className }: { session: Pick<Session, 'clock' | 'switching'>; short?: boolean | 'narrow'; className?: string }) {
+/** When a session goes on, or that it does not: "continues 3:10 PM". `short`: only the time, where there is little room. Nothing for a session without a clock. */
+export function ClockMark({ session, short = false, className }: { session: Pick<Session, 'clock' | 'switching'>; short?: boolean; className?: string }) {
   const now = useNow(1000);
   const clock = clockOf(session);
   if (!clock) return null;
@@ -21,16 +21,7 @@ export function ClockMark({ session, short = false, className }: { session: Pick
   return (
     <span className={'clockmark clockmark--' + look.tone + (className ? ' ' + className : '')} title={short ? undefined : look.words}>
       <ClockIcon />
-      {short !== true && (
-        <span className={short ? 'clockmark__full' : undefined} aria-hidden="true">
-          {look.figure}
-        </span>
-      )}
-      {short && (
-        <span className={short === 'narrow' ? 'clockmark__short' : undefined} aria-hidden="true">
-          {look.short}
-        </span>
-      )}
+      <span aria-hidden="true">{short ? look.short : look.figure}</span>
       <span className="sr-only">{look.words}</span>
     </span>
   );

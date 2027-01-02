@@ -77,6 +77,13 @@ export type AttentionService = {
   signal(body: unknown): void;
   /** Bytes a browser terminal sent to the session. */
   input(sessionId: string, chunk: Uint8Array): void;
+  /**
+   * For a session the server itself waits for, to type into it, and whose input box it looks for:
+   *  "asks"  something else is on the screen. Needs the person, until told otherwise, whatever the host makes of the screen.
+   *  "over"  the input box is there.
+   *  "left"  nobody waits any more: what stands now goes like any other.
+   */
+  question(sessionId: string, what: "asks" | "over" | "left", message?: string): void;
   onRaised(listener: RaisedListener): () => void;
   onSignal(listener: SignalListener): () => void;
   close(): void;
@@ -92,8 +99,18 @@ export function cleanMessage(value: unknown): string {
 }
 
 // What a terminal sends by itself while the person is only looking: focus in/out reports and mouse
-// reports (SGR and the older three-byte form). Scrolling or focusing a session answers nothing.
-const TERMINAL_REPORTS = /\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g;
+// reports (SGR and the older three-byte form), and its answers to what a program asks it when it starts: which
+// terminal it is, where the cursor is, its modes, size, colors and version. Scrolling or focusing a session answers nothing.
+const TERMINAL_REPORTS = new RegExp(
+  [
+    /\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/,
+    /\x1b\[[?>=][\d;]*c|\x1b\[\??\d+;\d+R|\x1b\[\??\d+(?:;\d+)*n|\x1b\[\??[\d;]+\$y|\x1b\[\?\d+u|\x1b\[[468];\d+;\d+t/,
+    /\x1b\][\d;]+[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_][^\x1b]*\x1b\\/,
+  ]
+    .map(({ source }) => source)
+    .join("|"),
+  "g",
+);
 
 /** True when the bytes hold something the person typed or pasted. */
 export function isPersonInput(chunk: Uint8Array): boolean {
@@ -106,6 +123,8 @@ type Watch = {
   asking: boolean;
   /** The standing needs-input has been seen on the screen (so the screen also ends it). */
   seen: boolean;
+  /** The server says that a question stands, and will say when it does not (see AttentionService.question). */
+  told: boolean;
   /**
    * A "turn done" that arrived while such a question still stood: the agent was answered and finished
    * before the host looked at the screen again (a refusal ends a turn at once). It takes the question's
@@ -129,7 +148,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
 
   function watchOf(id: string): Watch {
     let watch = watches.get(id);
-    if (!watch) watches.set(id, (watch = { asking: false, seen: false, done: null }));
+    if (!watch) watches.set(id, (watch = { asking: false, seen: false, told: false, done: null }));
     return watch;
   }
 
@@ -200,6 +219,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
     const current = session.attention;
     if (kind === "clear") {
       watch.seen = false;
+      watch.told = false;
       watch.done = null;
       return set(session.id, null);
     }
@@ -233,7 +253,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
       watch.seen = true;
       if (current?.kind === "needs-input") keep(session.id); // now vouched for by the screen
       else raise(session.id, { kind: "needs-input", source: "screen", at: now().toISOString(), message: "" });
-    } else if (current?.kind === "needs-input" && (current.source === "screen" || watch.seen)) {
+    } else if (current?.kind === "needs-input" && (current.source === "screen" || watch.seen) && !watch.told) {
       const done = watch.done;
       watch.seen = false;
       watch.done = null;
@@ -244,8 +264,8 @@ export function createAttention(options: AttentionOptions): AttentionService {
 
   function onInput(session: Session) {
     // A question that is on the screen right now is over when it leaves the screen, not with any key.
-    if (session.attention?.kind === "needs-input" && watches.get(session.id)?.asking) return;
     const watch = watchOf(session.id);
+    if (session.attention?.kind === "needs-input" && (watch.asking || watch.told)) return;
     watch.seen = false;
     watch.done = null;
     set(session.id, null);
@@ -256,7 +276,7 @@ export function createAttention(options: AttentionOptions): AttentionService {
   for (const { sessionId, attention, seen } of store?.all() ?? []) {
     stored.set(sessionId, JSON.stringify([attention, seen]));
     manager.setAttention(sessionId, attention);
-    if (manager.find(sessionId)?.attention) watches.set(sessionId, { asking: attention.kind === "needs-input" && seen, seen, done: null });
+    if (manager.find(sessionId)?.attention) watches.set(sessionId, { asking: attention.kind === "needs-input" && seen, seen, told: false, done: null });
     keep(sessionId); // gone, or no longer running: the row goes
   }
 
@@ -288,6 +308,17 @@ export function createAttention(options: AttentionOptions): AttentionService {
     input(sessionId, chunk) {
       const session = manager.find(sessionId);
       if (session?.attention && isPersonInput(chunk)) onInput(session);
+    },
+
+    question(sessionId, what, message = "") {
+      const session = manager.find(sessionId);
+      if (!session) return;
+      const watch = watchOf(sessionId);
+      const { attention } = session;
+      watch.told = what === "asks";
+      if (what === "asks" && attention?.kind !== "needs-input") raise(sessionId, { kind: "needs-input", source: "screen", at: now().toISOString(), message });
+      // (one the host sees as well ends when the host no longer does)
+      if (what === "over" && attention?.kind === "needs-input" && attention.source === "screen" && !watch.asking) set(sessionId, null);
     },
 
     onRaised(listener) {

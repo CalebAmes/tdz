@@ -60,6 +60,8 @@ export const TEST_HOOKS: readonly (readonly [string, string])[] = [
   ['exit N', 'answer, then exit with code N'],
   ['background', 'claude: leave a real "sleep" running, and say so when the turn ends'],
   ['stubborn', 'claude: from then on take four seconds to end when told to'],
+  ['reask', 'claude: when this conversation is opened again, ask "Resume this conversation?" first'],
+  ['recap', 'claude: the same, with "Resume from summary" among the answers'],
   ['unmovable', 'claude: make this conversation fail to open in another account'],
 ];
 

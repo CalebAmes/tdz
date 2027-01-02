@@ -120,8 +120,10 @@ Words in a prompt that trigger special behaviour (also listed by `--help` and `/
 | `limit` | claude: use up the session limit for a minute, `limit 20s` or `limit 5m` for that long (see "Limits") |
 | `crash` | fail with an error, exit code 1 |
 | `exit N` | answer, then exit with code N |
-| `background` | claude: leave a real `sleep 300` running, which ends with the agent; it is counted under the input box |
+| `background` | claude: leave a real `sleep 300` running below a shell, as the real one starts its commands, which ends with the agent; it is counted under the input box |
 | `stubborn` | claude: take 4 seconds to end when it is asked to |
+| `reask` | claude: when this conversation is opened again, ask "Resume this conversation?" first |
+| `recap` | claude: the same, with "Resume from summary" among the answers |
 | `unmovable` | claude: this conversation does not open in another account |
 
 `write`, `claude auth login` and `FAKE_AGENT_PROJECTS` are the only things that ever write outside the state folder; the second

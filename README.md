@@ -60,15 +60,22 @@ The Claude Code account you have needs no setup, and TDZ changes nothing about i
 
 An added account has a folder of its own, like `~/.claude-work`, and sessions in it get that as `CLAUDE_CONFIG_DIR`. Unless you turn sharing off, the folder has links to the settings, skills, commands, agents, rules, conversations, and file history in `~/.claude`, imports your `CLAUDE.md`, and uses the same plugins. MCP servers you added yourself and the folders you trust belong to one account, so those you set up again. The Agents pages and the hook check look at the first account.
 
-**Switch account**, in the bar above a running Claude Code session (on the phone in its ... menu), moves that one session to another account and keeps the conversation. Nothing else changes: not the other sessions, not the logins, not the account new sessions start with. Claude Code closes and opens again for it, so what it runs in the background stops, and it asks again for what you allowed for the session. In the middle of a turn, TDZ can wait for the turn to end. Claude Code may then say that the conversation belongs to another account: choose to continue in a copy. If it does not open there, TDZ says so and offers to reopen it where it was. Both accounts have to share their conversations. It works for sessions started in TDZ, not for tmux sessions you only opened in it. A session that was running before you updated TDZ needs one more message first, so that TDZ learns which conversation it is in.
+Press the account's name in the bar above a running Claude Code session (a small ring on the phone), then the account to go to, and **Switch**. That moves this one session and keeps the conversation. Nothing else changes: not the other sessions, not the logins, not the account new sessions start with. Claude Code closes and opens again for it, so what it runs in the background stops, and it asks again for what you allowed for the session. In the middle of a turn, TDZ can wait for the turn to end. If it does not open there, TDZ says so and offers to reopen it where it was. Both accounts have to share their conversations. It works for sessions started in TDZ, not for tmux sessions you only opened in it. A session that was running before you updated TDZ needs one more message first, so that TDZ learns which conversation it is in.
 
 Turn sharing off for an account that is your employer's. Removing an account makes TDZ forget it; its folder stays.
 
 ## Usage limits
 
-When Claude Code stops on its session limit, TDZ can send it "continue working" a minute after the reset. Turn that on under System, **Continue after a limit**. The session shows until when it waits. If Claude Code waits for the reset by itself, TDZ only steps in when it did not continue.
+TDZ can do two things when Claude Code stops on a usage limit. Both are off until you turn them on.
 
-With the clock button above a Claude Code session you can send any message later. TDZ types only into an empty input box, never into a question, a menu, or text you have begun. If it cannot be sure, it sends nothing and the session says "not sent". TDZ has to be running, and the computer awake, within half an hour after the reset.
+- **Switch to another account**, if you have added one. It reads what the other accounts have left and moves the session to the one with the most room, if that has every limit under 95%. There it sends "continue working". If no account has room, the session stays. If another one resets earlier than its own, the session moves then. This works for the session limit and the weekly limit for all models.
+- **Continue after the reset.** TDZ sends "continue working" a minute after the session limit has reset. The session shows when. If Claude Code waits for the reset by itself, TDZ only steps in when it did not continue.
+
+Open your usage at the bottom left to set them for all sessions, or press the account's name above a session to set them for that one. A session follows the general setting until you choose something else for it.
+
+A session is not moved while it runs something in the background, as that would end. You can still switch it by hand. One reset moves a session once at most, and it does not go back by itself. Should Claude Code ask something when it opens in the other account, the session says that it needs you, and TDZ sends the message once you have answered, within about ten minutes. Claude Code reads the whole conversation again in the other account, which counts toward that account's limits.
+
+Under **Send later**, in the same place, you can set any message for a time of your own. TDZ types only into an empty input box, never into a question, a menu, or text you have begun. If it cannot be sure, it sends nothing and the session says "not sent". TDZ has to be running, and the computer awake, within half an hour after the reset.
 
 ## Security
 
