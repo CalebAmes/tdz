@@ -6,12 +6,13 @@ import type { MouseEvent, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type { Session } from '../../../../shared/api.ts';
 import { sessionFolder, sessionName } from '../../../../shared/session-name.ts';
+import { useEndedFold } from '../../hooks/useEndedFold.ts';
 import { useNewSessionLink } from '../../hooks/useNewSessionLink.ts';
 import { MOVE_KEYS, keepLink, useReorder } from '../../hooks/useReorder.ts';
 import { useSessionDisplay } from '../../hooks/useSessionDisplay.ts';
 import { useToggleZen } from '../../hooks/useZen.ts';
 import { clockLook, clockOf } from '../../lib/clock.ts';
-import { displayPath } from '../../lib/sessionState.ts';
+import { displayPath, endedLine, shownEnded } from '../../lib/sessionState.ts';
 import { hasCommandKey } from '../../lib/shortcuts.ts';
 import { plainWords } from '../../lib/words.ts';
 import { useMarkedAccount } from '../../stores/accounts.ts';
@@ -65,13 +66,14 @@ function useTip(held: boolean) {
   };
 }
 
-export type ZenListProps = { live: Session[]; ended: Session[]; selectedId?: string; rowsRef: RefObject<HTMLDivElement | null> };
+export type ZenListProps = { live: Session[]; detached: Session[]; ended: Session[]; selectedId?: string; rowsRef: RefObject<HTMLDivElement | null> };
 
-export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
+export function ZenList({ live, detached, ended, selectedId, rowsRef }: ZenListProps) {
   const { link, loaded } = useSessions();
   const openNew = useNewSessionLink();
   const leave = useToggleZen();
-  const [endedOpen, setEndedOpen] = useState(false);
+  const fold = useEndedFold();
+  const endedRows = shownEnded(ended, fold.open, selectedId);
   const { shown, held, handlers: moving, spoken } = useReorder(live);
   const { handlers, card } = useTip(held !== null);
   const lost = link === 'offline' ? 'No connection' : link === 'polling' ? 'Slow connection' : null;
@@ -91,12 +93,17 @@ export function ZenList({ live, ended, selectedId, rowsRef }: ZenListProps) {
               ))}
             </ul>
           )}
-          <TmuxSessions shape="lines" />
-          {ended.length > 0 && (
-            <ZenFold word="ended" count={ended.length} open={endedOpen} current={ended.some((s) => s.id === selectedId)} onToggle={() => setEndedOpen(!endedOpen)}>
-              {ended.map((s) => (
+          {detached.length > 0 && (
+            <ul className="zlist__rows">
+              {detached.map((s) => (
                 <Row key={s.id} session={s} selected={s.id === selectedId} />
               ))}
+            </ul>
+          )}
+          <TmuxSessions shape="lines" />
+          {ended.length > 0 && (
+            <ZenFold line={endedLine(ended)} open={fold.open} onToggle={fold.toggle}>
+              {endedRows.length > 0 && endedRows.map((s) => <Row key={s.id} session={s} selected={s.id === selectedId} />)}
             </ZenFold>
           )}
         </div>

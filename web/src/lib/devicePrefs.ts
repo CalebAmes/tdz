@@ -11,7 +11,8 @@ export type DevicePref =
   | 'tdz.nav.collapsed' // "1": the desktop sidebar is folded to a rail of icons
   | 'tdz.zen' // "1": zen mode (hooks/useZen.ts)
   | 'tdz.zen.theme' // its colors (lib/zen.ts); nothing stored is the first of them
-  | 'tdz.tmux.folded'; // "1": the TMUX section of the session lists is folded to its heading
+  | 'tdz.tmux.folded' // "1": the TMUX section of the session lists is folded to its heading
+  | 'tdz.ended.open'; // "1": the ended sessions are listed, not folded to one line
 
 const listeners = new Set<() => void>();
 

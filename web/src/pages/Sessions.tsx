@@ -1,16 +1,18 @@
 import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import { Link, matchPath, useNavigate, useParams } from 'react-router-dom';
+import { useEndedFold } from '../hooks/useEndedFold.ts';
 import { useIsDesktop } from '../hooks/useMediaQuery.ts';
 import { useNewSessionLink } from '../hooks/useNewSessionLink.ts';
 import { useLockedPage, useVisualViewportVars } from '../hooks/useVisualViewport.ts';
 import { useZen } from '../hooks/useZen.ts';
-import { sortSessions } from '../lib/sessionState.ts';
+import { groupSessions, shownEnded, sortSessions } from '../lib/sessionState.ts';
 import { stepSession } from '../lib/sessionWalk.ts';
 import type { Walk } from '../lib/sessionWalk.ts';
 import { arrowsTaken, hasCommandKey, useCommandKey } from '../lib/shortcuts.ts';
 import { useSessions } from '../stores/sessions.tsx';
 import { Button } from '../components/Button.tsx';
 import { EmptyState } from '../components/EmptyState.tsx';
+import { EndedFold } from '../components/EndedFold.tsx';
 import { LinkNotice } from '../components/LinkNotice.tsx';
 import { Misprint } from '../components/Misprint.tsx';
 import { SessionList } from '../components/SessionList.tsx';
@@ -69,8 +71,9 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
   const navigate = useNavigate();
   const { sessions, loaded, link } = useSessions();
   const sorted = useMemo(() => sortSessions(sessions), [sessions]);
-  const live = sorted.filter((s) => s.status === 'running' || s.status === 'starting');
-  const ended = sorted.filter((s) => s.status !== 'running' && s.status !== 'starting');
+  const { live, detached, ended } = groupSessions(sorted);
+  const fold = useEndedFold();
+  const endedRows = shownEnded(ended, fold.open, id);
   useVisualViewportVars(!desktop && id !== undefined);
   useLockedPage(!desktop && id !== undefined);
 
@@ -141,13 +144,19 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
         <NewSessionButton short />
       </header>
       <LinkNotice />
-      {/* one scrolling column (desktop): the live sessions, the machine's tmux sessions (absent without tmux, or without
-          any), then the ended sessions — what can still be worked with comes before what is only kept */}
+      {/* one scrolling column (desktop): the live sessions and those that run on in tmux, the machine's tmux sessions
+          (absent without tmux, or without any), then the ended sessions, folded to a line */}
       <div className="spage__rows" ref={rows}>
         {sorted.length === 0 && <NoSessions />}
         {live.length > 0 && <SessionList sessions={live} selectedId={id} movable />}
+        {detached.length > 0 && <SessionList sessions={detached} selectedId={id} />}
         <TmuxSessions shape="rows" />
-        {ended.length > 0 && <SessionList sessions={ended} selectedId={id} />}
+        {ended.length > 0 && (
+          <EndedFold ended={ended} open={fold.open} onToggle={fold.toggle}>
+            {/* (the key: rows that are folded away go at once, they do not leave like deleted ones) */}
+            {endedRows.length > 0 && <SessionList key={fold.open ? 'all' : id} sessions={endedRows} selectedId={id} />}
+          </EndedFold>
+        )}
       </div>
     </>
   );
@@ -156,7 +165,7 @@ export function Sessions({ dialogOpen = false }: { /** the new-session dialog is
 
   return (
     <div className="spage spage--panes">
-      {zen ? <ZenList live={live} ended={ended} selectedId={id} rowsRef={rows} /> : <aside className="spage__list">{list}</aside>}
+      {zen ? <ZenList live={live} detached={detached} ended={ended} selectedId={id} rowsRef={rows} /> : <aside className="spage__list">{list}</aside>}
       <div className="spage__main">
         {id ? (
           <Suspense fallback={loadingTerminal}>

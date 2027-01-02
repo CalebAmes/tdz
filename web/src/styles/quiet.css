@@ -70,7 +70,7 @@
   }
 
   /* what is read is set for reading; the terminal's letters are for what it would say */
-  :is(.sys__note, .sig__device-facts, .agents__count, .atree__foot, .arow__facts, .cdoc__facts, .cskill__facts, .mcps__summary, .mcp__quiet, .mcpg__count, .tmx__more, .zone__loading, .kbcard__changed, .kbcover__when, .kbtree__count, .kbcard__n, .kbsearch__status, .kbpage__foot, .kbmeta__facts, .tmx__others, .fold__row, .ahead__with-what.is-unset) {
+  :is(.sys__note, .sig__device-facts, .agents__count, .atree__foot, .arow__facts, .cdoc__facts, .cskill__facts, .mcps__summary, .mcp__quiet, .mcpg__count, .tmx__more, .zone__loading, .kbcard__changed, .kbcover__when, .kbtree__count, .kbcard__n, .kbsearch__status, .kbpage__foot, .kbmeta__facts, .tmx__others, .fold__row, .efold__line, .ahead__with-what.is-unset) {
     font-family: var(--font-ui);
     font-size: 0.8125rem;
   }

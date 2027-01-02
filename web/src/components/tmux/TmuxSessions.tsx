@@ -84,8 +84,8 @@ export function TmuxSessions({ shape }: TmuxSessionsProps) {
   if (shape === 'lines') {
     if (rows.length === 0) return null;
     return (
-      <ZenFold word="in tmux" count={rows.length} open={linesOpen} onToggle={() => setLinesOpen(!linesOpen)}>
-        {rows.map((row) => (
+      <ZenFold line={rows.length + ' in tmux'} open={linesOpen} onToggle={() => setLinesOpen(!linesOpen)}>
+        {linesOpen && rows.map((row) => (
           <li key={row.session.name}>
             <button type="button" className="zrow zrow--off" onClick={() => void open(row)} disabled={attaching === row.session.name} data-tip={[row.name, row.activity, row.command, row.where].filter(Boolean).join('\n')}>
               <span className="zrow__dot" />

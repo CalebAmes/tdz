@@ -59,11 +59,12 @@ from Noto Sans Symbols 2 instead of the system's colour emoji (`src/styles/fonts
 | Stop, kill, restart, delete, rename, with error toasts | `src/hooks/useSessionActions.ts` |
 | Telling the person a session wants them: the tab's count and dot, toasts with GO, browser notifications, the tick (see "Signals") | `src/components/signals/SignalWatcher.tsx`, `src/lib/notify.ts` (unit-tested), `src/lib/favicon.ts`, `src/lib/tick.ts` |
 | Push: what stands in a device's way (unit-tested), subscribing, the service worker | `src/lib/push.ts`, `src/components/signals/pushClient.ts`, `public/sw.js` |
-| What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away), in localStorage | `src/lib/devicePrefs.ts` |
+| What this browser was asked to do (sound, notifications, which push device it is, the sidebar and the TMUX section folded away, the ended sessions unfolded), in localStorage | `src/lib/devicePrefs.ts` |
 | The main navigation: the desktop sidebar, wide or folded to a rail of icons, and the phone's tab bar (see "The sidebar") | `src/components/NavBar.tsx` |
 | The app's own keyboard shortcuts, Cmd and one key (what counts as one is unit-tested) | `src/lib/shortcuts.ts` |
 | Putting the sessions in order: the pointer, the keys and the drawing; where a dragged row lands (unit-tested); what a move changes, shared with the server (unit-tested here) | `src/hooks/useReorder.ts`, `src/lib/reorder.ts`, `../shared/session-order.ts` |
 | Which session Cmd+Down and Cmd+Up open (unit-tested) | `src/lib/sessionWalk.ts`, used by `src/pages/Sessions.tsx` |
+| The ended sessions folded to a line (see "The ended sessions"): which ones, what the line says (unit-tested); the remembered choice; the line | `src/lib/sessionState.ts`, `src/hooks/useEndedFold.ts`, `src/components/EndedFold.tsx` |
 | The server's settings, shared by the app; a switch for one of them | `src/stores/settings.tsx`, `src/components/ServerSwitch.tsx` |
 | A setting with a few fixed choices | `src/components/Choice.tsx` |
 | SIGNALS and AGENT HOOKS on the SYSTEM page | `src/components/signals/` |
@@ -201,6 +202,15 @@ list's heading while the pointer or the focus is in the list, on devices that ha
   `lib/shortcuts.ts`): in text fields, and while a dialog or a menu is open. xterm's own hidden
   text field does not count as one.
 - `Sessions.tsx` listens, not the list, so it does not depend on the list being on screen.
+
+## The ended sessions
+
+They are one line, "3 ended, 1 failed", on the Sessions page, the Zone and in zen mode, folded until the
+person opens it. One choice for all three, remembered on this device (`tdz.ended.open`). No ended session, no line.
+
+- **Failed** is what `deriveDisplay` calls so: not one that was stopped, killed or lost.
+- **The open session keeps its row** under the folded line, so one that ends while it is on screen stays where it can be found.
+- **A detached session is not an ended one**: it runs on in tmux and may need the person. It stays listed after the live ones.
 
 ## Putting the sessions in order
 
@@ -452,7 +462,7 @@ What the server does is in `../shared/api.ts` ("Worktrees", "tmux") and
   branch follow; `Session.cwd` stays the one it was started in.
 - **TMUX** (`TmuxSessions`): the tmux sessions on the server's machine (`GET /api/tmux`, every
   3 s while the page is visible; an unchanged answer redraws nothing), between TDZ's live
-  sessions and its ended ones, on the Sessions page and on the Zone (cards on desktop, rows on
+  sessions and the line of its ended ones, on the Sessions page and on the Zone (cards on desktop, rows on
   a phone). The heading folds the section to one line, remembered on the device
   (`tdz.tmux.folded`). Ordered by name like `tmux ls` — by activity the rows would trade places
   under the finger. ATTACH (the whole row, in the list) makes a TDZ session whose terminal is a

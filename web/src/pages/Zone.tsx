@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useEndedFold } from '../hooks/useEndedFold.ts';
 import { useFlip } from '../hooks/useFlip.ts';
 import { useFx } from '../hooks/useFx.tsx';
 import { useQuiet, useTheme, useWords } from '../hooks/useTheme.ts';
@@ -8,10 +9,11 @@ import { useLingering } from '../hooks/useLingering.ts';
 import { useServerLink } from '../hooks/useServerLink.ts';
 import { useNewSessionLink } from '../hooks/useNewSessionLink.ts';
 import { useNow } from '../hooks/useNow.ts';
-import { attentionCounts, attentionSummary, deriveDisplay, sortSessions } from '../lib/sessionState.ts';
+import { attentionCounts, attentionSummary, deriveDisplay, isEnded, sortSessions } from '../lib/sessionState.ts';
 import { useSessions } from '../stores/sessions.tsx';
 import { formatDuration } from '../format.ts';
 import { Button } from '../components/Button.tsx';
+import { EndedFold } from '../components/EndedFold.tsx';
 import { LinkNotice } from '../components/LinkNotice.tsx';
 import { Misprint } from '../components/Misprint.tsx';
 import { NightSky } from '../components/NightSky.tsx';
@@ -156,9 +158,8 @@ function LinkPanel() {
 const isLive = (s: { status: string }) => s.status === 'running' || s.status === 'starting';
 
 /**
- * The session cards (the invitation to start the first one is in the hero): the live ones, then
- * `between` (the machine's tmux sessions), then the ended ones — what can still be worked with
- * comes before what is only kept.
+ * The session cards (the invitation to start the first one is in the hero): the live ones and those
+ * that run on in tmux, then `between` (the machine's tmux sessions), then the ended ones, folded to a line.
  */
 function SessionsSection({ between }: { between: ReactNode }) {
   const { sessions, link } = useSessions();
@@ -175,9 +176,10 @@ function SessionsSection({ between }: { between: ReactNode }) {
   const { calm } = useFx();
   const cards = useRef<HTMLDivElement>(null);
   const shown = useLingering(sorted, (s) => s.id, LEAVE_MS, !calm);
-  useFlip(cards, shown.map((e) => e.key).join(' '), !calm);
-  const liveCards = shown.filter((e) => isLive(e.item));
-  const endedCards = shown.filter((e) => !isLive(e.item));
+  const fold = useEndedFold();
+  const liveCards = shown.filter((e) => !isEnded(e.item));
+  const endedCards = shown.filter((e) => isEnded(e.item));
+  useFlip(cards, (fold.open ? shown : liveCards).map((e) => e.key).join(' '), !calm);
 
   return (
     <section className="zone__sessions">
@@ -209,11 +211,15 @@ function SessionsSection({ between }: { between: ReactNode }) {
           )}
           {between}
           {endedCards.length > 0 && (
-            <div className="zone__cards">
-              {endedCards.map(({ key, item, leaving }, i) => (
-                <SessionCard key={key} session={item} index={liveCards.length + i} leaving={leaving} />
-              ))}
-            </div>
+            <EndedFold ended={endedCards.map((e) => e.item)} open={fold.open} onToggle={fold.toggle}>
+              {fold.open && (
+                <div className="zone__cards">
+                  {endedCards.map(({ key, item, leaving }, i) => (
+                    <SessionCard key={key} session={item} index={i} leaving={leaving} />
+                  ))}
+                </div>
+              )}
+            </EndedFold>
           )}
         </div>
       ) : link === 'offline' ? (
