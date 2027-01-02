@@ -13,44 +13,6 @@
   gap: var(--sp-2);
   min-width: 0;
 }
-/* the heading is the switch that folds the section to this one line */
-.tmx__head {
-  margin: 0;
-  font: inherit;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.tmx__title {
-  width: 100%;
-  min-height: 32px;
-  margin-bottom: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-@media (pointer: coarse), (max-width: 899px) {
-  .tmx__title {
-    min-height: var(--tap);
-  }
-}
-.tmx__fold {
-  flex: none;
-  order: 1; /* after the rule that runs to the edge */
-  color: var(--text-faint);
-  transition: transform var(--t-fast) var(--twos);
-}
-.tmx__title[aria-expanded='true'] .tmx__fold {
-  transform: rotate(180deg);
-}
-/* the block before the title is steel here, not the app's red: this is the machine's, not TDZ's */
-.tmx__title::before {
-  background: var(--steel);
-}
-.tmx__title .jp {
-  color: var(--steel);
-}
 .tmx__list {
   display: flex;
   flex-direction: column;

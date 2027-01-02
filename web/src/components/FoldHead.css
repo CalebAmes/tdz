@@ -1,0 +1,38 @@
+/* the heading is the switch that folds the section to this one line */
+.fhead {
+  margin: 0;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.fhead__title {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .fhead__title {
+    min-height: var(--tap);
+  }
+}
+.fhead__arrow {
+  flex: none;
+  order: 1; /* after the rule that runs to the edge */
+  color: var(--text-faint);
+  transition: transform var(--t-fast) var(--twos);
+}
+.fhead__title[aria-expanded='true'] .fhead__arrow {
+  transform: rotate(180deg);
+}
+/* the block before the title is steel here, not the app's red: these come after TDZ's live sessions */
+.fhead__title::before {
+  background: var(--steel);
+}
+.fhead__title .jp {
+  color: var(--steel);
+}

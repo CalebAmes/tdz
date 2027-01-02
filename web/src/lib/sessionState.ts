@@ -231,9 +231,12 @@ export function groupSessions(sorted: readonly Session[]): { live: Session[]; de
   return { live: sorted.filter(isAlive), detached: sorted.filter((s) => !isAlive(s) && !isEnded(s)), ended: sorted.filter(isEnded) };
 }
 
-/** What the folded line says: "3 ended", or "3 ended, 1 failed". One the person stopped or killed did not fail. */
+/** One the person stopped or killed did not fail. */
+export const failedCount = (ended: readonly Session[]): number => ended.filter((s) => deriveDisplay(s, 0).ending === 'failed').length;
+
+/** What zen mode's folded line says: "3 ended", or "3 ended, 1 failed". */
 export function endedLine(ended: readonly Session[]): string {
-  const failed = ended.filter((s) => deriveDisplay(s, 0).ending === 'failed').length;
+  const failed = failedCount(ended);
   return ended.length + ' ended' + (failed > 0 ? ', ' + failed + ' failed' : '');
 }
 
